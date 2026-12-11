@@ -7,7 +7,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 > Built for the AWS **Amplify Your Ideas** competition (`#AWSAmplifyCompetition`), category `#commercial-potential`.
 > **Status:** in development. Phase 0, foundations.
 
-- **Live app:** coming soon at https://personastudio.amplify.app
+- **Live app:** https://personastudio.amplify.app (a placeholder page for now; features arrive phase by phase)
 - **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **Built with the Amplify skill:** [docs/agent-toolkit-proof.md](docs/agent-toolkit-proof.md)
 
