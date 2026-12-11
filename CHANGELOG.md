@@ -8,6 +8,15 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 0: Foundations and the ship gate
 
+### 2026-12-11: Found where the region lock comes from
+- **What:** the app account belongs to an **AWS Project** called "AWS-Hackathon" (AWS Settings, then Projects). AWS set up that project with:
+  - its region fixed to **US East (Ohio)**, with no setting to change it;
+  - a **$80/month spend limit**: when spending reaches it, the whole project (and the live app) **pauses** until it's reactivated.
+
+  The parent account and its rules were "pre-configured by AWS". The only way to change them is "Activate advanced features", which we have **not** done.
+- **Why it matters:** natural Polly voices need us-east-1, which the region lock blocks. And the spend limit must stay well above real usage during judging.
+- **Status:** the user decides how voice output should work.
+
 ### 2026-12-11: Account upgraded to the Paid plan: what changed
 - **What:**
   - **Plan:** the account is now Paid. The credit went up to about $119.99, with no expiry date shown.
