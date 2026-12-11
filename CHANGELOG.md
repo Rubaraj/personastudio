@@ -8,6 +8,15 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 0: Foundations and the ship gate
 
+### 2026-12-11: AWS account checks found three blockers
+- **What:** after signing in to AWS, we made tiny test calls to each service the design needs.
+- **Results:**
+  - **Credits:** Free plan, $99.99 left, expiring 2027-05-28. ✅
+  - **Amazon Transcribe and Amazon Polly: blocked.** The error names an AWS Organizations "service control policy" with an explicit deny. That is a rule set above our account, most likely the Free plan's list of allowed services (not confirmed by AWS docs). Our own settings can't override it. ❌
+  - **Claude 4.7 and newer, including Haiku 5.5 and Sonnet 5.5: "not available for this account".** Community reports describe this as an account-level restriction on new or low-usage accounts, lifted through AWS Support or Sales. ❌
+  - **Claude Sonnet 4.6, Opus 4.6 and Opus 4.5 work.** Claude Haiku 4.5 and Sonnet 4.5 need Anthropic's one-time "use case" form, filled in from the Bedrock console. Amazon Nova models work. ✅
+- **Why it matters:** the voice design (Transcribe + Polly) and the chosen models (Haiku 5.5, Sonnet 5.5) can't run on this account as it is. That's a decision for the project owner, so the build is paused at this point.
+
 ### 2026-12-10: Added this changelog
 - **What:** created `CHANGELOG.md`, and from now on every step gets an entry.
 - **Why:** so anyone, including future us, can retrace what was built and why.
