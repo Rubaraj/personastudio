@@ -25,6 +25,9 @@ aws agent-toolkit add-skill --skill-name aws-amplify
 | Sign-in | Email + password and GitHub, server sessions with `createServerAuth` | `backend-auth-config.md`, `backend-sdk-auth.md` |
 | AI and voice access | Bedrock integration, and a least-privilege role created first for Transcribe and Polly | `integration-aws.md`, `integration-custom.md` |
 | Scaffold | `aws amplifygen3 local init --app personastudio --type fullstack` | `backend-start.md`, `getting-started.md` |
-| Deploys | Preview and production environments, git branch tracking | `core-env.md`, `core-git.md`, `deployment-deploy.md` |
+| Roles before the app | Least-privilege IAM role per environment (trust on `amplifygen3.amazonaws.com` with source account and ARN, plus the baseline log, cache and backend statements), then `create --role-permissions-mode full` and `env edit --role-arn` | `integration-custom.md` ("Service known up front: role first") |
+| Backend on create | `"backend": {}` in `amplify.jsonc` makes `create` provision the managed backend; check it with `app get` (`Backend.Status`) | `backend-deploy.md` |
+| Git and fork PRs | `app edit --git . --git-branch main`: production tracks `main`, preview every other branch. An app with a backend never builds fork PRs | `core-git.md`, `pull-request-deployments.md` |
+| Deploys | Preview and production environments; production only after a checked preview and an explicit yes | `core-env.md`, `deployment-deploy.md` |
 
 Commits that used the skill say so in their message.

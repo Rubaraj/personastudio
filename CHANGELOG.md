@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 0: Foundations and the ship gate
 
+### 2026-12-11: Public repo, AWS roles, Amplify app and budget alarm
+- **What:**
+  - **Public repo:** created at https://github.com/Rubaraj/personastudio with the MIT license; `main` and `dev` are pushed. Before publishing, an account number was cleaned out of the local history. CI (lint, typecheck, build) passes on GitHub.
+  - **Two AWS permission roles,** one for preview and one for production. Each allows only logs, the app's own backend, Claude Haiku 4.5 and Sonnet 4.6, Transcribe streaming and Polly speech. Nothing else.
+  - **The Amplify app `personastudio`,** with preview and production environments. Each uses its own role above, in "full" mode, so the app's code can use exactly those permissions. The managed database backend is ready.
+  - **Budget alarm `personastudio-monthly`:** emails at $25, $50 and $75 of usage *before* credits, so it warns while the credit is being used up.
+- **Why:** Phase 0's job is to get a working, public, safely-limited app live early, which is the competition's "ship gate".
+- **Check:** the repo page; `aws amplifygen3 app get`; `aws budgets describe-budget --budget-name personastudio-monthly`.
+- **Still to do:** you install the Amplify GitHub App, then I connect the repo; preview deploy (running now), then production.
+- **Note:** `create` also made two unused default roles with broad PowerUserAccess. They aren't used by the app. We'll delete them later, with your OK.
+
 ### 2026-12-11: Decision: Ohio voices for now, natural voices later if wanted
 - **What:**
   - **Voice:** don't activate advanced features for now. Polly uses Ohio's **standard voices**. The voice's region, engine and name will be **settings**, so if advanced features are activated later, switching to natural voices in us-east-1 is a config change plus a redeploy, not a rebuild.
