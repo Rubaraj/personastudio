@@ -8,6 +8,23 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 0: Foundations and the ship gate
 
+### 2026-12-11: GitHub connected: pushes now deploy by themselves
+- **What:**
+  - Installed the AWS Amplify Gen 3 GitHub App on the repo, done by the user.
+  - Linked the repo to the app: a push to `main` deploys **production**, and a push to any other branch, such as `dev`, deploys **preview**.
+  - Same-repo pull requests deploy to preview. **Pull requests from forks are off**, so strangers' code is never built. Amplify keeps them off because the app has a database.
+- **Why:** "push often" now means every push to `dev` updates the preview site automatically, and production changes only when `main` changes.
+- **Check:** `aws amplifygen3 env get -e preview` shows the git branches as `*, !main` and "Deploy on fork PR" as Disabled.
+
+### 2026-12-11: The app is live on preview and production
+- **What:** the "Coming soon" page is deployed to both environments:
+  - preview: https://preview-7jbj--personastudio.amplify.app
+  - production: https://personastudio.amplify.app
+
+  Both answer normally, and each environment's database answers its health check. Both use their own least-privilege role.
+- **Why:** the competition's ship gate requires the app to be live on Amplify at a public URL. It now is, from day one, and production should always hold a working app from here on.
+- **Check:** open either URL; `aws amplifygen3 deployment list -e production`.
+
 ### 2026-12-11: Public repo, AWS roles, Amplify app and budget alarm
 - **What:**
   - **Public repo:** created at https://github.com/Rubaraj/personastudio with the MIT license; `main` and `dev` are pushed. Before publishing, an account number was cleaned out of the local history. CI (lint, typecheck, build) passes on GitHub.
