@@ -8,6 +8,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 0: Foundations and the ship gate
 
+### 2026-12-11: Phase 0 complete, paused for review
+- **What:** every "done when" check from the plan passes:
+  - production is live at https://personastudio.amplify.app;
+  - the repo is public with the MIT license;
+  - CI passes;
+  - a push to `dev` deployed preview automatically, in deployment `medp8pf3ch`.
+- **Still open, outside Phase 0:**
+  - Anthropic's use-case form, needed before AI work in Phase 2;
+  - the rules question on the Discussion tab;
+  - deleting the two unused PowerUserAccess roles, with the user's OK;
+  - AWS Support's answer about credits, if advanced features are wanted later.
+
 ### 2026-12-11: GitHub connected: pushes now deploy by themselves
 - **What:**
   - Installed the AWS Amplify Gen 3 GitHub App on the repo, done by the user.
