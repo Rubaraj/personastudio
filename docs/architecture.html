@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PersonaStudio architecture</title>
+<meta name="claude:search" content="Architecture and data-flow plan for PersonaStudio, an AI roleplay training web app on AWS Amplify. Shows a system map of the browser, Next.js app, Amplify Postgres backend, Amazon Bedrock, Amazon Transcribe and Polly for voice, and GitHub, then sequence diagrams for sign-in, persona drafting, text and voice practice, scoring and scheduled jobs. Also lists decisions, the data model, security rules, cost estimates and open risks, like a technical design doc.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical design doc for the builder and the judges
+   IDEA a transit authority's network map: services are stations, requests are routes, voice is the highlighted line
+   PICTURE the system map on the deep-green field, then one sequence drawing per data flow
+   COLOUR deep green #00463c ground up top, white below, lime for the live-voice route, coral for risks
+   TYPE Inter Tight 700 for titles, Inter for text
+   LAYOUT title and key figures across the top, map full width beneath; sections stack with tables and drawings at full width */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1613);--ink:light-dark(#10221d,#e6efea);--muted:light-dark(#4d615a,#a3b6ae);--line:light-dark(#d5dfda,#2a3a34);--panel:light-dark(#f1f6f3,#16221e);--hl:light-dark(#0a7d55,#b9f06b);--coral:#ff6f59;--green:#00463c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:10px}
+h3{font-size:20px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--green);color:#fff}
+.hero p{color:#d8ece4;font-size:17px}
+.lead{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end;margin-bottom:22px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px}
+.fg{border-top:1px solid #ffffff55;padding-top:8px}
+.fg b{display:block;font:700 26px/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.fg span{font-size:13px;color:#cfe6dc}
+.scroll{overflow-x:auto}
+.mapbox{min-width:900px}
+.mapbox svg{display:block;width:100%;height:auto}
+.map{color:#fff;font-family:Inter,sans-serif}
+.map .zone{fill:#ffffff0d;stroke:#ffffff40}
+.map .box{fill:#ffffff17;stroke:#ffffffa0}
+.map .chip{fill:#ffffff22;stroke:none}
+.map .t{font:700 16px "Inter Tight",sans-serif;fill:#fff}
+.map .s{font-size:13.5px;fill:#d8ece4}
+.map .z{font-size:13px;fill:#bcd9cd}
+.map .l{font-size:13px;fill:#fff;paint-order:stroke;stroke:var(--green);stroke-width:5px}
+.map .ln{stroke:#fff;stroke-width:1.6;fill:none}
+.map .v{stroke:#b9f06b;stroke-width:3.2;fill:none}
+.map .vl{fill:#b9f06b;font-weight:600}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:500;font-size:14px;padding:10px 12px;border-radius:8px}
+nav a:hover,nav a:focus-visible{background:var(--panel);outline:2px solid var(--hl);outline-offset:-2px}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section+section{border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:13px;color:var(--muted)}
+td:first-child{font-weight:600}
+code{font:13.5px/1.4 ui-monospace,Consolas,monospace;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.flow{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;padding:22px 0;border-top:1px solid var(--line)}
+.flow:first-of-type{border-top:0}
+.flow p{font-size:15px;color:var(--muted)}
+.seq{min-width:860px}
+.seq svg{display:block;width:100%;height:auto}
+.sq{color:var(--ink);font-family:Inter,sans-serif}
+.sq .hd{fill:var(--panel);stroke:var(--line)}
+.sq .hn{font:600 14px "Inter Tight",sans-serif;fill:var(--ink)}
+.sq .life{stroke:var(--line);stroke-dasharray:4 5}
+.sq .m{stroke:var(--ink);stroke-width:1.4}
+.sq .ml{font-size:13.5px;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px}
+.sq .n{font-size:11.5px;fill:var(--muted)}
+.sq .hl{stroke:var(--hl);stroke-width:2.6}
+.sq .hlt{fill:var(--hl);font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px 36px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card h3{font-size:17px}
+.card p{font-size:15px;margin:0}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.risk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tag{font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;height:max-content;white-space:nowrap}
+.hi{background:var(--coral);color:#2a0d07}
+.md{background:light-dark(#ffe1c2,#5a3a12);color:light-dark(#5a2d00,#ffd9a8)}
+.lo{background:var(--panel);color:var(--muted);border:1px solid var(--line)}
+.risk p{margin:2px 0 0;font-size:15px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted)}
+footer{font-size:13px;color:var(--muted)}
+@media(max-width:860px){.lead{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr);gap:8px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:500;flex:none;max-width:45%}.stack td{text-align:right}}
+@media(prefers-reduced-motion:no-preference){.map .v{stroke-dasharray:10 7;animation:run 1.6s linear infinite}@keyframes run{to{stroke-dashoffset:-34}}}
+</style>
+</head>
+<body>
+<header class="band hero">
+<div class="wrap">
+<div class="lead">
+<div>
+<h1>PersonaStudio architecture</h1>
+<p style="margin-top:14px">A serverless app on AWS Amplify: Next.js pages and API routes, Amplify's Postgres with built-in sign-in, Claude on Amazon Bedrock, and Amazon Transcribe and Polly for live voice. Nothing runs while nobody uses it, there is no server to maintain, and the AWS account stays on the Free plan.</p>
+</div>
+<div class="figs">
+<div class="fg"><b>0</b><span>servers to manage</span></div>
+<div class="fg"><b>~$0.05</b><span>per text session, est.</span></div>
+<div class="fg"><b>~$0.16</b><span>per 5-min voice session, est.</span></div>
+<div class="fg"><b>100%</b><span>AWS services for AI and voice</span></div>
+</div>
+</div>
+<div class="scroll"><div class="mapbox">
+<figure style="margin:0">
+<svg class="map" viewBox="0 0 1000 560" role="img" aria-label="System map: the browser talks to the Next.js app on Amplify over HTTPS and signs in to the Amplify backend. The app queries Postgres as the signed-in user, signs a link for Amazon Transcribe, sends prompts to Claude on Bedrock and sends reply text to Amazon Polly. The browser streams microphone audio directly to Transcribe and gets live text back. GitHub provides OAuth sign-in and scheduled jobs.">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker>
+<marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b9f06b"/></marker>
+</defs>
+<rect class="zone" x="20" y="70" width="170" height="480" rx="12"/>
+<text class="z" x="36" y="94">People</text>
+<rect class="zone" x="230" y="70" width="380" height="480" rx="12"/>
+<text class="z" x="246" y="94">AWS Amplify · free Basic plan</text>
+<rect class="zone" x="670" y="70" width="310" height="480" rx="12"/>
+<text class="z" x="686" y="94">Services outside Amplify</text>
+<rect class="box" x="40" y="110" width="130" height="420" rx="10"/>
+<text class="t" x="105" y="138" text-anchor="middle">Browser</text>
+<rect class="chip" x="52" y="168" width="106" height="44" rx="8"/><text class="s" x="105" y="195" text-anchor="middle">Admin</text>
+<rect class="chip" x="52" y="300" width="106" height="44" rx="8"/><text class="s" x="105" y="327" text-anchor="middle">Employee</text>
+<rect class="chip" x="52" y="400" width="106" height="44" rx="8"/><text class="s" x="105" y="427" text-anchor="middle">Judge demo</text>
+<rect class="box" x="255" y="110" width="330" height="270" rx="10"/>
+<text class="t" x="275" y="140">Next.js app</text>
+<text class="s" x="275" y="166">Server-rendered pages</text>
+<text class="s" x="275" y="196">Persona drafting · scoring</text>
+<text class="s" x="275" y="226">Text and voice turns</text>
+<text class="s" x="275" y="256">Signed Transcribe link · Polly speech</text>
+<text class="s" x="275" y="286">Demo sign-in · scheduled-job routes</text>
+<text class="s" x="275" y="316">Usage limits and caps</text>
+<rect class="box" x="255" y="420" width="330" height="110" rx="10"/>
+<text class="t" x="275" y="447">Amplify backend</text>
+<text class="s" x="275" y="472">Sign-in: email + password, GitHub</text>
+<text class="s" x="275" y="494">Postgres 17 + row-level security</text>
+<text class="s" x="275" y="516">Data API, called only from the server</text>
+<rect class="box" x="695" y="105" width="260" height="80" rx="10"/>
+<text class="t" x="715" y="132">Amazon Transcribe</text>
+<text class="s" x="715" y="155">Listens: speech to live text</text>
+<text class="s" x="715" y="176">The browser connects directly</text>
+<rect class="box" x="695" y="205" width="260" height="80" rx="10"/>
+<text class="t" x="715" y="232">Amazon Bedrock</text>
+<text class="s" x="715" y="255">Haiku 5.5: roleplay</text>
+<text class="s" x="715" y="276">Sonnet 5.5: drafting, scoring</text>
+<rect class="box" x="695" y="305" width="260" height="80" rx="10"/>
+<text class="t" x="715" y="332">Amazon Polly</text>
+<text class="s" x="715" y="355">Speaks: generative voices</text>
+<text class="s" x="715" y="376">Called in us-east-1</text>
+<rect class="box" x="695" y="420" width="260" height="80" rx="10"/>
+<text class="t" x="715" y="447">GitHub</text>
+<text class="s" x="715" y="470">OAuth sign-in</text>
+<text class="s" x="715" y="491">Actions: nightly reset, keep-alive</text>
+<line class="ln" x1="170" y1="200" x2="253" y2="200" marker-end="url(#ah)"/><text class="l" x="211" y="191" text-anchor="middle">HTTPS</text>
+<line class="ln" x1="170" y1="470" x2="253" y2="470" marker-end="url(#ah)"/><text class="l" x="211" y="461" text-anchor="middle">sign in</text>
+<line class="ln" x1="420" y1="380" x2="420" y2="418" marker-end="url(#ah)"/><text class="l" x="430" y="404">queries as the user</text>
+<line class="ln" x1="585" y1="150" x2="693" y2="150" marker-end="url(#ah)"/><text class="l" x="640" y="141" text-anchor="middle">signed link</text>
+<line class="ln" x1="585" y1="245" x2="693" y2="245" marker-end="url(#ah)"/><text class="l" x="640" y="236" text-anchor="middle">prompts</text>
+<line class="v" x1="585" y1="345" x2="693" y2="345" marker-start="url(#av)" marker-end="url(#av)"/><text class="l vl" x="640" y="336" text-anchor="middle">text ⇄ audio</text>
+<polyline class="ln" points="695,440 640,440 640,368 587,368" marker-end="url(#ah)"/><text class="l" x="612" y="396" text-anchor="middle">cron</text>
+<polyline class="ln" points="825,500 825,522 587,522" marker-end="url(#ah)"/><text class="l" x="706" y="514" text-anchor="middle">OAuth</text>
+<polyline class="v" points="105,108 105,40 915,40 915,103" marker-start="url(#av)" marker-end="url(#av)"/>
+<text class="l vl" x="465" y="31" text-anchor="middle">live voice: microphone audio out, live text back, through a signed link from our server</text>
+</svg>
+</figure>
+</div></div>
+<p class="note" style="color:#bcd9cd;margin-top:12px">Lime marks the live-voice path. The browser streams the microphone straight to Amazon Transcribe with a signed link from our server, so Amplify never has to hold a live connection. Our server writes each reply with Claude and has Polly speak it, so the persona's hidden instructions and all credentials stay on the server.</p>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#decisions">Decisions</a><a href="#flows">Data flows</a><a href="#data">Data model</a><a href="#security">Security</a><a href="#costs">Costs</a><a href="#risks">Risks and open items</a>
+</nav>
+
+<main>
+<section class="band" id="decisions"><div class="wrap">
+<h2>Every choice is confirmed</h2>
+<p>Each row was decided in planning. Changing one should be a deliberate decision, not a side effect of building.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Area</th><th>Choice</th><th>Why</th></tr></thead>
+<tbody id="dec"></tbody>
+</table>
+</div>
+</div></section>
+
+<section class="band" id="flows"><div class="wrap">
+<h2>Six data flows</h2>
+<p>Lime arrows are the live-voice path. Every database write passes through server code, which acts as the signed-in user; scores and transcripts are written by the server alone.</p>
+<div id="flowlist"></div>
+</div></section>
+
+<section class="band" id="data"><div class="wrap">
+<h2>Eleven tables, each locked by row-level security</h2>
+<p>All tables live in Postgres's <code>public</code> area. Accounts and password hashes live in the platform's separate <code>auth</code> area, which our code can't read. Each migration that creates a table also adds its permissions and rules.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Table</th><th>Holds</th><th>Who can read</th><th>Who writes</th></tr></thead>
+<tbody id="tbl"></tbody>
+</table>
+</div>
+</div></section>
+
+<section class="band" id="security"><div class="wrap">
+<h2>No secret ever reaches the browser</h2>
+<div class="cols" id="sec"></div>
+</div></section>
+
+<section class="band" id="costs"><div class="wrap">
+<h2>Costs stay within free credits for the hackathon</h2>
+<p>Estimates at list prices. Bedrock sets its own Claude prices, so the token figures use Anthropic's published rates as a stand-in until we check the Bedrock pricing page.</p>
+<div class="scroll">
+<table>
+<thead><tr><th>Item</th><th>Basis</th><th class="num">Estimate</th><th>Paid from</th></tr></thead>
+<tbody id="cost"></tbody>
+</table>
+</div>
+<p class="note" style="margin-top:10px">Assumes a text session of about 20 turns, and a voice session capped at 5 minutes. A text session with its scorecard comes to about $0.05; a voice session with its scorecard, about $0.16. Every AI and voice cost comes out of the same $99.99 AWS credit, so usage caps matter. The article must report actual running costs, so we tag AWS resources and log usage per session.</p>
+</div></section>
+
+<section class="band" id="risks"><div class="wrap">
+<h2>Thirteen risks to close before launch</h2>
+<div id="rsk"></div>
+</div></section>
+
+<footer class="band"><div class="wrap">Draft 2 · December 10, 2026 · Voice moved from Deepgram to Amazon Transcribe and Polly · PersonaStudio for the AWS "Amplify Your Ideas" competition, Commercial Potential category.</div></footer>
+</main>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rows=(id,data,cols)=>{document.getElementById(id).innerHTML=data.map(r=>'<tr>'+r.map((c,i)=>`<td${cols&&cols[i]?` class="${cols[i]}"`:''}>${esc(c)}</td>`).join('')+'</tr>').join('');};
+
+rows('dec',[
+['Hosting','AWS Amplify Gen 3, free Basic plan','Required by the rules; one CLI deploys the site and its backend'],
+['Framework','Next.js','Server-rendered pages give judges and the AI scorer real content; API routes live in the same app'],
+['Region','us-east-2 (Ohio); Polly in us-east-1','Amplify, Postgres, Claude 5.5 and Transcribe streaming are all in Ohio. Polly\'s generative voices aren\'t, so Polly calls go to us-east-1'],
+['AWS plan','Stay on the credit-based Free plan','No card charges; this rules out AgentCore, so there is no always-on voice server'],
+['Database','Amplify managed Postgres 17','Relational data, built-in sign-in, and row-level security for company separation'],
+['Data access','Server-first','The browser only signs in; server code queries as the user, and row-level security is a second layer'],
+['Sign-in','Email + password, and GitHub','Built in and free; no passwords in our tables'],
+['Accounts','Admins sign up; admins invite employees','Any company can start on its own; employees join only by invitation'],
+['Judge access','One-click "Try as Admin" and "Try as Employee"','No credentials needed; the sample company resets nightly'],
+['Voice','All AWS: Amazon Transcribe listens, Claude Haiku thinks, Amazon Polly speaks','Nothing to run or maintain, and a stronger "uses AWS services" story. The browser connects to Transcribe directly, because Amplify can\'t hold a WebSocket'],
+['Voice turns','When the employee stops talking, the browser sends their words to the same turn route text practice uses','The hidden persona stays on the server, and the server writes and saves every persona reply'],
+['Interrupting','If Transcribe hears the employee while the persona speaks, the browser stops the audio','Feels like a real conversation; the unfinished reply is cut off'],
+['Voice Plan B','An always-on voice server with Nova 2 Sonic, only if replies feel too slow','Text practice and scoring stay on Amplify either way, so nothing is thrown away'],
+['Roleplay model','Claude Haiku 5.5','Fastest replies, which voice needs most; very low cost'],
+['Draft and score model','Claude Sonnet 5.5','Careful structured output for personas, rubrics and scorecards'],
+['AI and voice access','Our own AWS role for each Amplify environment','No API keys. Amplify has no ready-made Transcribe or Polly integration, so a role we write allows only Bedrock, Transcribe streaming and Polly'],
+['Scheduled jobs','GitHub Actions cron','Free; resets the demo nightly and keeps the backend from pausing after 7 idle days'],
+['Recordings','None for now','No audio storage; only text transcripts are kept']
+]);
+
+const flows=[
+{t:'1. Sign-in and the judge demo',d:'Users sign in with email and password or GitHub. The session is kept in a cookie so server code knows who is asking. The demo buttons sign the visitor in as a shared sample user.',lanes:['Browser','Next.js server','Amplify backend','GitHub'],m:[
+[0,2,'email + password, or GitHub'],[2,3,'GitHub sign-in check'],[3,2,'verified GitHub identity'],[2,0,'session, kept as a cookie'],[0,1,'open a page (cookie sent)'],[1,2,'who is this?'],[2,1,'user id, company, role'],[0,1,'"Try as Admin" button'],[1,2,'sign in the demo user'],[1,0,'demo session cookie']]},
+{t:'2. Admin drafts a persona with AI',d:'The admin answers a few questions or pastes a description. Sonnet 5.5 drafts the persona, scenario and scoring rubric as structured data. The admin edits and saves it, then assigns it.',lanes:['Browser','Next.js server','Amplify backend','Amazon Bedrock'],m:[
+[0,1,'answers or pasted description'],[1,2,'is this user an admin here?'],[1,3,'Sonnet 5.5: draft persona + rubric'],[3,1,'persona, scenario, rubric as JSON'],[1,0,'editable draft'],[0,1,'edits, then save'],[1,2,'save persona, rubric (as admin)'],[0,1,'assign to employees'],[1,2,'save assignments']]},
+{t:'3. Text practice turn',d:'Each employee message goes to our server, which checks limits, adds the hidden persona instructions and streams Haiku 5.5\'s reply back over ordinary HTTP. Both sides are saved on the server.',lanes:['Browser','Next.js server','Amplify backend','Amazon Bedrock'],m:[
+[0,1,'employee message'],[1,2,'check assignment + daily limit'],[1,2,'save message, load persona'],[1,3,'Haiku 5.5: hidden persona + history'],[3,1,'reply streams in'],[1,0,'reply streams to the page'],[1,2,'save reply']]},
+{t:'4. Voice practice (live)',hl:true,d:'Our server gives the browser a signed link to Amazon Transcribe, which must be used within 5 minutes. The browser streams the microphone straight to Transcribe, so Amplify never holds a live connection. When the employee stops talking, the browser sends their words to our server like a text turn. The server adds the hidden persona, saves the turn, streams Haiku 5.5\'s reply and has Polly speak it one sentence at a time. If the employee talks over the persona, the browser stops the audio. Sessions stop at 5 minutes. Steps 6 to 13 repeat for every turn.',lanes:['Browser','Next.js server','Amplify backend','Transcribe','Bedrock','Polly'],m:[
+[0,1,'start voice session'],[1,2,'check limits, create session'],[1,0,'signed Transcribe link'],[0,3,'microphone audio, live',1],[3,0,'live text as they speak',1],[0,1,'employee stopped: their words',1],[1,2,'load persona, save turn'],[1,4,'Haiku 5.5: next reply'],[4,1,'reply, sentence by sentence'],[1,5,'speak this sentence'],[5,1,'audio'],[1,0,'audio + captions, in order',1],[1,2,'save reply']]},
+{t:'5. Scoring and the scorecard',d:'When the session ends, the server scores the transcript it saved itself, never one sent by the browser. Sonnet 5.5 returns scores per rubric item with quotes as evidence. Only the server can write a scorecard.',lanes:['Browser','Next.js server','Amplify backend','Amazon Bedrock'],m:[
+[0,1,'end session'],[1,2,'lock session; load transcript + rubric'],[1,3,'Sonnet 5.5: review against the rubric'],[3,1,'scores, quotes as evidence, tips'],[1,2,'save scorecard (server only)'],[1,0,'scorecard page'],[0,1,'admin opens the dashboard'],[1,2,'company sessions + scores']]},
+{t:'6. Scheduled jobs',d:'GitHub Actions calls two protected routes with a secret. The nightly job wipes and reseeds the demo company. A ping every two days keeps the Free plan from pausing the backend.',lanes:['GitHub Actions','Next.js server','Amplify backend'],m:[
+[0,1,'nightly: reset demo (with secret)'],[1,2,'wipe and reseed the demo company'],[1,0,'done'],[0,1,'every 2 days: keep-alive'],[1,2,'one small query'],[1,0,'ok']]}
+];
+
+const seq=(f,k)=>{
+const W=1000,mx=f.lanes.length>5?86:f.lanes.length>4?100:130,top=70,row=42,H=top+f.m.length*row+18;
+const x=i=>mx+i*(W-2*mx)/(f.lanes.length-1),hw=Math.min(82,(W-2*mx)/(f.lanes.length-1)/2-6);
+let s=`<svg class="sq" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(f.t+': '+f.d)}"><defs><marker id="m${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="h${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--hl)"/></marker></defs>`;
+f.lanes.forEach((n,i)=>{s+=`<rect class="hd" x="${x(i)-hw}" y="10" width="${2*hw}" height="36" rx="8"/><text class="hn" x="${x(i)}" y="33" text-anchor="middle">${esc(n)}</text><line class="life" x1="${x(i)}" y1="46" x2="${x(i)}" y2="${H-6}"/>`;});
+f.m.forEach(([a,b,l,h],j)=>{const y=top+j*row+14,d=b>a?1:-1,x1=x(a)+d*3,x2=x(b)-d*5;
+s+=`<line class="m${h?' hl':''}" x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" marker-end="url(#${h?'h':'m'}${k})"/><text class="ml${h?' hlt':''}" x="${(x(a)+x(b))/2}" y="${y-9}" text-anchor="middle">${esc(l)}</text><text class="n" x="${x(a)-d*10}" y="${y+4}" text-anchor="${d>0?'end':'start'}">${j+1}</text>`;});
+return s+'</svg>';};
+document.getElementById('flowlist').innerHTML=flows.map((f,k)=>`<div class="flow"><div><h3>${esc(f.t)}</h3><p>${esc(f.d)}</p></div><div class="scroll"><div class="seq">${seq(f,k)}</div></div></div>`).join('');
+
+rows('tbl',[
+['companies','Name, created by, created at','Members of that company','Admin, at sign-up'],
+['members','User id, company, role (admin or employee), display name','Admins: whole company. Employees: themselves','Server, on sign-up or accepted invite'],
+['invites','Email, company, status, expiry','Admins of that company','Admins, through the server'],
+['personas','Name, role, scenario, public brief, voice, difficulty','Admins; employees see assigned personas only','Admins'],
+['persona_secrets','Hidden instructions and goals the employee must not see','Admins only; the server reads them for roleplay','Admins'],
+['rubrics','Criteria with weights and descriptions, per persona','Admins; employees see assigned rubrics','Admins'],
+['assignments','Persona, employee, due date, status','Admins; the assigned employee','Admins'],
+['practice_sessions','Mode (text or voice), start, end, minutes, status','The employee; company admins','Server only'],
+['messages','Session, speaker, text, time','The employee; company admins','Server only'],
+['scorecards','Overall score, score per criterion, evidence quotes, tips','The employee; company admins','Server only'],
+['usage','User, day, sessions started, voice minutes used','Nobody through the API','Server only']
+]);
+
+document.getElementById('sec').innerHTML=[
+['The browser holds only a session cookie','No database password, API key or AWS credential is sent to the browser. Amplify\'s publishable key is public by design and grants nothing on its own.'],
+['Row-level security on every table','Even server queries run as the signed-in user, so a bug in our code still can\'t show one company\'s data to another. The <code>db lint</code> command flags any table left unprotected.'],
+['Server-only writes for anything that matters','Scorecards, transcripts and usage counts are written only by trusted server code. An employee can\'t give themselves a better score.'],
+['Hidden persona instructions stay hidden','They sit in an admin-only table and are added to prompts on the server, for text and voice alike.'],
+['Transcribe gets a signed link, not keys','Our server signs a link that starts one Transcribe stream and must be used within 5 minutes. No AWS secret is in it, and we plan to sign it with credentials that can only start transcription.'],
+['Limits cap abuse and spending','Daily session limits per user, a 5-minute cap on voice, tighter limits for demo users, and AWS budget alarms.']
+].map(([h,p])=>`<div class="card"><h3>${esc(h)}</h3><p>${p}</p></div>`).join('');
+
+rows('cost',[
+['Amplify hosting + backend','Free Basic plan','$0','Free plan; limits unverified'],
+['Text roleplay, Haiku 5.5','~20 turns, short persona prompt','~$0.01','AWS credits'],
+['Scorecard, Sonnet 5.5','~10k tokens in, ~2k out','~$0.04','AWS credits'],
+['Persona draft, Sonnet 5.5','Once per persona','~$0.02','AWS credits'],
+['Voice listening, Transcribe','5-minute stream; $0.01/min is AWS\'s Virginia example, Ohio rate to confirm','~$0.05','AWS credits'],
+['Voice speaking, Polly generative','~2,000 characters spoken; $30 per 1M characters','~$0.06','AWS credits'],
+['Voice thinking, Haiku 5.5','~15 replies per voice session','~$0.01','AWS credits'],
+['GitHub Actions','Public repository','$0','Free'],
+['$99.99 AWS credit','Shared by all AI and voice use','~600 sessions','If spent on voice sessions alone']
+],['','','num','']);
+
+const R=[
+['hi','Confirm the rules allow paid AWS usage beyond Amplify','Bedrock, Transcribe and Polly are AWS services but billed by use. Ask on the competition\'s Discussion tab whether that is fine when the app itself is on the Amplify free tier.'],
+['hi','AWS Free plan credits run out','All AI and voice costs come from the one $99.99 credit. If it runs out, the account is suspended and the app goes offline. Strict daily caps, budget alarms and a weekly check of credits.'],
+['hi','Browser-to-Transcribe streaming is untested','Build a small test first: the signed link, the microphone converted to 16-bit PCM audio, and AWS\'s binary message format, in Chrome, Edge and Safari.'],
+['md','Voice replies may feel slow','Estimated at about 2 seconds from the end of speech to the first audio. Stream Haiku\'s reply to Polly one sentence at a time. If it is still too slow, switch to Plan B: an always-on voice server.'],
+['md','The Free plan may not include Transcribe or Polly','Call each once from the AWS CLI to confirm before building voice.'],
+['md','Free plan pauses the backend','After 7 idle days, or when the monthly compute allowance runs out. The keep-alive covers the first; usage caps protect the second.'],
+['md','Bedrock limits on a new account','Request quotas can be low. Call each model once in the console and check quotas before the demo.'],
+['md','60-second request limit','Scoring must finish in one request. Keep prompts tight, show progress, and allow a retry.'],
+['lo','GitHub allows one callback URL per OAuth app','Register one GitHub OAuth app for preview and one for production.'],
+['lo','Judges share the demo users','They may see each other\'s practice sessions until the nightly reset. Acceptable for a demo.'],
+['lo','Polly\'s generative voices aren\'t in us-east-2','Call Polly in us-east-1. It adds a little distance and changes nothing else.'],
+['lo','Voice mode takes the employee\'s words from the browser','The same as typing in text mode. The persona\'s replies and the score are written and saved by the server alone.'],
+['lo','Transcribe\'s maximum stream length','The pages we read don\'t state it. Confirm it is well over the 5-minute cap.']
+];
+document.getElementById('rsk').innerHTML=R.map(([l,h,p])=>`<div class="risk"><span class="tag ${l}">${l==='hi'?'High':l==='md'?'Medium':'Low'}</span><div><b>${esc(h)}</b><p>${esc(p)}</p></div></div>`).join('');
+}
+</script>
+</body>
+</html>
