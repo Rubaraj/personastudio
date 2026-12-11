@@ -1,0 +1,194 @@
+import "server-only";
+
+import { cookies } from "next/headers";
+import { connection } from "next/server";
+import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
+
+// The backend's address and publishable key. Local runs and every deployment set both.
+// The publishable key only grants `anon` (or the signed-in user's role), so row level
+// security in the database decides what each request may see.
+function backendUrl() {
+  const url = process.env.AMPLIFY_BACKEND_URL;
+  if (!url) throw new Error("AMPLIFY_BACKEND_URL is not set");
+  return url;
+}
+
+function publishableKey() {
+  const key = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
+  if (!key) throw new Error("AMPLIFY_BACKEND_PUBLISHABLE_KEY is not set");
+  return key;
+}
+
+export type SessionCookie = {
+  name: string;
+  value: string;
+  options: {
+    httpOnly: boolean;
+    secure: boolean;
+    sameSite: "lax";
+    path: string;
+    maxAge?: number;
+  };
+};
+
+/** True for the backend's session cookie under any of its names (local or deployed). */
+export function isSessionCookieName(name: string) {
+  return name.endsWith("amplifygen3.session_token");
+}
+
+/**
+ * Posts to a backend auth endpoint that starts a session (sign-in or sign-up) and
+ * returns the session cookie to set on our own response, or an error code.
+ */
+async function startSession(
+  path: "/auth/sign-in/email" | "/auth/sign-up/email",
+  body: Record<string, string>,
+): Promise<{ cookie: SessionCookie } | { error: string }> {
+  const url = backendUrl();
+  let answer: Response;
+  try {
+    answer = await fetch(`${url}${path}`, {
+      method: "POST",
+      headers: {
+        apikey: publishableKey(),
+        "content-type": "application/json",
+        origin: new URL(url).origin,
+      },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    return { error: "BACKEND_UNREACHABLE" };
+  }
+
+  if (!answer.ok) {
+    const payload = (await answer.json().catch(() => ({}))) as { code?: string };
+    return { error: String(payload.code ?? answer.status) };
+  }
+
+  for (const line of answer.headers.getSetCookie()) {
+    const [pair, ...attributes] = line.split(";");
+    const name = pair.slice(0, pair.indexOf("=")).trim();
+    const value = pair.slice(pair.indexOf("=") + 1);
+    // A deployed backend first clears stale variants with an empty value: skip those.
+    if (!isSessionCookieName(name) || !value) continue;
+    const maxAge = attributes
+      .find((a) => a.trim().toLowerCase().startsWith("max-age="))
+      ?.split("=")[1];
+    return {
+      cookie: {
+        name,
+        // Next.js encodes cookie values again, so decode the backend's encoding first.
+        value: decodeURIComponent(value),
+        options: {
+          httpOnly: true,
+          secure: name.startsWith("__"),
+          sameSite: "lax",
+          path: "/",
+          maxAge: Number(maxAge) || undefined,
+        },
+      },
+    };
+  }
+  return { error: "NO_SESSION_COOKIE" };
+}
+
+export function signInOnServer(email: string, password: string) {
+  return startSession("/auth/sign-in/email", { email, password });
+}
+
+export function signUpOnServer(name: string, email: string, password: string) {
+  return startSession("/auth/sign-up/email", { name, email, password });
+}
+
+/** Ends the session on the backend. Best effort: the caller deletes the cookie either way. */
+export async function signOutOnServer() {
+  const store = await cookies();
+  const session = store.getAll().find((c) => isSessionCookieName(c.name));
+  if (!session) return;
+  const url = backendUrl();
+  await fetch(`${url}/auth/sign-out`, {
+    method: "POST",
+    headers: {
+      apikey: publishableKey(),
+      origin: new URL(url).origin,
+      cookie: `${session.name}=${encodeURIComponent(session.value)}`,
+    },
+    cache: "no-store",
+  }).catch(() => undefined);
+}
+
+/** Sets the session cookie on the outgoing response (Server Functions and Route Handlers only). */
+export async function setSessionCookie(cookie: SessionCookie) {
+  (await cookies()).set(cookie.name, cookie.value, cookie.options);
+}
+
+/** Deletes every variant of the session cookie (Server Functions and Route Handlers only). */
+export async function clearSessionCookie() {
+  const store = await cookies();
+  for (const c of store.getAll()) {
+    if (isSessionCookieName(c.name)) {
+      store.set(c.name, "", {
+        httpOnly: true,
+        secure: c.name.startsWith("__"),
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+      });
+    }
+  }
+}
+
+export type CurrentUser = {
+  id: string;
+  email: string;
+  name: string;
+  /** Short-lived JWT for querying the backend as this user. Never send it to the browser. */
+  accessToken: string;
+};
+
+/** Reads the signed-in user from the request's session cookie, or null. */
+export async function readCurrentUser(): Promise<CurrentUser | null> {
+  // Reading a session checks the clock (token expiry), so it must wait for a real request.
+  await connection();
+  const store = await cookies();
+  if (!store.getAll().some((c) => isSessionCookieName(c.name))) return null;
+  return userFromCookies(store);
+}
+
+/** The user behind a session cookie we just received (sign-in or sign-up), or null. */
+export function userFromSessionCookie(cookie: SessionCookie): Promise<CurrentUser | null> {
+  return userFromCookies({ [cookie.name]: cookie.value });
+}
+
+async function userFromCookies(
+  source: Parameters<typeof createServerAuth>[0]["cookies"],
+): Promise<CurrentUser | null> {
+  const auth = createServerAuth({
+    baseUrl: `${backendUrl()}/auth`,
+    publishableKey: publishableKey(),
+    cookies: source,
+  });
+  const { data, error } = await auth.getSession();
+  const session = data?.session;
+  if (error || !session) return null;
+  return {
+    id: session.user.id,
+    email: session.user.email ?? "",
+    name: session.user.name ?? "",
+    accessToken: session.access_token,
+  };
+}
+
+/** A database client that acts as the given user, so row level security applies. */
+export function clientAs(user: CurrentUser) {
+  return createClient(backendUrl(), publishableKey(), {
+    webTokenProvider: () => user.accessToken,
+  });
+}
+
+/** A database client with no user (the `anon` role). */
+export function anonClient() {
+  return createClient(backendUrl(), publishableKey());
+}

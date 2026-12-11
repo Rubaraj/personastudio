@@ -1,0 +1,147 @@
+"use client";
+
+import { useActionState } from "react";
+import {
+  createCompany,
+  createInvite,
+  joinWithInvite,
+  signIn,
+  signUp,
+  type FormState,
+} from "@/app/actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+const initial: FormState = {};
+
+function Field({
+  id,
+  label,
+  ...props
+}: { id: string; label: string } & React.ComponentProps<typeof Input>) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} name={id} {...props} />
+    </div>
+  );
+}
+
+function Message({ state }: { state: FormState }) {
+  if (state.error) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {state.error}
+      </p>
+    );
+  }
+  if (state.ok) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {state.ok}
+      </p>
+    );
+  }
+  return null;
+}
+
+/** Sign up. Without an invite it also creates the company; with one it joins it. */
+export function SignUpForm({ invite }: { invite?: string }) {
+  const [state, action, pending] = useActionState(signUp, initial);
+  return (
+    <form action={action} className="grid gap-4">
+      {invite ? <input type="hidden" name="invite" value={invite} /> : null}
+      <Field id="name" label="Your name" autoComplete="name" required maxLength={80} />
+      <Field id="email" label="Work email" type="email" autoComplete="email" required />
+      <Field
+        id="password"
+        label="Password (8+ characters)"
+        type="password"
+        autoComplete="new-password"
+        required
+        minLength={8}
+      />
+      {invite ? null : (
+        <Field
+          id="company"
+          label="Company name"
+          autoComplete="organization"
+          required
+          minLength={2}
+          maxLength={80}
+        />
+      )}
+      <Message state={state} />
+      <Button type="submit" size="lg" disabled={pending}>
+        {pending ? "Creating your account…" : invite ? "Create account and join" : "Create account"}
+      </Button>
+    </form>
+  );
+}
+
+export function SignInForm({ invite }: { invite?: string }) {
+  const [state, action, pending] = useActionState(signIn, initial);
+  return (
+    <form action={action} className="grid gap-4">
+      {invite ? <input type="hidden" name="invite" value={invite} /> : null}
+      <Field id="email" label="Email" type="email" autoComplete="email" required />
+      <Field
+        id="password"
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        required
+      />
+      <Message state={state} />
+      <Button type="submit" size="lg" disabled={pending}>
+        {pending ? "Signing in…" : invite ? "Sign in and join" : "Sign in"}
+      </Button>
+    </form>
+  );
+}
+
+export function CreateCompanyForm() {
+  const [state, action, pending] = useActionState(createCompany, initial);
+  return (
+    <form action={action} className="grid gap-4">
+      <Field
+        id="company"
+        label="Company name"
+        autoComplete="organization"
+        required
+        minLength={2}
+        maxLength={80}
+      />
+      <Message state={state} />
+      <Button type="submit" size="lg" disabled={pending}>
+        {pending ? "Creating…" : "Create company"}
+      </Button>
+    </form>
+  );
+}
+
+export function JoinForm({ invite, companyName }: { invite: string; companyName: string }) {
+  const [state, action, pending] = useActionState(joinWithInvite, initial);
+  return (
+    <form action={action} className="grid gap-4">
+      <input type="hidden" name="invite" value={invite} />
+      <Message state={state} />
+      <Button type="submit" size="lg" disabled={pending}>
+        {pending ? "Joining…" : `Join ${companyName}`}
+      </Button>
+    </form>
+  );
+}
+
+export function NewInviteButton() {
+  const [state, action, pending] = useActionState(createInvite, initial);
+  return (
+    <form action={action} className="grid gap-2">
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? "Creating…" : "Create invite link"}
+      </Button>
+      <Message state={state} />
+    </form>
+  );
+}
