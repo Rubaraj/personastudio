@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 0: Foundations and the ship gate
 
+### 2026-12-11: What "Activate advanced features" would do (checked, not done)
+- **What:** the activation page and AWS's documentation say it:
+  - **can't be undone**;
+  - lets us edit the region rule (`RegionFloor`), which would unlock natural Polly voices in us-east-1;
+  - **deletes the $80 spend limit** for good, so there's no automatic pause anymore and we pay every cost;
+  - needs a **new, different email address** and a root password for the parent account;
+  - sets up IAM Identity Center and a "team name";
+  - blocks creating new projects.
+- **Why it matters:** it's the only way to get natural Polly voices, but it's a big one-way change for one feature.
+- **Status:** not activated. The user decides.
+
 ### 2026-12-11: Found where the region lock comes from
 - **What:** the app account belongs to an **AWS Project** called "AWS-Hackathon" (AWS Settings, then Projects). AWS set up that project with:
   - its region fixed to **US East (Ohio)**, with no setting to change it;
