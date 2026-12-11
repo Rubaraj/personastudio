@@ -8,6 +8,15 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 0: Foundations and the ship gate
 
+### 2026-12-11: Decisions after the blockers
+- **AWS plan: upgrade from the Free plan to the Paid plan.**
+  - There's no monthly fee, and the remaining $99.99 credit carries over and is used first.
+  - The account can no longer be closed if the credit runs out during judging. Usage beyond the credit would be billed to the card instead.
+  - The upgrade is one-way.
+  - It should unblock Transcribe and Polly, keeping the all-AWS voice design. We'll test right after the upgrade.
+- **AI models:** **Claude Haiku 4.5** for roleplay replies and **Claude Sonnet 4.6** for persona drafting and scoring, replacing Haiku 5.5 and Sonnet 5.5, which this account can't use yet. Haiku 4.5 needs Anthropic's one-time use-case form in the Bedrock console. We can ask AWS Support for 5.5 access later.
+- **Cost estimate with these models:** about $0.10 per text session with its scorecard, about $0.22 per 5-minute voice session with its scorecard, and about $45–85 for the whole hackathon. That's likely all within the credit.
+
 ### 2026-12-11: AWS account checks found three blockers
 - **What:** after signing in to AWS, we made tiny test calls to each service the design needs.
 - **Results:**
