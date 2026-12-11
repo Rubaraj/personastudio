@@ -2,7 +2,7 @@
 
 PersonaStudio is a serverless app on AWS Amplify. It uses Next.js for pages and API routes, Amplify's managed Postgres with built-in sign-in, Claude on Amazon Bedrock, and Amazon Transcribe and Polly for live voice. Nothing runs while nobody is using it, there is no server to maintain, and the AWS account stays on the Free plan.
 
-Draft 2 · December 10, 2026 · Voice moved from Deepgram to Amazon Transcribe and Polly · Built for the AWS "Amplify Your Ideas" competition, Commercial Potential category.
+Draft 3 · December 11, 2026 · Models changed to Haiku 4.5 and Sonnet 4.6; Polly uses Ohio standard voices for now · Built for the AWS "Amplify Your Ideas" competition, Commercial Potential category.
 
 ## System map
 
@@ -17,8 +17,8 @@ flowchart LR
   end
   subgraph AWS["Other AWS services"]
     TR["Amazon Transcribe (us-east-2)<br/>listens: speech to live text<br/>the browser connects directly"]
-    BR["Amazon Bedrock<br/>Claude Haiku 5.5: roleplay<br/>Claude Sonnet 5.5: drafting, scoring"]
-    PL["Amazon Polly (us-east-1)<br/>speaks: generative voices"]
+    BR["Amazon Bedrock<br/>Claude Haiku 4.5: roleplay<br/>Claude Sonnet 4.6: drafting, scoring"]
+    PL["Amazon Polly (Ohio)<br/>speaks: standard voices for now"]
   end
   subgraph Outside["Outside AWS"]
     GH["GitHub<br/>OAuth sign-in · Actions cron"]
@@ -42,8 +42,8 @@ The thick arrows show the live-voice path. The browser streams the microphone st
 |---|---|---|
 | Hosting | AWS Amplify Gen 3, free Basic plan | The rules require it. One CLI deploys the site and its backend. |
 | Framework | Next.js | Server-rendered pages give judges and the AI scorer real content, and API routes live in the same app. |
-| Region | us-east-2 (Ohio); Polly in us-east-1 | Amplify, Postgres, Claude 5.5 and Transcribe streaming are all in Ohio. Polly's generative voices aren't, so Polly calls go to us-east-1. |
-| AWS plan | Stay on the credit-based Free plan | No card charges. This rules out AgentCore, so there is no always-on voice server. |
+| Region | us-east-2 (Ohio) for everything | Amplify, Postgres, Claude, Transcribe streaming and Polly all run in Ohio. The project is locked to Ohio, so Polly uses Ohio's standard voices for now. The voice region, engine and name are settings, so natural voices in us-east-1 are a config change if the region lock is lifted later. |
+| AWS plan | Paid plan inside an AWS Project (AWS-Hackathon) | No monthly fee; the credit is used first. The project has an $80/month spend limit that pauses everything when reached, and is locked to the Ohio region. |
 | Database | Amplify managed Postgres 17 | Relational data, built-in sign-in, and row-level security to keep companies separate. |
 | Data access | Server-first | The browser only signs in. Server code queries as the user, and row-level security is a second layer. |
 | Sign-in | Email + password, and GitHub | Built in and free, with no passwords in our tables. |
@@ -53,8 +53,8 @@ The thick arrows show the live-voice path. The browser streams the microphone st
 | Voice turns | When the employee stops talking, the browser sends their words to the same turn route text practice uses | The hidden persona stays on the server, and the server writes and saves every persona reply. |
 | Interrupting | If Transcribe hears the employee while the persona speaks, the browser stops the audio | Feels like a real conversation. The unfinished reply is cut off. |
 | Voice Plan B | An always-on voice server with Nova 2 Sonic, only if replies feel too slow | Text practice and scoring stay on Amplify either way, so nothing is thrown away. |
-| Roleplay model | Claude Haiku 5.5 | The fastest replies, which voice needs most, at very low cost. |
-| Draft and score model | Claude Sonnet 5.5 | Careful structured output for personas, rubrics and scorecards. |
+| Roleplay model | Claude Haiku 4.5 | The fastest replies, which voice needs most, at very low cost. |
+| Draft and score model | Claude Sonnet 4.6 | Careful structured output for personas, rubrics and scorecards. |
 | AI and voice access | Our own AWS role for each Amplify environment (`custom` integration, `full` role mode) | No API keys. Amplify has no ready-made Transcribe or Polly integration, so a role we write allows only Bedrock, Transcribe streaming and Polly. |
 | Scheduled jobs | GitHub Actions cron | Free. Resets the demo nightly and keeps the backend from pausing after 7 idle days. |
 | Recordings | None for now | No audio is stored, only text transcripts. |
@@ -91,7 +91,7 @@ sequenceDiagram
   participant BR as Amazon Bedrock
   B->>N: answers or pasted description
   N->>BE: is this user an admin here?
-  N->>BR: Sonnet 5.5: draft persona + rubric
+  N->>BR: Sonnet 4.6: draft persona + rubric
   BR-->>N: persona, scenario, rubric as JSON
   N-->>B: editable draft
   B->>N: edits, then save
@@ -111,7 +111,7 @@ sequenceDiagram
   B->>N: employee message
   N->>BE: check assignment + daily limit
   N->>BE: save message, load persona
-  N->>BR: Haiku 5.5: hidden persona + history
+  N->>BR: Haiku 4.5: hidden persona + history
   BR-->>N: reply streams in
   N-->>B: reply streams to the page (HTTP)
   N->>BE: save reply
@@ -135,7 +135,7 @@ sequenceDiagram
   loop each turn, until the 5-minute cap
     B->>N: employee stopped talking: their words
     N->>BE: load hidden persona, save turn
-    N->>BR: Haiku 5.5: next reply
+    N->>BR: Haiku 4.5: next reply
     BR-->>N: reply streams in, sentence by sentence
     N->>PL: speak this sentence
     PL-->>N: audio
@@ -144,7 +144,7 @@ sequenceDiagram
   end
 ```
 
-Our server gives the browser a signed link to Amazon Transcribe. The browser streams the microphone straight to Transcribe, so Amplify never holds a live connection. When the employee stops talking, the browser sends their words to our server like a text turn. The server adds the hidden persona, saves the turn, streams Haiku 5.5's reply and has Polly speak it one sentence at a time. If the employee talks over the persona, the browser stops the audio.
+Our server gives the browser a signed link to Amazon Transcribe. The browser streams the microphone straight to Transcribe, so Amplify never holds a live connection. When the employee stops talking, the browser sends their words to our server like a text turn. The server adds the hidden persona, saves the turn, streams Haiku 4.5's reply and has Polly speak it one sentence at a time. If the employee talks over the persona, the browser stops the audio.
 
 ### 5. Scoring and the scorecard
 
@@ -156,7 +156,7 @@ sequenceDiagram
   participant BR as Amazon Bedrock
   B->>N: end session
   N->>BE: lock session; load transcript + rubric
-  N->>BR: Sonnet 5.5: review against the rubric
+  N->>BR: Sonnet 4.6: review against the rubric
   BR-->>N: scores, quotes as evidence, tips
   N->>BE: save scorecard (server only)
   N-->>B: scorecard page
@@ -211,30 +211,30 @@ These are list prices. Bedrock sets its own Claude prices, so the token figures 
 | Item | Basis | Estimate | Paid from |
 |---|---|---:|---|
 | Amplify hosting + backend | Free Basic plan | $0 | Free plan (limits unverified) |
-| Text roleplay, Haiku 5.5 | ~20 turns | ~$0.01 | AWS credits |
-| Scorecard, Sonnet 5.5 | ~10k tokens in, ~2k out | ~$0.04 | AWS credits |
-| Persona draft, Sonnet 5.5 | Once per persona | ~$0.02 | AWS credits |
+| Text roleplay, Haiku 4.5 | ~20 turns | ~$0.05 | AWS credits |
+| Scorecard, Sonnet 4.6 | ~10k tokens in, ~2k out | ~$0.06 | AWS credits |
+| Persona draft, Sonnet 4.6 | Once per persona | ~$0.03 | AWS credits |
 | Voice listening, Transcribe | 5-minute stream; $0.01/min is AWS's Virginia example, Ohio rate to confirm | ~$0.05 | AWS credits |
-| Voice speaking, Polly generative | ~2,000 characters spoken; $30 per 1M characters | ~$0.06 | AWS credits |
-| Voice thinking, Haiku 5.5 | ~15 replies per session | ~$0.01 | AWS credits |
+| Voice speaking, Polly standard | ~2,000 characters spoken; $4 per 1M characters (standard voice) | ~$0.01 | AWS credits |
+| Voice thinking, Haiku 4.5 | ~15 replies per session | ~$0.04 | AWS credits |
 | GitHub Actions | Public repository | $0 | Free |
 
-A text session with its scorecard comes to about **$0.05**. A voice session with its scorecard comes to about **$0.16**. Every AI and voice cost comes out of the same $99.99 AWS credit: spent on voice alone, that is about 600 sessions, so usage caps matter.
+A text session with its scorecard comes to about **$0.11**. A voice session with its scorecard comes to about **$0.16**. Every AI and voice cost comes out of the same ~$120 AWS credit: spent on voice alone, that is about 750 sessions, so usage caps matter.
 
 ## Risks and open items
 
 | Level | Risk | Plan |
 |---|---|---|
 | High | The rules may not allow paid AWS usage beyond Amplify | Bedrock, Transcribe and Polly are AWS services but billed by use. Ask on the competition's Discussion tab whether that is fine when the app itself is on the Amplify free tier. |
-| High | AWS Free plan credits run out | All AI and voice costs come from the one $99.99 credit. If it runs out, the account is suspended and the app goes offline. Strict daily caps, budget alarms and a weekly check of credits. |
+| High | AWS credits run out | All AI and voice costs come from the one ~$120 credit. On the Paid plan the account is not closed when it runs out, but the project's $80/month spend limit pauses the app if reached. Strict daily caps, budget alarms and a weekly check of credits. |
 | High | Browser-to-Transcribe streaming is untested | Build a small test first: the signed link, the microphone converted to 16-bit PCM audio, and AWS's binary message format, in Chrome, Edge and Safari. |
 | Medium | Voice replies may feel slow | Estimated at about 2 seconds from the end of speech to the first audio. Stream Haiku's reply to Polly one sentence at a time. If it is still too slow, switch to Plan B: an always-on voice server. |
-| Medium | The Free plan may not include Transcribe or Polly | Call each once from the AWS CLI to confirm before building voice. |
+| Medium | Polly's standard voices sound dated | Natural voices need us-east-1, blocked by the project's region lock. Lifting it needs "Activate advanced features" (one-way, removes the spend limit). Voice settings are config, so switching later is easy. |
 | Medium | Free plan pauses the backend | It pauses after 7 idle days, or when the monthly compute allowance runs out. The keep-alive covers the first case, and usage caps protect against the second. |
 | Medium | Bedrock limits on a new account | Call each model once in the console and check quotas before the demo. |
 | Medium | 60-second request limit | Scoring must finish in one request. Keep prompts tight, show progress, and allow a retry. |
 | Low | GitHub allows one callback URL per OAuth app | Register one GitHub OAuth app for preview and one for production. |
 | Low | Judges share the demo users | They may see each other's sessions until the nightly reset. |
-| Low | Polly's generative voices aren't in us-east-2 | Call Polly in us-east-1. It adds a little distance and changes nothing else. |
+| Low | Claude 5.x models are not available to this account | Haiku 4.5 and Sonnet 4.6 for now (needs Anthropic's one-time use-case form). Ask AWS Support for newer models later. |
 | Low | Voice mode takes the employee's words from the browser | The same as typing in text mode. The persona's replies and the score are written and saved by the server alone. |
 | Low | Transcribe's maximum stream length | The pages we read don't state it. Confirm it is well over the 5-minute cap. |

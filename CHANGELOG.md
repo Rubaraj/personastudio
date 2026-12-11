@@ -8,6 +8,13 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 0: Foundations and the ship gate
 
+### 2026-12-11: Decision: Ohio voices for now, natural voices later if wanted
+- **What:**
+  - **Voice:** don't activate advanced features for now. Polly uses Ohio's **standard voices**. The voice's region, engine and name will be **settings**, so if advanced features are activated later, switching to natural voices in us-east-1 is a config change plus a redeploy, not a rebuild.
+  - **Docs:** the architecture docs are updated to Draft 3, with the new models (Haiku 4.5 and Sonnet 4.6), Ohio-only Polly, the ~$120 credit, the $80 project spend limit, and new costs: about $0.11 per text session and $0.16 per voice session.
+- **Why:** activation is one-way and removes the spend limit, and AWS hasn't confirmed what happens to the credit. Voice isn't built until Phase 4, so there's time to decide.
+- **Check:** the published architecture page shows Draft 3.
+
 ### 2026-12-11: What "Activate advanced features" would do (checked, not done)
 - **What:** the activation page and AWS's documentation say it:
   - **can't be undone**;
