@@ -1,0 +1,137 @@
+# PersonaStudio: the build story
+
+A running story of building PersonaStudio, kept side by side with [`CHANGELOG.md`](../CHANGELOG.md). The changelog records *what changed*. This file records *what's worth telling*: the problem, the decisions, the hurdles, the "aha" moments, the numbers and the tips.
+
+It feeds two pieces of writing, both drafted at the bottom and updated as we go:
+1. **A LinkedIn article** about the build.
+2. **The AWS "Amplify Your Ideas" submission:** the project description, plus the Builder Center article (500+ words) the rules ask for.
+
+---
+
+## The one-line pitch
+
+**PersonaStudio lets a company turn any training topic into an AI persona that employees can practice with, by voice or text, and get a scorecard after every session.**
+
+## The problem (why this exists)
+
+- The conversations people dread most are hard to practice: an upset customer, a skeptical buyer, a tough performance review.
+- Traditional roleplay needs a trainer or a colleague's time, feels awkward, and rarely comes with consistent feedback.
+- Teams train new hires on these conversations again and again, by hand.
+
+**PersonaStudio's answer:**
+- An admin describes the situation, and AI drafts a persona, a scenario and a scoring rubric.
+- Employees practice as often as they like, privately.
+- Every session ends with a scorecard that quotes what they actually said.
+
+**Who it's for:** customer support, sales and HR teams, and anyone who onboards people into conversations that matter. It's in the *Commercial Potential* category.
+
+---
+
+## Story beats, phase by phase
+
+### Phase 0: Foundations (Dec 10–11, 2026)
+
+**The goal:** get a real, public app live on day one, before writing any features. The competition only counts apps that are live on AWS Amplify, so shipping comes first.
+
+**What happened:**
+- **Architecture first:**
+  - Amplify Gen 3 runs the whole app: pages, API routes, a managed Postgres database and built-in sign-in, all serverless.
+  - Claude on Amazon Bedrock does the thinking.
+  - Amazon Transcribe listens and Amazon Polly speaks.
+- **The first constraint shaped the design:** Amplify can't hold a WebSocket, but live voice needs one.
+  - *Aha:* don't route the audio through our server at all. The server hands the browser a short-lived signed link, and the browser streams the microphone **directly to Amazon Transcribe**. No voice server and no idle cost.
+- **Then reality hit: the new AWS account.** Three surprises, one after another:
+  1. **On the Free plan, Transcribe and Polly were blocked outright.** Upgrading to the Paid plan fixed it. There's no monthly fee, the sign-up credit carried over (and went *up* to about $120), and only usage beyond the credit is billed.
+  2. **The account turned out to be an AWS "Project"** (AWS's newer beginner-friendly setup), **locked to one region, Ohio.** Polly's natural-sounding voices only exist in N. Virginia, so they're blocked.
+     - Unlocking it means "activating advanced features", which can't be undone and removes the spend limit.
+     - *Decision:* ship with Ohio's standard voices for now, and keep the voice region, engine and name as **settings**, so switching to natural voices later is a config change, not a rebuild.
+  3. **The newest Claude models weren't available to a brand-new account.**
+     - *Decision:* Claude **Haiku 4.5** for fast roleplay replies and **Claude Sonnet 4.6** for drafting and scoring.
+     - Both need Anthropic's one-time use-case form in Bedrock.
+- **Security from the start, before any features:**
+  - **One least-privilege IAM role per environment,** written *before* the Amplify app existed. Each allows logs, the app's own database, two Claude models, Transcribe and Polly. Nothing else. There are no API keys anywhere in the code.
+  - **Pull requests from forks are never built,** so a stranger's code can't run with the app's permissions.
+  - **A budget alarm at $25, $50 and $75.** It counts usage *before* credits, so it warns while the credit is being used up rather than staying silent.
+- **Shipped:**
+  - production at https://personastudio.amplify.app and a separate preview site, each with its own database;
+  - a public GitHub repo (MIT license) with CI;
+  - every push to `dev` redeploys preview automatically.
+
+  Each deploy took **under a minute**.
+
+**Numbers so far:**
+- 2 days from idea to a live public URL.
+- 0 servers to run.
+- ~53 seconds per deploy.
+- Estimated **$0.11 per text practice session** and **$0.16 per 5-minute voice session**, including the scorecard.
+- The ~$120 credit covers roughly **750 sessions**.
+
+---
+
+## Tips for other builders (collected as we go)
+
+1. **Check what your AWS account can actually use, before you design.**
+   - New accounts can be on the Free plan, which blocks some services, or inside an AWS "Project", which can be locked to one region.
+   - Ten minutes of CLI checks (call each service once) saved days of building on something that wouldn't run.
+2. **AWS Budgets subtract credits by default.** While credits cover your bill, your alarms never fire. Set the budget to count usage *before* credits (`IncludeCredit: false`) if you want to know how fast the credit is going.
+3. **Write the IAM role before creating the Amplify app.** Then "full" permission mode exposes only the permissions you wrote, never a broad default role.
+4. **Bedrock models can need a one-time use-case form.** Submit it early; nothing AI-related works until it goes through.
+5. **No WebSockets on your host? Let the browser talk to the AWS service directly** with a short-lived signed URL, and keep your server stateless.
+
+## Lessons and "what I'd do differently" (collected as we go)
+
+- I'd run the account checks on day one, before the architecture diagram, not after.
+- Make anything that depends on account limits (regions, models, voices) a **setting**, because the "right" value changed three times in one day.
+
+---
+
+## Draft: AWS hackathon submission paragraph
+
+> **PersonaStudio: practice the hard conversations before they happen.**
+> PersonaStudio turns any training topic into an AI persona that employees can practice with, by voice or text. An admin describes the situation, for example an upset customer demanding a refund. Claude on Amazon Bedrock drafts the persona, the scenario and a scoring rubric, which the admin can edit. Employees practice privately, as often as they like. Every session ends with a scorecard that quotes what they actually said, so the feedback is concrete and consistent.
+> The whole app runs serverless on AWS Amplify Gen 3: Next.js pages and API routes, Amplify's managed Postgres with built-in sign-in, and row-level security so each company only sees its own data. For live voice, the browser streams the microphone straight to Amazon Transcribe through a short-lived signed link, and Amazon Polly speaks the persona's replies. That gets around Amplify's lack of WebSockets with no voice server to run. Each environment runs with its own least-privilege IAM role and no API keys.
+> Built for support, sales and HR teams: about $0.11 per text session and $0.16 per voice session in AI and voice costs.
+> *Category: Commercial Potential. #commercial-potential*
+
+*(Update the numbers and features as they ship. Add links to the app, repo and video at submission.)*
+
+## Builder Center article outline (500+ words, required)
+
+The rules ask for these parts:
+- (a) an overview and the problem;
+- (b) the "aha" moment;
+- (c) a tip for the community;
+- (d) what we learned and would do differently;
+- (e) real costs;
+- (f) the category;
+- (g) links to the app, repo and video.
+
+| Part | Source in this file |
+|---|---|
+| (a) Overview and problem | The one-line pitch, The problem |
+| (b) "Aha" moment | Phase 0: browser streams straight to Transcribe |
+| (c) Community tip | Tips for other builders (pick the strongest 1–2) |
+| (d) Learned and do differently | Lessons |
+| (e) Real costs | Numbers per phase; replace the estimates with measured costs in Phase 5 |
+| (f) Category | Commercial Potential |
+| (g) Links | App, repo, video (at submission) |
+
+## Draft: LinkedIn article
+
+> **I built an AI roleplay coach on AWS in five weeks. Here's what the first two days taught me.**
+>
+> The conversations we dread most at work, like the angry customer, the skeptical buyer or the hard feedback, are the ones we almost never get to practice. So for the AWS "Amplify Your Ideas" competition, I'm building **PersonaStudio**: describe a situation, and AI creates a persona you can practice with by voice or text, then gives you a scorecard that quotes what you actually said.
+>
+> **Day one: ship before you build.** The competition only counts apps that are live, so the first milestone was a real public URL, not a feature. By the end of day two, PersonaStudio was live on AWS Amplify: production and preview sites, each with its own database, a public GitHub repo with CI, and every push deploying itself in under a minute.
+>
+> **The design trick I'm proudest of:** my host can't hold the live connection voice needs. So the server never touches the audio. It hands the browser a short-lived signed link, and the browser streams straight to Amazon Transcribe. There's no voice server and no idle cost.
+>
+> **What surprised me:** my brand-new AWS account. It turned out to be on a plan that blocked the voice services, locked to a single region where only robotic-sounding voices exist, and without access to the newest AI models. None of that is in a tutorial. Each fix was a trade-off, and the lesson stuck: **check what your account can really do before you draw the architecture.** Anything that depends on those limits is now a setting, not code.
+>
+> **Small tip that saved me a surprise bill:** AWS budget alarms subtract credits by default, so while you're on credits they never fire. Tell the budget to count usage before credits.
+>
+> Next up: sign-in, companies and inviting employees. I'll share the rest as I build.
+>
+> #AWS #AWSAmplify #AmazonBedrock #GenerativeAI #BuildInPublic #AWSAmplifyCompetition
+
+*(Grows as phases finish. Keep it personal and short, about 300–600 words per post. A second post can cover the AI personas and scorecards, and a third the voice.)*
