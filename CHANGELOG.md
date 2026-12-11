@@ -14,6 +14,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
   - **Transcribe:** now works.
   - **Polly:** works only in **Ohio (us-east-2)**, which offers only the old "standard" robotic voices. The natural voices, generative and neural, live in N. Virginia (us-east-1), and a remaining organization rule (`p-c3rprzv2`) blocks every region except Ohio.
   - **Claude:** **Sonnet 4.6 and Haiku 4.5 both** now say Anthropic's use-case form must be submitted first.
+- **Region rule tested (read-only calls):** the rule blocks Polly, Transcribe, Lambda and S3 outside Ohio. Bedrock is allowed in every region. So us-east-1 is **not** allowed for Polly.
 - **Why it matters:** voice replies would sound robotic unless the region rule allows us-east-1 or we use a different voice service for replies.
 - **Status:** waiting on the user to check the region rule and submit the use-case form.
 
