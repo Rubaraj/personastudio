@@ -6,6 +6,52 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ---
 
+## Phase 1: Accounts and companies
+
+### 2026-12-11: Phase 1 complete on preview, paused for review
+- **What:** people can now sign up, create a company, invite their team with a link, and join. Visitors can try a shared demo company with one click.
+- **Try it on preview:** https://preview-7jbj--personastudio.amplify.app, then "Try as Admin" or "Try as Employee". Production is unchanged until you say yes.
+- **Checked:**
+  - lint, typecheck and build pass, locally and in CI;
+  - the preview deploy `gqu9wupnln` succeeded and ran the new database migration;
+  - the database safety check (`db lint`) found no problems;
+  - the walls between companies held in all **21 out of 21** checks, both locally and on preview (see below);
+  - in the browser: sign-up, invite link, joining as an employee, a wrong password, sign-out, and both demo buttons.
+- **Not done yet:** "Sign in with GitHub". It needs two GitHub OAuth apps that you create, so it waits for you.
+
+### 2026-12-11: Proved that one company can't see another's data
+- **What:** a test script, `scripts/check-tenancy.mjs`, creates two throwaway companies and an employee. Each tries to snoop on or change the others' data, and the script cleans up after itself.
+- **Why:** this is the most important promise a company training app makes. We wanted proof, not just a belief that the rules work.
+- **Result:** 21 out of 21 checks passed. For example:
+  - company B can't list A's people, see A's invite links, rename A, or remove A's admin;
+  - an employee can't create invite links or remove their admin;
+  - a signed-out visitor can't read anything;
+  - an invite link that was turned off stops working.
+
+### 2026-12-11: Demo company and "Try it" buttons
+- **What:** a shared demo company, "Northwind Support (Demo)", with a demo admin and a demo employee.
+  - Two buttons on the home page sign a visitor in as either one, without a sign-up.
+  - The demo password is a server-side secret, so it never reaches anyone's browser.
+  - `scripts/seed-demo.mjs` sets up the demo company and can safely be run again.
+- **Why:** judges and visitors should see the app working in one click.
+
+### 2026-12-11: Sign-up, sign-in, invite links and the dashboard
+- **What:**
+  - **Sign up** creates your account *and* your company, and makes you its admin.
+  - **Invite links:** the admin creates a link and shares it however they like. Links last 30 days and can be turned off. No email service is needed.
+  - **Join page:** shows the company's name. A new person creates an account; someone who already has one signs in.
+  - **Dashboard:** admins see their team and invite links and can remove an employee. Employees see where their practice sessions will appear.
+- **How it's protected:**
+  - the sign-in cookie can't be read by page scripts;
+  - every database table has rules so people only see their own company;
+  - error messages come from a fixed list, so a link can't put fake messages on the page.
+- **Where:** `migrations/`, `src/app/` (pages), `src/lib/` (server helpers).
+
+### 2026-12-11: Small fix: the app's font
+- **What:** text showed in an old-fashioned serif font instead of the intended modern one (Geist). A setting from the component library pointed at itself. Fixed in `src/app/globals.css`.
+
+---
+
 ## Phase 0: Foundations and the ship gate
 
 ### 2026-12-11: Phase 0 complete, paused for review

@@ -66,6 +66,29 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - Estimated **$0.11 per text practice session** and **$0.16 per 5-minute voice session**, including the scorecard.
 - The ~$120 credit covers roughly **750 sessions**.
 
+### Phase 1: Accounts and companies (Dec 11, 2026)
+
+**The goal:** many companies share one app, so each must be walled off from the others. Visitors should also be able to see the app working without signing up.
+
+**What happened:**
+- **Companies, roles and invite links:**
+  - signing up creates your company and makes you its admin;
+  - employees join only through an invite link the admin shares. Links expire after 30 days and can be turned off;
+  - no email service is needed.
+- **The walls live in the database, not in the page code.** Every table has row-level security: Postgres itself checks that a row belongs to *your* company before showing or changing it. Even a bug in a page can't leak another company's data.
+- **Proving it instead of hoping.** A test script creates two throwaway companies and an employee, then tries 21 ways to cross the walls: reading another company's team, stealing invite links, renaming the other company, an employee giving themselves admin powers, a signed-out visitor reading data.
+  - **21 out of 21 blocked**, on the laptop and again on the live preview site.
+  - The script deletes its own test accounts afterwards.
+- **One-click demo:** "Try as Admin" and "Try as Employee" sign you into a shared demo company. Its password is a server-side secret, so it never reaches a browser.
+- **Small details that matter:**
+  - the sign-in cookie is hidden from page scripts;
+  - on-screen notices come from a fixed list, so nobody can craft a link that shows a fake message on the site.
+
+**Numbers so far:**
+- 3 tables, 5 database functions, 7 access rules.
+- 21 out of 21 isolation checks passed.
+- About a minute per preview deploy, with the database change applied as part of it.
+
 ---
 
 ## Tips for other builders (collected as we go)
