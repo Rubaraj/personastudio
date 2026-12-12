@@ -8,6 +8,13 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: GitHub sign-in is live on production
+- **What:** with the user's yes, moved `main` up to `dev`, and production deployed itself (deployment `ybe3ibhamn`).
+- **Checked:**
+  - the "Continue with GitHub" button shows on https://personastudio.amplify.app/signin;
+  - clicking it opens GitHub's authorize page for the **production** app, which sends people back to the production backend.
+- The user approves GitHub access themselves when they sign in.
+
 ### 2026-12-11: "Continue with GitHub" works on preview
 - **What:** a "Continue with GitHub" button on the sign-in, sign-up and invite pages.
   - New people can create their account with GitHub, then create a company.
