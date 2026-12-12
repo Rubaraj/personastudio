@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 2: Personas and assignments
 
+### 2026-12-12: Virginia unlocked for voice; Nova 2 Sonic talks back
+- **What the owner did:**
+  - activated AWS "advanced features" (one-way; the $80/month hard spend limit is gone);
+  - removed one rule from the organisation's region policy that blocked most services in Virginia.
+- **Checked afterwards:**
+  - the $140 credit is intact (expires Nov 28, 2027), and credit sharing covers the app's account;
+  - in Virginia, Bedrock, Polly, AgentCore, Secrets Manager and CloudFormation now work;
+  - **Nova 2 Sonic and the newer Nova 2.5 Sonic both answered a test with real speech** ("Hello! How can I help you today?");
+  - every other region is still locked, so the guardrail still does its job.
+- **Still to do before voice goes live:** budget alarms and an automatic "stop AI" budget action, to replace the old spend limit.
+
 ### 2026-12-12: Voice plan changed to Amazon Nova 2 Sonic (architecture Draft 5)
 - **What changed (plan only, no code yet):** live voice will use **Amazon Nova 2 Sonic**, one AWS model that listens, thinks and speaks, instead of chaining Transcribe, Nova Lite and Polly. It's the closest AWS match to Deepgram's voice agent.
 - **Why a "voice relay":**
