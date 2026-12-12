@@ -99,6 +99,16 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - Amazon's own **Nova** models worked immediately on the account and cost about a tenth as much. A text session drops from about $0.11 to about **$0.01**, and a 5-minute voice session from $0.16 to about **$0.07**. Most of what's left is listening (Transcribe) and speaking (Polly).
 - *The safety net:* the app calls models through Bedrock's **Converse API**, which works the same way for every model, so the model is a single setting. In Phase 3 a test decides: if Nova can't score consistently or keep the persona's secrets, we switch that one step to Claude.
 
+**Checking the "free tier" claim, and switching the lights on.**
+- The rules require Amplify's free plan. The CLI can't show the plan, so we checked the console: **Basic**, with overages off. The app stops rather than bills if it ever runs out, so the plan can't change by accident.
+- Usage after a full day of building: 4% of the monthly server CPU, everything else near 0%.
+- We turned on Amplify's **access and firewall logs**, so we can see real visitors and failures during judging. We also generated **typed database code** from the live schema, so a misspelled table or column now fails the build instead of failing for a user.
+
+**"Forgot password?" without an email service.**
+- I assumed password resets would need us to set up an email service. Wrong: Amplify's sign-in sends its own emails (reset links, verification), up to 100 a day, for free.
+- We kept our **own** sign-in screens on top of Amplify's sign-in engine. The engine does the security; our screens match the app and fit the invite flow. Amplify's ready-made page can't be restyled.
+- Tested end to end on the laptop, where Amplify's local stack catches emails in a test inbox (Mailpit): email, new password, sign-in, and refusing a reused or made-up link.
+
 ---
 
 ## Tips for other builders (collected as we go)
@@ -111,6 +121,7 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 4. **Bedrock models can need a one-time use-case form.** Submit it early; nothing AI-related works until it goes through.
 5. **No WebSockets on your host? Let the browser talk to the AWS service directly** with a short-lived signed URL, and keep your server stateless.
 6. **Price the AI models side by side before you pick one.** On Bedrock, Amazon Nova Lite cost about a twentieth of what we had planned and needed no approval form. Call models through the Converse API, so switching models later is one setting.
+7. **Read what your platform already does before adding a service.** Amplify's sign-in already sends password-reset emails, so "forgot password" needed two pages, not an email provider.
 
 ## Lessons and "what I'd do differently" (collected as we go)
 

@@ -1,11 +1,14 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import {
   clearSessionCookie,
   clientAs,
   readCurrentUser,
+  requestPasswordResetOnServer,
+  resetPasswordOnServer,
   setSessionCookie,
   signInOnServer,
   signOutOnServer,
@@ -30,6 +33,9 @@ const AUTH_ERRORS: Record<string, string> = {
   PASSWORD_TOO_LONG: "That password is too long.",
   INVALID_EMAIL: "Please enter a valid email address.",
   BACKEND_UNREACHABLE: "We can't reach the server right now. Please try again in a moment.",
+  INVALID_TOKEN: "This reset link has expired or was already used. Request a new one below.",
+  over_request_rate_limit: "Too many tries. Please wait a minute and try again.",
+  "429": "Too many tries. Please wait a minute and try again.",
 };
 
 function authMessage(code: string) {
@@ -96,6 +102,47 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     if (problem) redirect(`/app?notice=${problem}`);
   }
   redirect("/app");
+}
+
+/** Our site's origin, from the request. Server Functions already reject a mismatched Origin. */
+async function siteOrigin() {
+  const h = await headers();
+  const origin = h.get("origin");
+  if (origin) return origin;
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+/**
+ * Forgot password: Amplify emails a reset link that opens /reset-password. The answer is
+ * the same whether or not the address has an account, so the form can't be used to find out.
+ */
+export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
+  const email = text(formData, "email", 254).toLowerCase();
+  if (!email.includes("@")) return { error: "Please enter a valid email address." };
+
+  const result = await requestPasswordResetOnServer(email, `${await siteOrigin()}/reset-password`);
+  if ("error" in result) return { error: authMessage(result.error) };
+  return {
+    ok: "If an account uses that email, we've sent it a link to choose a new password. The link works for 1 hour. Check your spam folder if it doesn't arrive in a few minutes.",
+  };
+}
+
+/** Sets the new password from the emailed link, then sends the user to sign in with it. */
+export async function resetPassword(_prev: FormState, formData: FormData): Promise<FormState> {
+  const token = text(formData, "token", 512);
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  if (!token) return { error: authMessage("INVALID_TOKEN") };
+  if (password.length < 8) return { error: "Use a password with at least 8 characters." };
+  if (password !== confirm) return { error: "The two passwords don't match." };
+
+  const result = await resetPasswordOnServer(token, password);
+  if ("error" in result) return { error: authMessage(result.error) };
+  // The reset ends every session, so drop any cookie this browser still holds.
+  await clearSessionCookie();
+  redirect("/signin?notice=password_reset");
 }
 
 export async function signOut() {

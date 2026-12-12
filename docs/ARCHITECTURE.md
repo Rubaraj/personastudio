@@ -225,7 +225,8 @@ A text session with its scorecard comes to about **$0.01**. A voice session with
 
 | Level | Risk | Plan |
 |---|---|---|
-| High | The rules may not allow paid AWS usage beyond Amplify | Bedrock, Transcribe and Polly are AWS services but billed by use. Ask on the competition's Discussion tab whether that is fine when the app itself is on the Amplify free tier. |
+| Resolved | Paid AWS usage next to the free Amplify app | Answered on the competition's Discussion tab by AWS (Dec 11, 2026): other AWS services such as Bedrock, Transcribe and Polly are fine and optional; only the front end must be on the Amplify free tier, built with the Amplify skill. Using more services earns no extra points. Report running costs in the article. |
+| High | The app must stay live through judging and the finalist revision week (to about Feb 19, 2027) | AWS's answer stressed this. The project's $80/month spend limit pauses the whole app if hit, and the Free plan pauses an idle backend after 7 days. Strict daily caps per user and for the demo, budget alarms at $25/$50/$75, a keep-alive ping every 2 days, and a weekly credit check through February. |
 | High | AWS credits run out | All AI and voice costs come from the one ~$120 credit. On the Paid plan the account is not closed when it runs out, but the project's $80/month spend limit pauses the app if reached. Strict daily caps, budget alarms and a weekly check of credits. |
 | High | Browser-to-Transcribe streaming is untested | Build a small test first: the signed link, the microphone converted to 16-bit PCM audio, and AWS's binary message format, in Chrome, Edge and Safari. |
 | Medium | Voice replies may feel slow | Estimated at about 2 seconds from the end of speech to the first audio. Stream the model's reply to Polly one sentence at a time. If it is still too slow, switch to Plan B: an always-on voice server. |

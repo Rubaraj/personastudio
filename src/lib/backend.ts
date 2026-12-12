@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
+import type { Database } from "@/lib/db.types";
 
 // The backend's address and publishable key. Local runs and every deployment set both.
 // The publishable key only grants `anon` (or the signed-in user's role), so row level
@@ -102,6 +103,46 @@ export function signUpOnServer(name: string, email: string, password: string) {
   return startSession("/auth/sign-up/email", { name, email, password });
 }
 
+/** Posts to a backend auth endpoint that starts no session. Returns ok or an error code. */
+async function postAuth(
+  path: "/auth/request-password-reset" | "/auth/reset-password",
+  body: Record<string, string>,
+): Promise<{ ok: true } | { error: string }> {
+  const url = backendUrl();
+  let answer: Response;
+  try {
+    answer = await fetch(`${url}${path}`, {
+      method: "POST",
+      headers: {
+        apikey: publishableKey(),
+        "content-type": "application/json",
+        origin: new URL(url).origin,
+      },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    return { error: "BACKEND_UNREACHABLE" };
+  }
+  if (answer.ok) return { ok: true };
+  const payload = (await answer.json().catch(() => ({}))) as { code?: string };
+  return { error: String(payload.code ?? answer.status) };
+}
+
+/**
+ * Asks the backend to email a "Reset your password" link. The link opens `redirectTo`
+ * (a page on a trusted origin) with `?token=` added. The backend answers the same way
+ * for an unknown address, so this never reveals whether an account exists.
+ */
+export function requestPasswordResetOnServer(email: string, redirectTo: string) {
+  return postAuth("/auth/request-password-reset", { email, redirectTo });
+}
+
+/** Sets a new password with the token from the emailed link. Ends the user's other sessions. */
+export function resetPasswordOnServer(token: string, newPassword: string) {
+  return postAuth("/auth/reset-password", { token, newPassword });
+}
+
 /** Ends the session on the backend. Best effort: the caller deletes the cookie either way. */
 export async function signOutOnServer() {
   const store = await cookies();
@@ -183,12 +224,12 @@ async function userFromCookies(
 
 /** A database client that acts as the given user, so row level security applies. */
 export function clientAs(user: CurrentUser) {
-  return createClient(backendUrl(), publishableKey(), {
+  return createClient<Database>(backendUrl(), publishableKey(), {
     webTokenProvider: () => user.accessToken,
   });
 }
 
 /** A database client with no user (the `anon` role). */
 export function anonClient() {
-  return createClient(backendUrl(), publishableKey());
+  return createClient<Database>(backendUrl(), publishableKey());
 }

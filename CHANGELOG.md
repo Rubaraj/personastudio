@@ -8,6 +8,81 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: "Forgot password?" added
+- **What's new:** a **"Forgot password?"** link on the sign-in page.
+  1. You enter your email.
+  2. Amplify emails you a "Reset your password" link. It works once, for 1 hour.
+  3. The link opens our **"Choose a new password"** page.
+  4. You go back to sign-in with a note that the password changed.
+- **Who sends the email:** Amplify, from its shared no-reply address, under the name "PersonaStudio". No email service to set up and no cost. The limit is 100 emails a day for the whole account.
+- **Decided:** we keep our own sign-in screens instead of Amplify's ready-made page, which can't be restyled. Amplify still does all the security work underneath.
+- **Safety details:**
+  - The page says the same thing whether or not an account exists, so nobody can use it to check who has an account.
+  - The reset page tells the browser not to pass its link (which holds the one-time code) on to other sites, and asks search engines not to list it.
+  - A reset signs the account out everywhere.
+- **Tested on the local stack:**
+  - the email arrived with a working link;
+  - mismatched passwords are caught;
+  - the new password signs in;
+  - a used link and a made-up link are both refused.
+
+  The test user was deleted afterwards.
+- **One rough edge:** a link that was already used shows Amplify's own plain "link is invalid" page, not ours. It still tells the person to request a new link.
+- **Not tested yet:** the real email on preview, because Amplify won't email made-up test addresses. A real inbox is needed.
+
+### 2026-12-11: Logs switched on, and typed database code
+- **Logs:** with the user's OK, turned on Amplify's access logs and firewall logs for preview and production.
+  - The access log records every request.
+  - The firewall log records only blocked requests, to keep it small.
+  - CloudWatch keeps both for 7 days. The cost is a few cents at our traffic, paid from the AWS credit.
+  - Checked: a test visit to the live site showed up in the production access log a minute later.
+- **Why:** AWS says the app must stay live through judging. Logs show who is using the app and what fails.
+- **Typed database code:**
+  - `src/lib/db.types.ts` is generated from the database by Amplify (`npm run db:types`);
+  - the app's database clients now use it, so a misspelled table, column or function name fails the build instead of failing for a user.
+  - Regenerate it after every new migration.
+
+### 2026-12-11: Confirmed: the app is on Amplify's free Basic plan
+- **Where we checked:** AWS console → Amplify → **Amplify plan**. It reads **Basic**, and "Overages" are **off**. The command line can't show the plan.
+- **What "overages off" means:** Amplify never bills beyond the free allowance. Instead, the app **stops** once a monthly allowance is used up. Overages must stay off, because turning them on would take us off the free tier.
+- **Usage this cycle, after about a day of building and testing:**
+
+  | Allowance | Used | Share |
+  |---|---|---|
+  | Active CPU | 704 of 18,000 vCPU-seconds | 4% |
+  | Database time | 1 of 200 BCU-hours | 0% |
+  | Requests | 230 of 1,000,000 | 0% |
+
+  Everything else is at 0%.
+- **To watch:** Active CPU is the allowance that could run out. I'll check it weekly. Phase 5 will keep server work per page low, for example by caching pages that are the same for everyone.
+
+### 2026-12-11: The rules question is answered: our AWS services are allowed
+- **What:** an AWS employee replied to the user's question on the competition's Discussion tab.
+  - Using Amazon Bedrock, Transcribe and Polly next to the free Amplify app is **fine** and optional.
+  - Only the front end has to run on Amplify's free tier, built with the Amplify skill.
+  - Projects aren't scored on how many AWS services they use.
+  - Reporting running costs in the article is the right approach.
+- **New top risk:** the app must **stay live through judging and the finalist week**, to about February 19, 2027. Two things could take it down:
+  - the AWS project's $80-a-month spend limit, which pauses everything if it's reached;
+  - the free plan, which pauses a backend after 7 idle days.
+- **Plan:** daily usage caps, budget alarms, a keep-alive ping every 2 days (Phase 5), and a weekly credit check through February.
+- **Where:** the risk table in `docs/ARCHITECTURE.md` and the published architecture page.
+
+### 2026-12-11: Rules check, README and skill proof brought up to date
+- **What:** checked everything built so far against the competition rules.
+  - **Pass:** the ship gate (live and public), the skill installed and used, a public MIT repo with a README, an original app, and the category.
+  - **Later phases:** the video and the article.
+  - **Open:** whether paid AWS services next to a free Amplify app are fine. The user posted that question on the competition's Discussion tab.
+- **README:** now says what actually works, how to try the demo, the security checks, the estimated costs and a status table by phase.
+- **Skill proof** (`docs/agent-toolkit-proof.md`): added the Phase 1 steps (migrations, server sign-in, demo seeding, secrets, GitHub sign-in, AI model permissions), each with the skill pages it followed.
+
+### 2026-12-11: GitHub sign-in is live on production
+- **What:** with the user's yes, moved `main` up to `dev`, and production deployed itself (deployment `ybe3ibhamn`).
+- **Checked:**
+  - the "Continue with GitHub" button shows on https://personastudio.amplify.app/signin;
+  - clicking it opens GitHub's authorize page for the **production** app, which sends people back to the production backend.
+- The user approves GitHub access themselves when they sign in.
+
 ### 2026-12-11: "Continue with GitHub" works on preview
 - **What:** a "Continue with GitHub" button on the sign-in, sign-up and invite pages.
   - New people can create their account with GitHub, then create a company.
