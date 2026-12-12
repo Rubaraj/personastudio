@@ -11,6 +11,93 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      ai_usage: {
+        Row: {
+          company_id: string
+          count: number
+          day: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          company_id: string
+          count?: number
+          day?: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string
+          count?: number
+          day?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assignments: {
+        Row: {
+          assigned_by: string
+          company_id: string
+          completed_at: string | null
+          created_at: string
+          due_on: string | null
+          employee_id: string
+          id: string
+          persona_id: string
+        }
+        Insert: {
+          assigned_by?: string
+          company_id: string
+          completed_at?: string | null
+          created_at?: string
+          due_on?: string | null
+          employee_id: string
+          id?: string
+          persona_id: string
+        }
+        Update: {
+          assigned_by?: string
+          company_id?: string
+          completed_at?: string | null
+          created_at?: string
+          due_on?: string | null
+          employee_id?: string
+          id?: string
+          persona_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignments_company_id_employee_id_fkey"
+            columns: ["company_id", "employee_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["company_id", "user_id"]
+          },
+          {
+            foreignKeyName: "assignments_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignments_persona_id_company_id_fkey"
+            columns: ["persona_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id", "company_id"]
+          },
+        ]
+      }
       companies: {
         Row: {
           created_at: string
@@ -108,6 +195,88 @@ export type Database = {
           },
         ]
       }
+      persona_secrets: {
+        Row: {
+          company_id: string
+          instructions: string
+          persona_id: string
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          instructions: string
+          persona_id: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          instructions?: string
+          persona_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "persona_secrets_persona_id_company_id_fkey"
+            columns: ["persona_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id", "company_id"]
+          },
+        ]
+      }
+      personas: {
+        Row: {
+          archived_at: string | null
+          briefing: string
+          company_id: string
+          created_at: string
+          created_by: string
+          difficulty: string
+          id: string
+          persona_name: string
+          persona_role: string
+          rubric: Json
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          briefing: string
+          company_id: string
+          created_at?: string
+          created_by?: string
+          difficulty?: string
+          id?: string
+          persona_name: string
+          persona_role: string
+          rubric: Json
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          briefing?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          difficulty?: string
+          id?: string
+          persona_name?: string
+          persona_role?: string
+          rubric?: Json
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "personas_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -122,6 +291,20 @@ export type Database = {
           is_valid: boolean
         }[]
       }
+      save_persona: {
+        Args: {
+          p_briefing: string
+          p_difficulty: string
+          p_id: string
+          p_instructions: string
+          p_persona_name: string
+          p_persona_role: string
+          p_rubric: Json
+          p_title: string
+        }
+        Returns: string
+      }
+      use_ai_quota: { Args: { p_kind: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

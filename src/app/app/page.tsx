@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { signOut, revokeInvite, removeMember } from "@/app/actions";
 import { CreateCompanyForm, NewInviteButton } from "@/components/auth-forms";
@@ -9,10 +10,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import {
   getMembership,
   listActiveInvites,
+  listAssignments,
   listMembers,
+  listMyAssignments,
+  listPersonas,
   requireUser,
   type Membership,
+  type PersonaSummary,
 } from "@/lib/data";
+import { DIFFICULTY_LABEL, formatDue } from "@/lib/personas";
 import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
 
@@ -93,7 +99,14 @@ function NoCompany({ user }: { user: CurrentUser }) {
 }
 
 async function AdminHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
-  const [members, invites] = await Promise.all([listMembers(user), listActiveInvites(user)]);
+  const [members, invites, personas, assignments] = await Promise.all([
+    listMembers(user),
+    listActiveInvites(user),
+    listPersonas(user),
+    listAssignments(user),
+  ]);
+  const assignedCount = new Map<string, number>();
+  for (const a of assignments) assignedCount.set(a.personaId, (assignedCount.get(a.personaId) ?? 0) + 1);
   return (
     <>
       <Greeting user={user} membership={membership} />
@@ -170,34 +183,108 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Personas</CardTitle>
-          <CardDescription>
-            Coming next: describe a training topic and AI drafts a persona, a scenario and a
-            scoring rubric for your team to practice with.
-          </CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
+          <div className="grid gap-1.5">
+            <CardTitle>Personas ({personas.length})</CardTitle>
+            <CardDescription>
+              The characters your team practises with. Describe a training topic and AI drafts the
+              persona, its hidden instructions and a scorecard.
+            </CardDescription>
+          </div>
+          <Button nativeButton={false} render={<Link href="/app/personas/new" />}>New persona</Button>
         </CardHeader>
+        <CardContent>
+          {personas.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No personas yet. Create your first one.</p>
+          ) : (
+            <PersonaList
+              personas={personas}
+              detail={(p) => {
+                const n = assignedCount.get(p.id) ?? 0;
+                return n === 0 ? "Not assigned" : n === 1 ? "Assigned to 1 person" : `Assigned to ${n} people`;
+              }}
+            />
+          )}
+        </CardContent>
       </Card>
     </>
   );
 }
 
-function EmployeeHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
+async function EmployeeHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
+  const [mine, personas] = await Promise.all([listMyAssignments(user), listPersonas(user)]);
+  const open = mine.filter((a) => a.persona && !a.persona.archived);
+  const assignedIds = new Set(open.map((a) => a.personaId));
+  const library = personas.filter((p) => !assignedIds.has(p.id));
   return (
     <>
       <Greeting user={user} membership={membership} />
       <Card>
         <CardHeader>
-          <CardTitle>Your practice sessions</CardTitle>
+          <CardTitle>Your assignments ({open.length})</CardTitle>
           <CardDescription>
-            When your admin assigns you a persona, it shows up here. You&apos;ll practice the
-            conversation by voice or text and get a scorecard afterwards.
+            Conversations your admin wants you to practise. You&apos;ll practise by voice or text
+            and get a scorecard afterwards.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">Nothing assigned yet.</p>
+          {open.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing assigned yet.</p>
+          ) : (
+            <PersonaList
+              personas={open.map((a) => a.persona!)}
+              detail={(p) => {
+                const a = open.find((x) => x.personaId === p.id);
+                return a?.completedAt ? "Completed" : a?.dueOn ? `Due ${formatDue(a.dueOn)}` : "No due date";
+              }}
+            />
+          )}
         </CardContent>
       </Card>
+      {library.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Practice library</CardTitle>
+            <CardDescription>Other personas in {membership.companyName} you can try any time.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PersonaList personas={library} />
+          </CardContent>
+        </Card>
+      ) : null}
     </>
+  );
+}
+
+function PersonaList({
+  personas,
+  detail,
+}: {
+  personas: PersonaSummary[];
+  detail?: (p: PersonaSummary) => string;
+}) {
+  return (
+    <ul className="divide-y">
+      {personas.map((p) => (
+        <li key={p.id}>
+          <Link
+            href={`/app/personas/${p.id}`}
+            className="flex items-center justify-between gap-4 rounded-md py-3 hover:bg-muted/50"
+          >
+            <div className="min-w-0">
+              <p className="truncate font-medium">{p.title}</p>
+              <p className="truncate text-sm text-muted-foreground">
+                {p.personaName} · {p.personaRole}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {detail ? <span className="hidden text-xs text-muted-foreground sm:inline">{detail(p)}</span> : null}
+              {p.archived ? <Badge variant="outline">Archived</Badge> : null}
+              <Badge variant="secondary">{DIFFICULTY_LABEL[p.difficulty]}</Badge>
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

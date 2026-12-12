@@ -96,6 +96,80 @@ try {
   const cSeesB = (await c.client.from("companies").select("id").eq("id", companyB)).data ?? [];
   expect("Employee C can't see company B", cSeesB.length === 0);
 
+  // --- Phase 2: personas, hidden instructions and assignments.
+  const SECRET = `secret-instructions-${run}`;
+  const personaArgs = (id) => ({
+    p_id: id,
+    p_title: "Check persona",
+    p_persona_name: "Pat Check",
+    p_persona_role: "Customer",
+    p_briefing: "You're a support agent.",
+    p_difficulty: "easy",
+    p_rubric: [{ name: "Empathy", description: "Listens." }],
+    p_instructions: SECRET,
+  });
+  const { data: personaA, error: ep } = await a.client.rpc("save_persona", personaArgs(null));
+  expect("Admin A can create a persona with hidden instructions", !ep && Boolean(personaA), ep?.message);
+  const assignC = await a.client.from("assignments").insert({ company_id: companyA, persona_id: personaA, employee_id: c.id });
+  expect("Admin A can assign it to employee C", !assignC.error, assignC.error?.message);
+
+  const cPersonas = (await c.client.from("personas").select("id, briefing")).data ?? [];
+  expect("Employee C sees the persona's public side", cPersonas.length === 1 && cPersonas[0].id === personaA);
+  const cSecrets = (await c.client.from("persona_secrets").select("instructions")).data ?? [];
+  expect("Employee C can't read hidden instructions", cSecrets.length === 0);
+  const cEmbed = await c.client.from("personas").select("id, persona_secrets(instructions)");
+  expect(
+    "Employee C can't reach hidden instructions through a join",
+    !JSON.stringify(cEmbed.data ?? "").includes(SECRET),
+  );
+  const cSave = await c.client.rpc("save_persona", personaArgs(personaA));
+  expect("Employee C can't edit a persona (function)", Boolean(cSave.error));
+  const cUpdate = (await c.client.from("personas").update({ title: "hijacked" }).eq("id", personaA).select("id")).data ?? [];
+  expect("Employee C can't edit a persona (table)", cUpdate.length === 0);
+  const cCreate = await c.client.from("personas").insert({
+    company_id: companyA, title: "x", persona_name: "x", persona_role: "x", briefing: "x", rubric: [{ name: "x" }],
+  });
+  expect("Employee C can't create a persona", Boolean(cCreate.error));
+  const cAssign = await c.client.from("assignments").insert({ company_id: companyA, persona_id: personaA, employee_id: a.id });
+  expect("Employee C can't assign personas", Boolean(cAssign.error));
+  const cMine = (await c.client.from("assignments").select("id, employee_id")).data ?? [];
+  expect("Employee C sees only their own assignment", cMine.length === 1 && cMine[0].employee_id === c.id);
+  const cDue = (await c.client.from("assignments").update({ due_on: "2099-01-01" }).eq("employee_id", c.id).select("id")).data ?? [];
+  expect("Employee C can't change their due date", cDue.length === 0);
+
+  const bPersonas = (await b.client.from("personas").select("id").eq("id", personaA)).data ?? [];
+  expect("B can't see A's personas", bPersonas.length === 0);
+  const bSecrets = (await b.client.from("persona_secrets").select("instructions")).data ?? [];
+  expect("B can't read A's hidden instructions", !JSON.stringify(bSecrets).includes(SECRET));
+  const bSave = await b.client.rpc("save_persona", personaArgs(personaA));
+  expect("B can't overwrite A's persona", Boolean(bSave.error));
+  const bAssign = await b.client.from("assignments").insert({ company_id: companyB, persona_id: personaA, employee_id: b.id });
+  expect("B can't assign A's persona", Boolean(bAssign.error));
+  const bDeleteP = (await b.client.from("personas").delete().eq("id", personaA).select("id")).data ?? [];
+  expect("B can't delete A's persona", bDeleteP.length === 0);
+
+  const anonPersonas = await anon.from("personas").select("id");
+  expect("Signed-out visitor can't read personas", Boolean(anonPersonas.error) || (anonPersonas.data ?? []).length === 0);
+  const anonQuota = await anon.rpc("use_ai_quota", { p_kind: "draft" });
+  expect("Signed-out visitor can't use the AI quota", Boolean(anonQuota.error));
+  const cUsageWrite = await c.client.from("ai_usage").insert({ user_id: c.id, company_id: companyA, kind: "draft", count: -100 });
+  expect("Nobody can write AI usage directly", Boolean(cUsageWrite.error));
+
+  // The daily AI-draft limit (30 a user in a normal company) counts calls only: no AI runs here.
+  const answers = [];
+  for (let i = 0; i < 31; i++) answers.push((await c.client.rpc("use_ai_quota", { p_kind: "draft" })).data);
+  expect(
+    "The daily AI limit allows 30 drafts, then refuses",
+    answers.slice(0, 30).every((x) => x === true) && answers[30] === false,
+  );
+  const cUsage = (await c.client.from("ai_usage").select("user_id, count")).data ?? [];
+  expect("Users see only their own AI usage", cUsage.length === 1 && cUsage[0].user_id === c.id && cUsage[0].count === 30);
+
+  await a.client.from("personas").update({ archived_at: new Date().toISOString() }).eq("id", personaA);
+  const cArchived = (await c.client.from("personas").select("id")).data ?? [];
+  const aArchived = (await a.client.from("personas").select("id")).data ?? [];
+  expect("Archived personas are hidden from employees, not admins", cArchived.length === 0 && aArchived.length === 1);
+
   // --- Admin A turns the link off and removes C.
   await a.client.from("invites").update({ revoked_at: new Date().toISOString() }).eq("id", inviteRow.id);
   const after = (await anon.rpc("invite_info", { invite_token: inviteRow.token })).data?.[0];

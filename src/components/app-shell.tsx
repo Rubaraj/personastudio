@@ -1,0 +1,30 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { signOut } from "@/app/actions";
+import { SiteHeader } from "@/components/site-header";
+import { Button } from "@/components/ui/button";
+
+/** The signed-in frame: header with sign-out, a back link, and the page's content. */
+export function AppShell({ children, back = true }: { children: React.ReactNode; back?: boolean }) {
+  return (
+    <>
+      <SiteHeader>
+        <form action={signOut}>
+          <Button type="submit" variant="ghost" size="sm">
+            Sign out
+          </Button>
+        </form>
+      </SiteHeader>
+      <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
+        {back ? (
+          <Link href="/app" className="text-sm text-muted-foreground hover:text-foreground">
+            ← Dashboard
+          </Link>
+        ) : null}
+        <div className="mt-4">
+          <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>{children}</Suspense>
+        </div>
+      </main>
+    </>
+  );
+}
