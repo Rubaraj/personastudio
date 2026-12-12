@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-mark";
 
 export function SiteHeader({ children }: { children?: React.ReactNode }) {
   return (
-    <header className="border-b">
+    <header className="border-b bg-background/95 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
-        <Link href="/" className="font-semibold tracking-tight">
-          PersonaStudio
+        <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
+          <BrandMark className="size-7" />
+          <span>PersonaStudio</span>
         </Link>
         <nav className="flex items-center gap-2">{children}</nav>
       </div>
