@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PersonaStudio: practice the hard conversations",
+  title: "PersonaStudio — Rehearse the hard talks. Own the real ones.",
   description:
-    "AI roleplay training: companies turn a training topic into an AI persona, and employees practice by voice or text with a scorecard after every session.",
+    "AI roleplay training for teams: turn any workplace scenario into a lifelike AI persona in 15 seconds. Employees speak aloud and the AI talks back in real time (or practice by text), with quote-backed scorecards.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
