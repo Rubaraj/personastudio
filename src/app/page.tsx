@@ -477,12 +477,13 @@ export default function Home({ searchParams }: PageProps<"/">) {
                 Interactive preview
               </p>
               <h2 className="mt-2.5 text-3xl font-semibold tracking-tight text-[#18181B] sm:text-4xl">
-                Three realistic scenarios ready out of the box.
+                See how a two-sided scenario works.
               </h2>
               <p className="mt-3 text-base leading-relaxed text-stone-600">
-                Inspect the exact scenarios inside our live demo. Switch perspectives to compare
-                what the employee sees, what stays locked backstage for the AI, and how a session
-                turns into quote-backed feedback.
+                Explore three illustrative examples across support, sales, and HR. Switch
+                perspectives to compare what the employee sees, what stays locked backstage for the
+                AI, and how a spoken call turns into quote-backed feedback — while keeping our live
+                demo scenarios spoiler-free.
               </p>
             </div>
 
