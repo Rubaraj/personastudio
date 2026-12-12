@@ -8,6 +8,21 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 2: Personas and assignments
 
+### 2026-12-12: New commercial landing page (on preview)
+- **What changed** (pull request #3, merged into `dev`):
+  - a new landing page with the headline "Rehearse the hard talks. Own the real ones.";
+  - three illustrations;
+  - an interactive showcase of the three demo personas, with tabs for the employee's view, the hidden side and a sample scorecard;
+  - a new brand mark and site icon.
+- **Checked:**
+  - lint, typecheck and build pass;
+  - the page still has the GitHub sign-in handler and both "Try the demo" buttons;
+  - preview deployed it.
+- **Not on production yet:** it reaches the live site with the next merge to `main`.
+- **Two things to settle before that merge:**
+  - the page describes live voice and scorecards, which arrive in Phases 3 and 4;
+  - the showcase shows the demo personas' hidden curveballs, which a visitor could read before practising them.
+
 ### 2026-12-11: Phase 2 live on production, and an error alarm
 - **Merged:** the owner reviewed and merged pull request #2.
   - Production deployed it and applied both new migrations.
