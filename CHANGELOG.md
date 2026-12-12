@@ -8,6 +8,14 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: Rules check, README and skill proof brought up to date
+- **What:** checked everything built so far against the competition rules.
+  - **Pass:** the ship gate (live and public), the skill installed and used, a public MIT repo with a README, an original app, and the category.
+  - **Later phases:** the video and the article.
+  - **Open:** whether paid AWS services next to a free Amplify app are fine. The user posted that question on the competition's Discussion tab.
+- **README:** now says what actually works, how to try the demo, the security checks, the estimated costs and a status table by phase.
+- **Skill proof** (`docs/agent-toolkit-proof.md`): added the Phase 1 steps (migrations, server sign-in, demo seeding, secrets, GitHub sign-in, AI model permissions), each with the skill pages it followed.
+
 ### 2026-12-11: GitHub sign-in is live on production
 - **What:** with the user's yes, moved `main` up to `dev`, and production deployed itself (deployment `ybe3ibhamn`).
 - **Checked:**
