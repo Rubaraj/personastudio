@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
+import type { Database } from "@/lib/db.types";
 
 // The backend's address and publishable key. Local runs and every deployment set both.
 // The publishable key only grants `anon` (or the signed-in user's role), so row level
@@ -183,12 +184,12 @@ async function userFromCookies(
 
 /** A database client that acts as the given user, so row level security applies. */
 export function clientAs(user: CurrentUser) {
-  return createClient(backendUrl(), publishableKey(), {
+  return createClient<Database>(backendUrl(), publishableKey(), {
     webTokenProvider: () => user.accessToken,
   });
 }
 
 /** A database client with no user (the `anon` role). */
 export function anonClient() {
-  return createClient(backendUrl(), publishableKey());
+  return createClient<Database>(backendUrl(), publishableKey());
 }

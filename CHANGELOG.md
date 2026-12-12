@@ -8,6 +8,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: Logs switched on, and typed database code
+- **Logs:** with the user's OK, turned on Amplify's access logs and firewall logs for preview and production.
+  - The access log records every request.
+  - The firewall log records only blocked requests, to keep it small.
+  - CloudWatch keeps both for 7 days. The cost is a few cents at our traffic, paid from the AWS credit.
+  - Checked: a test visit to the live site showed up in the production access log a minute later.
+- **Why:** AWS says the app must stay live through judging. Logs show who is using the app and what fails.
+- **Typed database code:**
+  - `src/lib/db.types.ts` is generated from the database by Amplify (`npm run db:types`);
+  - the app's database clients now use it, so a misspelled table, column or function name fails the build instead of failing for a user.
+  - Regenerate it after every new migration.
+
 ### 2026-12-11: Confirmed: the app is on Amplify's free Basic plan
 - **Where we checked:** AWS console → Amplify → **Amplify plan**. It reads **Basic**, and "Overages" are **off**. The command line can't show the plan.
 - **What "overages off" means:** Amplify never bills beyond the free allowance. Instead, the app **stops** once a monthly allowance is used up. Overages must stay off, because turning them on would take us off the free tier.

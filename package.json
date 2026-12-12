@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "db:types": "aws amplifygen3 local gen-types --output-file src/lib/db.types.ts"
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",
