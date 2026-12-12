@@ -57,7 +57,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 - **Not on production yet:** it reaches the live site with the next merge to `main`.
 - **Two things to settle before that merge:**
   - the page describes live voice and scorecards, which arrive in Phases 3 and 4;
-  - the showcase shows the demo personas' hidden curveballs, which a visitor could read before practising them.
+  - ~~the showcase shows the demo personas' hidden curveballs~~ **fixed** (pull request #4): the showcase now uses three different example personas, so the demo company's twists stay a surprise. Checked: no demo persona names left on the page; lint, typecheck and build pass; live on preview.
 
 ### 2026-12-11: Phase 2 live on production, and an error alarm
 - **Merged:** the owner reviewed and merged pull request #2.
