@@ -8,6 +8,19 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: First pull request, merged to production
+- **New way of releasing:** today's work went to production through a **pull request** (#1, `dev` → `main`) instead of a direct push.
+  - GitHub ran our checks on it.
+  - Amplify built a separate preview of it and posted the link on the pull request.
+  - The owner reviewed it and clicked "Merge", which is their yes for production.
+- **Live on production:** "Forgot password?", typed database code, and the docs updates.
+- **Checked after the deploy:**
+  - the home, sign-in, sign-up, forgot-password and reset-password pages all load;
+  - the "Forgot password?" link shows on sign-in;
+  - the reset page has its no-referrer and no-index settings;
+  - the demo button still signs people in.
+- **From now on:** each phase ships the same way, with one pull request per milestone.
+
 ### 2026-12-11: "Forgot password?" added
 - **What's new:** a **"Forgot password?"** link on the sign-in page.
   1. You enter your email.
