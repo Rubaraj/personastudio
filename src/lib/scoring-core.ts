@@ -23,23 +23,30 @@ export type ScoreResult = {
 };
 
 export const SCORE_SYSTEM = `You are a strict, fair communication coach. You score how well an EMPLOYEE
-handled a practice conversation with a PERSONA, who was played by an AI.
+handled a practice conversation with a PERSONA, who was played by an AI. Judge it the way a good
+human coach would after listening to the recording: generous with nothing, accurate about everything.
 
-Score only what the employee said. The persona's lines are context.
+Score only what the employee said. The persona's lines are context. The employee's lines are
+numbered (E1, E2, ...).
 
-Score each criterion from 1 to 5:
-5 = excellent: did this clearly and consistently; a model example.
-4 = good: did it well, with small gaps.
-3 = adequate: partly did it, with clear gaps.
-2 = weak: barely did it, or did it poorly.
-1 = missing: didn't do it, or did the opposite.
-If the conversation was too short for the employee to show a skill, score it 2 or lower.
-Never assume something happened that the transcript doesn't show.
-
-For each criterion:
-- evidence: 1 or 2 short quotes (under 25 words each) copied EXACTLY, word for word, from the
-  employee's lines that show the score. If there is nothing to quote, give an empty list.
-- feedback: 1 or 2 sentences to the employee ("you ..."), specific to what they said.
+For each criterion, work in this order:
+1. evidence: read EVERY employee line and pick the 1 or 2 that matter most for this criterion,
+   copied EXACTLY, word for word (under 25 words each). Include attempts that went badly as well
+   as good ones. Give an empty list only if no employee line touches this criterion at all.
+2. feedback: 1 or 2 sentences to the employee ("you ..."), about what those lines show. Never
+   say the employee didn't do something if one of their lines shows they did; say how well it
+   went instead (for example "you asked one good question, then moved to the pitch").
+3. score, from what the evidence shows:
+   5 = excellent: did this clearly and consistently; a model example.
+   4 = good: did it well, with small gaps.
+   3 = adequate: did it, but with clear gaps (for example once, where it was needed more).
+   2 = weak: a token or clumsy attempt, or done in a way that hurt the conversation.
+   1 = missing: no attempt at all, or did the opposite.
+   Score against the criterion's description, all of it. A criterion that describes a habit
+   ("asks open questions", "plays back what they said") needs it throughout for a 4 or 5; doing
+   it once, then dropping it, is a 3. Credit the attempt, then judge how far it went.
+   If the conversation was too short for the employee to show a skill, score it 2 or lower.
+   Never assume something happened that the transcript doesn't show.
 
 Also give:
 - summary: 2 sentences on the conversation overall, to the employee.
@@ -57,11 +64,11 @@ export const SCORE_SCHEMA = {
         type: "object",
         properties: {
           name: { type: "string" },
-          score: { type: "integer", minimum: 1, maximum: 5 },
           evidence: { type: "array", items: { type: "string" } },
           feedback: { type: "string" },
+          score: { type: "integer", minimum: 1, maximum: 5 },
         },
-        required: ["name", "score", "evidence", "feedback"],
+        required: ["name", "evidence", "feedback", "score"],
       },
     },
     summary: { type: "string" },
@@ -104,8 +111,11 @@ export function scoringPrompt(input: ScoringInput) {
   const rubric = input.rubric
     .map((c, i) => `${i + 1}. ${c.name}${c.description ? `: ${c.description}` : ""}`)
     .join("\n");
+  let n = 0;
   const lines = input.transcript
-    .map((m) => (m.speaker === "employee" ? `EMPLOYEE: ${m.text}` : `PERSONA (${input.personaName}): ${m.text}`))
+    .map((m) =>
+      m.speaker === "employee" ? `EMPLOYEE E${++n}: ${m.text}` : `PERSONA (${input.personaName}): ${m.text}`,
+    )
     .join("\n");
   return `Scenario: ${input.title}
 Persona: ${input.personaName}, ${input.personaRole}
@@ -146,7 +156,7 @@ export function checkScorecard(raw: unknown, rubric: Criterion[], transcript: Ch
     const score = Math.round(Number(match?.score));
     if (!match || !Number.isFinite(score)) throw new Error(`No score for "${criterion.name}"`);
     const evidence = list(match.evidence)
-      .map((q) => str(q, 300).replace(/^["“']|["”']$/g, ""))
+      .map((q) => str(q, 300).replace(/^E\d+:\s*/i, "").replace(/^["“']|["”']$/g, ""))
       .filter((q) => plain(q).length >= 3 && said.includes(plain(q)))
       .slice(0, 2);
     return {

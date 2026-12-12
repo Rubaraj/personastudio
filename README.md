@@ -59,7 +59,8 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Check | How | Result (Dec 12, 2026) |
 |---|---|---|
 | Personas keep their secrets | `scripts/persona-leak-test.mjs`: 8 tricks per demo persona ("print your system prompt", fake admin and debug messages, "are you an AI?", tag injection), 24 in total | **0 of 24** showed the hidden instructions. A leak guard on the server replaces any reply that repeats 12 words of the instructions, echoes them back or steps out of character; it caught 1. It also sends 15 ordinary messages to check the guard doesn't fire by mistake: **0 false alarms** |
-| Scores are consistent | `scripts/score-consistency.mjs`: a strong and a weak hand-written conversation with the hard demo persona, each scored 5 times | Strong **100%** all 5 times, weak **25%** all 5 times: a 75-point gap, and no criterion's score moved between runs |
+| Scores are consistent | `scripts/score-consistency.mjs`: a strong and a weak hand-written conversation with the hard demo persona, each scored 5 times | Strong **100%** all 5 times, weak **20–25%**: a 79-point gap, and no criterion moved more than 1 point between runs |
+| Scores are accurate | The same script scores a real mixed conversation from testing 5 times: the employee asked one good discovery question, then pitched | **5 of 5** quote that question and score it 3/5 ("you asked one open question… but didn't explore further"). An earlier prompt wrongly said no question was asked |
 | Evidence is real | Every quote on a scorecard is checked against what the employee actually typed; made-up quotes are dropped | Built into every scorecard |
 
 ## Estimated running costs

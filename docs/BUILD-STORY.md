@@ -232,3 +232,5 @@ The rules ask for these parts:
 *(Grows as phases finish. Keep it personal and short, about 300–600 words per post. A second post can cover the AI personas and scorecards, and a third the voice.)*
 
 Same day it went live. On the real site, the demo employee chatted with Priya and got 90% "Strong". Plan, build, adversarial testing and ship all fit in one day, because each phase ends with a review and a pull request rather than a big-bang release.
+
+A scorecard that's wrong is worse than none. On preview, the coach told an employee they'd asked no discovery questions, right after they'd asked one. The fix was to make the AI work the way a human coach does: find the lines first, write the feedback, and only then give the number. The first attempt swung too far, giving 5/5 for one question. A calibration rule ("doing it once is a 3") landed it at 3/5, five times out of five. That real conversation is now a permanent test.
