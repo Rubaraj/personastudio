@@ -6,7 +6,68 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ---
 
+## Phase 2: Personas and assignments
+
+### 2026-12-11: Phase 2 built and checked on preview
+**What admins can do now:**
+- **Create a persona,** the AI character your team practises with, by hand or with **"Draft with AI"**.
+  - Type a sentence like "a customer whose laptop arrived broken twice and wants a refund today".
+  - In about 15 seconds, Amazon Nova drafts everything: the scenario title, the persona's name and role, the briefing employees read, the **hidden instructions** for how the AI plays the character, and a **scorecard** of 3 to 5 skills.
+  - The admin can change any of it before saving.
+- **Assign** a persona to people, with an optional due date. **Archive** hides it from employees without losing it, and **Delete** removes it for good after a second "are you sure?" on the page.
+
+**What employees see:**
+- **"Your assignments"** with due dates, plus a **practice library** of the company's other personas.
+- Each persona's page shows the briefing and how they'll be scored. **Never the hidden instructions.**
+- A "Start practice" button that says it's coming in the next update (Phase 3).
+
+**Under the hood:**
+- **Four new database tables**, each locked down by row-level security:
+  - `personas`, the public side;
+  - `persona_secrets`, the hidden instructions, which **only admins** can read;
+  - `assignments`;
+  - `ai_usage`, a daily counter.
+- **Daily AI limits** are counted in the database:
+  - 30 drafts per person per day;
+  - 50 per day shared by the whole demo company;
+  - 200 per day per normal company.
+
+  The limits live in the database, so nobody can raise them by tampering with a request.
+- **Amplify's built-in Bedrock integration** (`coach_ai`) is connected on both environments. It tells the app which AI model and Region to use, so switching models needs no code change. Our own IAM role still controls which models the app may call.
+- **Three hand-written demo personas** in the demo company:
+  - "Refund for a cracked laptop" (hard);
+  - "Skeptical prospect on a discovery call" (medium);
+  - "New hire locked out on day one" (easy).
+
+  Two of them are assigned to the demo employee. They're a seed file that can be re-run (`seeds/demo-personas.sql`).
+
+**Improved while testing:**
+- The AI's first draft wrote the briefing to the persona ("You are Sarah…") instead of to the employee. Its instructions now spell out who plays whom.
+- One AI-drafted scorecard item rewarded simply giving the customer a refund. The AI is now told to score skills such as listening and clear next steps, never caving in.
+- The scorecard descriptions got cut off in one-line boxes. They're two-line boxes now.
+
+**Checks:**
+- **The isolation test grew from 21 to 43 checks, and 43 of 43 pass**, on the laptop and on preview. The new checks call the database directly, the way an attacker would. They prove an employee can't read hidden instructions, even through a join. They also prove an employee can't edit or assign personas, other companies can't see or touch them, and the daily AI limit stops at 30.
+- On preview:
+  - the deploy applied both new migrations, and `db lint` reports no problems;
+  - the demo personas were loaded;
+  - AI drafting worked on the deployed site, with the model settings coming from the integration.
+- The demo personas were loaded on preview only. Production gets them after the merge.
+
 ## Phase 1: Accounts and companies
+
+### 2026-12-11: First pull request, merged to production
+- **New way of releasing:** today's work went to production through a **pull request** (#1, `dev` → `main`) instead of a direct push.
+  - GitHub ran our checks on it.
+  - Amplify built a separate preview of it and posted the link on the pull request.
+  - The owner reviewed it and clicked "Merge", which is their yes for production.
+- **Live on production:** "Forgot password?", typed database code, and the docs updates.
+- **Checked after the deploy:**
+  - the home, sign-in, sign-up, forgot-password and reset-password pages all load;
+  - the "Forgot password?" link shows on sign-in;
+  - the reset page has its no-referrer and no-index settings;
+  - the demo button still signs people in.
+- **From now on:** each phase ships the same way, with one pull request per milestone.
 
 ### 2026-12-11: "Forgot password?" added
 - **What's new:** a **"Forgot password?"** link on the sign-in page.

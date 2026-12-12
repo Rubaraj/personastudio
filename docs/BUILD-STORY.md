@@ -109,6 +109,21 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - We kept our **own** sign-in screens on top of Amplify's sign-in engine. The engine does the security; our screens match the app and fit the invite flow. Amplify's ready-made page can't be restyled.
 - Tested end to end on the laptop, where Amplify's local stack catches emails in a test inbox (Mailpit): email, new password, sign-in, and refusing a reused or made-up link.
 
+### Phase 2: Personas and assignments (Dec 11, 2026)
+
+**The heart of the product: a persona with a secret.**
+- Every persona has two halves. The **public side** is the briefing an employee reads and the scorecard they'll be judged on. The **hidden side** is the instructions that tell the AI how to play the character: their backstory, mood, what would calm them down, and a curveball or two.
+- If an employee could read the hidden side, practice would be pointless. So it lives in its **own database table that only admins can read**. That's enforced by the database itself, not by hiding it on the page.
+- The proof: our test script signs in as an employee and asks the database for the hidden instructions directly, and through a join. Both come back empty. **43 of 43 isolation checks pass.**
+
+**"Draft with AI" in 15 seconds.**
+- An admin types one sentence, like "a customer whose laptop arrived broken twice and wants a refund today". Amazon Nova 2 Lite drafts the whole persona: name, briefing, hidden instructions and a 3-to-5-point scorecard. It costs well under a cent.
+- *How:* Bedrock's Converse API with a **forced tool call**, so the answer always comes back as structured fields instead of free text. The model comes from **Amplify's Bedrock integration**, so changing models is a setting, not a code change.
+- *What testing caught:* the first draft wrote the employee's briefing as if *they* were the angry customer, and one scorecard item rewarded simply giving in to the refund demand. Two sentences in the AI's instructions fixed both: spell out who plays whom, and score skills, never caving in.
+
+**Protecting the bill.**
+- The demo company is shared by every visitor, including judges, so a curious crowd could run up AI costs. Every AI call first asks the database for permission, which counts calls per person and per company per day and says no past the limit. The limits live in the database, so nobody can raise them by editing a request.
+
 ---
 
 ## Tips for other builders (collected as we go)
@@ -122,6 +137,8 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 5. **No WebSockets on your host? Let the browser talk to the AWS service directly** with a short-lived signed URL, and keep your server stateless.
 6. **Price the AI models side by side before you pick one.** On Bedrock, Amazon Nova Lite cost about a twentieth of what we had planned and needed no approval form. Call models through the Converse API, so switching models later is one setting.
 7. **Read what your platform already does before adding a service.** Amplify's sign-in already sends password-reset emails, so "forgot password" needed two pages, not an email provider.
+8. **Keep secrets in a separate table, not a hidden column or a hidden page element.** Row-level security protects whole rows, so put what some users must never see in its own table with admin-only policies. Then test it the way an attacker would: call the API directly, and through a join.
+9. **Make the AI fill in a form, not write an essay.** A forced tool call (`toolChoice`) in Bedrock's Converse API returns structured fields every time.
 
 ## Lessons and "what I'd do differently" (collected as we go)
 

@@ -1,0 +1,82 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { assignPersona, deletePersona } from "@/app/persona-actions";
+import type { FormState } from "@/app/actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+const initial: FormState = {};
+
+export type Assignable = { userId: string; label: string; role: "admin" | "employee"; assigned: boolean };
+
+/** Admins: pick people and an optional due date. */
+export function AssignForm({ personaId, people }: { personaId: string; people: Assignable[] }) {
+  const [state, action, pending] = useActionState(assignPersona, initial);
+  if (people.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Nobody to assign yet. Invite your team from the dashboard first.
+      </p>
+    );
+  }
+  return (
+    <form action={action} className="grid gap-4">
+      <input type="hidden" name="personaId" value={personaId} />
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm font-medium">People</legend>
+        {people.map((p) => (
+          <label key={p.userId} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="employeeId" value={p.userId} className="size-4 accent-primary" />
+            <span className="truncate">{p.label}</span>
+            {p.role === "admin" ? <span className="text-xs text-muted-foreground">(admin)</span> : null}
+            {p.assigned ? <span className="text-xs text-muted-foreground">· already assigned</span> : null}
+          </label>
+        ))}
+      </fieldset>
+      <div className="grid gap-2 sm:max-w-48">
+        <Label htmlFor="dueOn">Due date (optional)</Label>
+        <Input id="dueOn" name="dueOn" type="date" />
+      </div>
+      {state.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      ) : state.ok ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {state.ok}
+        </p>
+      ) : null}
+      <div>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Assigning…" : "Assign"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Delete asks once more on the page itself (no browser pop-up) before it deletes for good. */
+export function DeletePersonaButton({ id }: { id: string }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <Button type="button" variant="ghost" size="sm" onClick={() => setAsking(true)}>
+        Delete…
+      </Button>
+    );
+  }
+  return (
+    <form action={deletePersona} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="id" value={id} />
+      <span className="text-sm">Delete for good, with its assignments?</span>
+      <Button type="submit" variant="destructive" size="sm">
+        Yes, delete
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setAsking(false)}>
+        Cancel
+      </Button>
+    </form>
+  );
+}

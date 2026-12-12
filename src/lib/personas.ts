@@ -1,0 +1,93 @@
+// Persona shapes and checks shared by the editor (browser) and the server.
+// The database enforces the same limits; these give friendly messages first.
+
+export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
+  easy: "Easy",
+  medium: "Medium",
+  hard: "Hard",
+};
+
+export const LIMITS = {
+  title: 80,
+  personaName: 60,
+  personaRole: 80,
+  briefing: 1500,
+  instructions: 4000,
+  criterionName: 60,
+  criterionDescription: 300,
+  criteria: 6,
+  brief: 600,
+} as const;
+
+export type Criterion = { name: string; description: string };
+
+/** Everything an admin edits. `instructions` is the hidden part employees never see. */
+export type PersonaDraft = {
+  title: string;
+  personaName: string;
+  personaRole: string;
+  briefing: string;
+  difficulty: Difficulty;
+  rubric: Criterion[];
+  instructions: string;
+};
+
+export const EMPTY_DRAFT: PersonaDraft = {
+  title: "",
+  personaName: "",
+  personaRole: "",
+  briefing: "",
+  difficulty: "medium",
+  rubric: [{ name: "", description: "" }],
+  instructions: "",
+};
+
+function clean(value: unknown, max: number) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/** Turns untrusted input (a form, or the AI's answer) into a draft, trimmed to the limits. */
+export function toDraft(input: unknown): PersonaDraft {
+  const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const rubric = (Array.isArray(o.rubric) ? o.rubric : [])
+    .map((c) => {
+      const r = (c && typeof c === "object" ? c : {}) as Record<string, unknown>;
+      return {
+        name: clean(r.name, LIMITS.criterionName),
+        description: clean(r.description, LIMITS.criterionDescription),
+      };
+    })
+    .filter((c) => c.name)
+    .slice(0, LIMITS.criteria);
+  const difficulty = DIFFICULTIES.includes(o.difficulty as Difficulty)
+    ? (o.difficulty as Difficulty)
+    : "medium";
+  return {
+    title: clean(o.title, LIMITS.title),
+    personaName: clean(o.personaName, LIMITS.personaName),
+    personaRole: clean(o.personaRole, LIMITS.personaRole),
+    briefing: clean(o.briefing, LIMITS.briefing),
+    difficulty,
+    rubric,
+    instructions: clean(o.instructions, LIMITS.instructions),
+  };
+}
+
+/** The first problem that stops a draft from being saved, or null. */
+export function draftProblem(d: PersonaDraft): string | null {
+  if (d.title.length < 2) return "Give the scenario a title (at least 2 characters).";
+  if (!d.personaName) return "Give the persona a name.";
+  if (!d.personaRole) return "Say who the persona is (for example, “Customer who ordered a laptop”).";
+  if (!d.briefing) return "Write the briefing your team reads before practising.";
+  if (!d.instructions) return "Write the hidden instructions for how the AI plays this persona.";
+  if (d.rubric.length === 0) return "Add at least one scoring criterion with a name.";
+  return null;
+}
+
+/** A due date ("2027-01-15") as "Jan 15, 2027", without time-zone drift. */
+export function formatDue(date: string) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { dateStyle: "medium" });
+}

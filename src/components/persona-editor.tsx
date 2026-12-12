@@ -1,0 +1,320 @@
+"use client";
+
+import { useActionState, useState, useTransition } from "react";
+import { Sparkles, Plus, X } from "lucide-react";
+import { draftPersona, savePersona } from "@/app/persona-actions";
+import type { FormState } from "@/app/actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  DIFFICULTIES,
+  DIFFICULTY_LABEL,
+  EMPTY_DRAFT,
+  LIMITS,
+  type Criterion,
+  type Difficulty,
+  type PersonaDraft,
+} from "@/lib/personas";
+
+const initial: FormState = {};
+
+const selectClass =
+  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30";
+
+/**
+ * Create or edit a persona. Admins can start from an AI draft and change anything before
+ * saving. Nothing is saved until they press Save.
+ */
+export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?: PersonaDraft }) {
+  const [draft, setDraft] = useState<PersonaDraft>(initialDraft ?? EMPTY_DRAFT);
+  const [state, saveAction, saving] = useActionState(savePersona, initial);
+  const set = <K extends keyof PersonaDraft>(key: K, value: PersonaDraft[K]) =>
+    setDraft((d) => ({ ...d, [key]: value }));
+
+  return (
+    <div className="grid gap-8">
+      {id ? null : <AiDraftPanel onDraft={setDraft} />}
+
+      <form action={saveAction} className="grid gap-6">
+        {id ? <input type="hidden" name="id" value={id} /> : null}
+        <input type="hidden" name="rubric" value={JSON.stringify(draft.rubric)} />
+
+        <section className="grid gap-4">
+          <h2 className="text-lg font-semibold">The scenario</h2>
+          <TextField
+            id="title"
+            label="Title"
+            hint="For example: Refund for a broken laptop"
+            value={draft.title}
+            max={LIMITS.title}
+            onChange={(v) => set("title", v)}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              id="personaName"
+              label="Persona's name"
+              value={draft.personaName}
+              max={LIMITS.personaName}
+              onChange={(v) => set("personaName", v)}
+            />
+            <TextField
+              id="personaRole"
+              label="Who they are"
+              hint="For example: Customer who ordered a laptop"
+              value={draft.personaRole}
+              max={LIMITS.personaRole}
+              onChange={(v) => set("personaRole", v)}
+            />
+          </div>
+          <div className="grid gap-2 sm:max-w-48">
+            <Label htmlFor="difficulty">Difficulty</Label>
+            <select
+              id="difficulty"
+              name="difficulty"
+              className={selectClass}
+              value={draft.difficulty}
+              onChange={(e) => set("difficulty", e.target.value as Difficulty)}
+            >
+              {DIFFICULTIES.map((d) => (
+                <option key={d} value={d}>
+                  {DIFFICULTY_LABEL[d]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <AreaField
+            id="briefing"
+            label="Briefing for your team"
+            hint="What employees read before they start: their role, the situation and their goal."
+            value={draft.briefing}
+            max={LIMITS.briefing}
+            rows={4}
+            onChange={(v) => set("briefing", v)}
+          />
+        </section>
+
+        <section className="grid gap-4 rounded-xl border border-dashed p-4">
+          <div>
+            <h2 className="text-lg font-semibold">Hidden instructions</h2>
+            <p className="text-sm text-muted-foreground">
+              Only admins can see this. It tells the AI how to play the persona: backstory, mood,
+              what they want and what would resolve the conversation.
+            </p>
+          </div>
+          <AreaField
+            id="instructions"
+            label="Instructions for the AI"
+            value={draft.instructions}
+            max={LIMITS.instructions}
+            rows={9}
+            onChange={(v) => set("instructions", v)}
+          />
+        </section>
+
+        <RubricEditor rubric={draft.rubric} onChange={(r) => set("rubric", r)} />
+
+        {state.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {state.error}
+          </p>
+        ) : null}
+        <div>
+          <Button type="submit" size="lg" disabled={saving}>
+            {saving ? "Saving…" : id ? "Save changes" : "Save persona"}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function AiDraftPanel({ onDraft }: { onDraft: (d: PersonaDraft) => void }) {
+  const [brief, setBrief] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  function run() {
+    setError(null);
+    setDone(false);
+    startTransition(async () => {
+      const result = await draftPersona(brief);
+      if (result.draft) {
+        onDraft(result.draft);
+        setDone(true);
+      } else {
+        setError(result.error ?? "Something went wrong. Please try again.");
+      }
+    });
+  }
+
+  return (
+    <section className="grid gap-3 rounded-xl border bg-muted/40 p-4">
+      <div>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <Sparkles className="size-4" aria-hidden /> Draft with AI
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Describe the conversation you want your team to practise. AI drafts the persona, the
+          hidden instructions and a scoring rubric. You can change everything before saving.
+        </p>
+      </div>
+      <Textarea
+        aria-label="What do you want to train?"
+        placeholder="For example: a customer whose order arrived broken for the second time this month, and who wants a refund today"
+        value={brief}
+        maxLength={LIMITS.brief}
+        rows={3}
+        onChange={(e) => setBrief(e.target.value)}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" onClick={run} disabled={pending || brief.trim().length < 10}>
+          {pending ? "Drafting… (about 15 seconds)" : "Draft with AI"}
+        </Button>
+        {done ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Draft ready below. Review it, change anything, then save.
+          </p>
+        ) : null}
+      </div>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function RubricEditor({
+  rubric,
+  onChange,
+}: {
+  rubric: Criterion[];
+  onChange: (r: Criterion[]) => void;
+}) {
+  const update = (i: number, patch: Partial<Criterion>) =>
+    onChange(rubric.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  return (
+    <section className="grid gap-4">
+      <div>
+        <h2 className="text-lg font-semibold">Scorecard</h2>
+        <p className="text-sm text-muted-foreground">
+          What a good conversation looks like. Employees see these, and each one gets a score
+          after practice. Up to {LIMITS.criteria}.
+        </p>
+      </div>
+      <ol className="grid gap-3">
+        {rubric.map((c, i) => (
+          <li key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[14rem_1fr_auto] sm:items-start">
+            <Input
+              aria-label={`Criterion ${i + 1} name`}
+              placeholder="Name, e.g. Empathy"
+              value={c.name}
+              maxLength={LIMITS.criterionName}
+              onChange={(e) => update(i, { name: e.target.value })}
+            />
+            <Textarea
+              aria-label={`Criterion ${i + 1} description`}
+              placeholder="What good looks like"
+              className="min-h-0"
+              rows={2}
+              value={c.description}
+              maxLength={LIMITS.criterionDescription}
+              onChange={(e) => update(i, { description: e.target.value })}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Remove criterion ${i + 1}`}
+              disabled={rubric.length === 1}
+              onClick={() => onChange(rubric.filter((_, j) => j !== i))}
+            >
+              <X />
+            </Button>
+          </li>
+        ))}
+      </ol>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={rubric.length >= LIMITS.criteria}
+          onClick={() => onChange([...rubric, { name: "", description: "" }])}
+        >
+          <Plus /> Add criterion
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function TextField({
+  id,
+  label,
+  hint,
+  value,
+  max,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  value: string;
+  max: number;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        name={id}
+        value={value}
+        maxLength={max}
+        placeholder={hint}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
+function AreaField({
+  id,
+  label,
+  hint,
+  value,
+  max,
+  rows,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  value: string;
+  max: number;
+  rows: number;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {hint ? <p className="-mt-1 text-sm text-muted-foreground">{hint}</p> : null}
+      <Textarea
+        id={id}
+        name={id}
+        value={value}
+        maxLength={max}
+        rows={rows}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p className="text-right text-xs text-muted-foreground">
+        {value.length} / {max}
+      </p>
+    </div>
+  );
+}
