@@ -8,6 +8,16 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: Phase 1 is live on production
+- **What:** with the user's go-ahead, moved `main` up to match `dev`, and production deployed itself (deployment `31h67spt46`).
+- **Live at:** https://personastudio.amplify.app. Sign-up, invite links and the "Try as Admin / Employee" buttons all work.
+- **Checked:**
+  - the database change ran on production;
+  - the database safety check found no problems;
+  - the demo company was created on production with its own separate demo password;
+  - both demo buttons were tested in the browser.
+- **Not run on production:** the isolation test, because it creates throwaway users. It already passed 21 out of 21 on preview, which runs the same code and database rules.
+
 ### 2026-12-11: Decision: start with Amazon's own AI models (Nova), keep Claude as a backup
 - **What:** the app will use **Amazon Nova Lite** for the roleplay conversation and **Amazon Nova 2 Lite** for drafting personas and scoring. Claude stays as a backup.
 - **Why:**

@@ -87,7 +87,7 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 **Numbers so far:**
 - 3 tables, 5 database functions, 7 access rules.
 - 21 out of 21 isolation checks passed.
-- About a minute per preview deploy, with the database change applied as part of it.
+- About a minute per deploy, with the database change applied as part of it. Phase 1 went live on production the same day.
 
 **A cheaper brain: switching to Amazon Nova.**
 - Claude on AWS was waiting on a one-time approval form, and it was the most expensive part of every session.
