@@ -8,6 +8,19 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 2: Personas and assignments
 
+### 2026-12-12: Spend protection replaces the old $80 limit
+- **What's new** (in the AWS management account, which now pays the bill):
+  - a monthly budget for the app's AWS account that counts spending **before** credits, so it warns while the credit is being used up;
+  - **email alerts at $25, $50 and $75**;
+  - **an automatic "stop AI" switch at $75**: AWS Budgets attaches a policy that blocks AI model calls (Bedrock text and Sonic voice), Polly, Transcribe and the voice relay. The website and sign-in keep working.
+  - a small role that lets AWS Budgets attach or detach only that one policy, on only the app's account.
+- **To restart the AI after it trips:** detach the "PersonaStudioBudgetStopAI" policy from the app's account in AWS Organizations.
+- **Checked:**
+  - the budget reads back with the right filter and credits excluded;
+  - all three alerts are active;
+  - the action is on standby;
+  - the stop-AI policy is not attached to anything yet.
+
 ### 2026-12-12: Virginia unlocked for voice; Nova 2 Sonic talks back
 - **What the owner did:**
   - activated AWS "advanced features" (one-way; the $80/month hard spend limit is gone);
