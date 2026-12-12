@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function SiteHeader({ children }: { children?: React.ReactNode }) {
   return (
@@ -9,7 +10,10 @@ export function SiteHeader({ children }: { children?: React.ReactNode }) {
           <BrandMark className="size-7" />
           <span>PersonaStudio</span>
         </Link>
-        <nav className="flex items-center gap-2">{children}</nav>
+        <nav className="flex items-center gap-2">
+          <ThemeToggle />
+          {children}
+        </nav>
       </div>
     </header>
   );
