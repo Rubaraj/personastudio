@@ -8,6 +8,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: The rules question is answered: our AWS services are allowed
+- **What:** an AWS employee replied to the user's question on the competition's Discussion tab.
+  - Using Amazon Bedrock, Transcribe and Polly next to the free Amplify app is **fine** and optional.
+  - Only the front end has to run on Amplify's free tier, built with the Amplify skill.
+  - Projects aren't scored on how many AWS services they use.
+  - Reporting running costs in the article is the right approach.
+- **New top risk:** the app must **stay live through judging and the finalist week**, to about February 19, 2027. Two things could take it down:
+  - the AWS project's $80-a-month spend limit, which pauses everything if it's reached;
+  - the free plan, which pauses a backend after 7 idle days.
+- **Plan:** daily usage caps, budget alarms, a keep-alive ping every 2 days (Phase 5), and a weekly credit check through February.
+- **Where:** the risk table in `docs/ARCHITECTURE.md` and the published architecture page.
+
 ### 2026-12-11: Rules check, README and skill proof brought up to date
 - **What:** checked everything built so far against the competition rules.
   - **Pass:** the ship gate (live and public), the skill installed and used, a public MIT repo with a README, an original app, and the category.
