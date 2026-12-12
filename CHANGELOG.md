@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 2: Personas and assignments
 
+### 2026-12-11: Phase 2 live on production, and an error alarm
+- **Merged:** the owner reviewed and merged pull request #2.
+  - Production deployed it and applied both new migrations.
+  - `db lint` reports no problems.
+  - The pages and demo sign-in work.
+  - The new tables start empty: the demo personas are loaded separately, with the owner's yes.
+- **Error alarm (new, about $0.10 a month):**
+  - a CloudWatch alarm, `personastudio-production-site-errors`, fires when the live site returns **5 or more server errors within 5 minutes**;
+  - it emails the owner through an alert topic, `personastudio-alerts`, and emails again when things are back to normal;
+  - the owner clicks one confirmation email from AWS to start receiving alerts.
+
 ### 2026-12-11: Phase 2 built and checked on preview
 **What admins can do now:**
 - **Create a persona,** the AI character your team practises with, by hand or with **"Draft with AI"**.
