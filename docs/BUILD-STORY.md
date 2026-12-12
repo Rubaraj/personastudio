@@ -89,6 +89,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - 21 out of 21 isolation checks passed.
 - About a minute per deploy, with the database change applied as part of it. Phase 1 went live on production the same day.
 
+**Sign in with GitHub, without weakening security.**
+- Signing in through GitHub has to bounce through GitHub and back. The SDK's easy path would leave the session in storage that page scripts can read.
+- So our server finishes the job: it checks the sign-in with the backend, moves it into the same HTTP-only cookie email sign-in uses, and deletes the readable copy. Result: **0** sign-in cookies visible to page scripts.
+- Secrets stayed with the owner: the GitHub client secrets were typed straight into AWS, never into chat or code.
+
 **A cheaper brain: switching to Amazon Nova.**
 - Claude on AWS was waiting on a one-time approval form, and it was the most expensive part of every session.
 - Amazon's own **Nova** models worked immediately on the account and cost about a tenth as much. A text session drops from about $0.11 to about **$0.01**, and a 5-minute voice session from $0.16 to about **$0.07**. Most of what's left is listening (Transcribe) and speaking (Polly).

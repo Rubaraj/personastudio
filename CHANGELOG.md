@@ -8,6 +8,21 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: "Continue with GitHub" works on preview
+- **What:** a "Continue with GitHub" button on the sign-in, sign-up and invite pages.
+  - New people can create their account with GitHub, then create a company.
+  - Invited employees can join with GitHub too.
+- **Setup:**
+  - the user created one GitHub OAuth app per site, preview and production;
+  - the two client IDs are in `amplify.jsonc`;
+  - the user stored the two client secrets in AWS themselves, so they never appeared in chat or in the code.
+- **How it stays safe:** after GitHub sends you back, our server checks the sign-in with the backend. It then moves it into the same hidden cookie that email sign-in uses, and deletes the temporary copy that page scripts could read.
+- **Checked on preview:**
+  - the user signed in with GitHub and created "Test Company One";
+  - afterwards, page scripts could read **0** sign-in cookies.
+- **On your laptop** the button is hidden, because GitHub only knows the preview and production addresses.
+- **Production:** not yet. It needs the user's yes.
+
 ### 2026-12-11: Phase 1 is live on production
 - **What:** with the user's go-ahead, moved `main` up to match `dev`, and production deployed itself (deployment `31h67spt46`).
 - **Live at:** https://personastudio.amplify.app. Sign-up, invite links and the "Try as Admin / Employee" buttons all work.
