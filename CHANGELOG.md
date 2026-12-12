@@ -8,6 +8,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 2: Personas and assignments
 
+### 2026-12-12: Voice plan changed to Amazon Nova 2 Sonic (architecture Draft 5)
+- **What changed (plan only, no code yet):** live voice will use **Amazon Nova 2 Sonic**, one AWS model that listens, thinks and speaks, instead of chaining Transcribe, Nova Lite and Polly. It's the closest AWS match to Deepgram's voice agent.
+- **Why a "voice relay":**
+  - Sonic needs the persona's hidden instructions when the conversation starts.
+  - If the browser connected to Sonic itself, any employee could read those instructions in the browser's developer tools.
+  - So a small relay on **Amazon Bedrock AgentCore Runtime** sits in between. Our server gives the browser a one-time link (60 seconds); the relay fetches the hidden instructions from our server, server to server, and talks to Sonic. The browser only sends audio and gets back the persona's voice and captions.
+  - AgentCore bills per second of use, so it costs nothing when nobody is practising.
+- **Region:** Sonic runs in Virginia, not Ohio. The owner is lifting the AWS project's Ohio-only lock. That also removes the project's $80/month hard spend limit, so budget alarms and an automatic "stop AI at $75" budget action replace it before voice goes live.
+- **Backup:** Transcribe + Nova Lite + Polly, only if Sonic fails the Phase 4 test. Text practice stays either way.
+- **Estimated cost:** about $0.08 per 5-minute voice session with its scorecard, to be measured in the Phase 4 test.
+- **Updated:** `docs/ARCHITECTURE.md`, `docs/architecture.html` (and its published page), the README and the build plan.
+
 ### 2026-12-12: New commercial landing page (on preview)
 - **What changed** (pull request #3, merged into `dev`):
   - a new landing page with the headline "Rehearse the hard talks. Own the real ones.";

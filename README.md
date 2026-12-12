@@ -20,7 +20,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | 1 Accounts and companies | Email and GitHub sign-in, forgot password, companies, invite links, one-click demo company | ✅ Live |
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ On preview |
 | 3 Text practice and scorecards | Roleplay by text, scorecards with quotes as evidence | Next |
-| 4 Live voice | Speak with the persona: Amazon Transcribe listens, Amazon Polly speaks | Planned |
+| 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore | Planned |
 | 5 Polish | Pricing page, measured running costs, nightly demo reset | Planned |
 
 ## How it works
@@ -40,7 +40,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Sign-in | Amplify built-in sign-in: email and password, and GitHub (one OAuth app per environment) |
 | Company privacy | Row-level security in Postgres: each company only ever sees its own rows |
 | AI personas, drafting and scoring | Amazon Nova on Amazon Bedrock through the Converse API (Nova Lite for roleplay, Nova 2 Lite for drafting and scoring; Claude as a fallback). The model comes from Amplify's Bedrock integration, so changing it needs no code change |
-| Live voice | Amazon Transcribe (listening) and Amazon Polly (speaking) |
+| Live voice | Amazon Nova 2 Sonic (speech to speech), through a serverless voice relay on Amazon Bedrock AgentCore Runtime |
 | Access to AWS services | One least-privilege IAM role per environment; no API keys in the code |
 | Secrets | Amplify secrets (`aws amplifygen3 var set --secret`), never in the repo |
 | Monitoring | Amplify access logs and firewall logs in CloudWatch |
