@@ -2,7 +2,7 @@
 
 PersonaStudio is a serverless app on AWS Amplify. It uses Next.js for pages and API routes, Amplify's managed Postgres with built-in sign-in, and Amazon Nova on Amazon Bedrock (Claude as a fallback). Live voice uses Amazon Nova 2 Sonic, a speech-to-speech model, through a small voice relay on Amazon Bedrock AgentCore Runtime. Nothing runs while nobody is using it, there is no server to maintain, and Amplify itself stays on its free Basic plan.
 
-Draft 5 · December 12, 2026 · Voice moves to Amazon Nova 2 Sonic through an AgentCore voice relay, so the persona's hidden instructions never pass through the browser; Transcribe + Polly becomes the backup · Built for the AWS "Amplify Your Ideas" competition, Commercial Potential category.
+Draft 5 · December 12, 2026 · Voice comes first (text practice is in the backlog) and moves to Amazon Nova 2 Sonic through an AgentCore voice relay, so the persona's hidden instructions never pass through the browser; Transcribe + Polly becomes the backup · Built for the AWS "Amplify Your Ideas" competition, Commercial Potential category.
 
 ## System map
 
@@ -249,4 +249,5 @@ A text session with its scorecard comes to about **$0.01**. A voice session with
 | Low | GitHub allows one callback URL per OAuth app | Register one GitHub OAuth app for preview and one for production. |
 | Low | Judges share the demo users | They may see each other's sessions until the nightly reset. |
 | Medium | Amazon Nova may not be good enough at roleplay or scoring | Nova was chosen for cost and because it works without extra paperwork. The Phase 3 consistency test (same transcript scored 10 times, strong vs weak answers) and the prompt-injection test decide. If Nova falls short, switch that step to Claude Haiku 4.5 / Sonnet 4.6: the model is a setting, and the roles already allow both. Claude needs Anthropic's one-time use-case form in Bedrock first. |
+| Medium | Voice comes before text (owner's decision, Dec 12, 2026), so at first there is no typing option | Visitors without a microphone, including an automated judge, can still browse the demo, personas and past scorecards. Text practice is in the backlog and reuses the same scoring. |
 | Low | Nova 2 Sonic's speech-token rate is not published | Cost per voice session is an estimate until the Phase 4 test measures it. AWS's price list also shows a newer Nova 2.5 Sonic; compare it in the test. |

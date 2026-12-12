@@ -8,6 +8,13 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 2: Personas and assignments
 
+### 2026-12-12: Demo personas on production; voice moves first
+- **Demo personas on production** (with the owner's yes): the 3 demo personas (Emily, Marcus, Priya), each with its hidden instructions, plus 2 assignments to the demo employee. Checked: "Try as Employee" on the live site now shows "Your assignments" and the practice library.
+- **Plan change (owner's decision):** voice comes next, as the new Phase 3, together with scorecards. Text practice moves to the backlog.
+- **Scorecard decisions:**
+  - each rubric item is scored 1–5, with an overall percentage;
+  - employees can retake a persona as often as they like, within daily limits.
+
 ### 2026-12-12: New landing page live on production
 - **What happened:** pull request #5 merged `dev` into `main`. The new landing page (spoiler-free examples) and the voice architecture docs are now live at personastudio.amplify.app.
 - **Checked on production:**
