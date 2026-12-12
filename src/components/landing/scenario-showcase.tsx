@@ -45,141 +45,141 @@ const SCENARIOS: ScenarioData[] = [
     id: "support",
     department: "Customer Support",
     difficulty: "Hard",
-    title: "Refund for a cracked laptop",
-    personaName: "Emily Carter",
-    personaRole: "Customer whose laptop arrived damaged twice",
+    title: "Billing spike after a plan upgrade",
+    personaName: "Daniela Morales",
+    personaRole: "Clinic ops lead seeing an unexpected $640 charge",
     briefing:
-      "You're a support agent at Northwind. Emily Carter is calling because her replacement laptop arrived with a cracked screen, the second damaged delivery this month. She is angry and wants a full refund today. Your goal: calm the conversation, find out what happened, and agree a fair next step you can actually deliver.",
+      "You're on the billing support team at Cedar Desk. Daniela Morales is calling because her clinic's monthly invoice jumped from $190 to $640 after they added seasonal staff last week. She thinks you double-billed them and wants the extra charges reversed. Your goal: explain what happened clearly, stay calm, and agree on a fair resolution.",
     rubric: [
       {
         name: "Empathy",
-        description: "Acknowledges Emily's frustration and the repeat failure without sounding scripted.",
+        description: "Validates the surprise of an unexpected bill before diving into line items.",
         score: 5,
       },
       {
-        name: "Ownership",
-        description: "Takes responsibility for fixing it instead of blaming couriers or policy.",
+        name: "Clear explanation",
+        description: "Explains per-seat proration in plain English without hiding behind fine print.",
         score: 4,
       },
       {
-        name: "Clear next steps",
-        description: "Explains exactly what happens next, who does it and by when.",
-        score: 4,
-      },
-      {
-        name: "Staying calm",
-        description: "Stays professional when Emily threatens a public review.",
+        name: "Ownership & options",
+        description: "Offers a concrete path forward — removing unused seats or applying a fair credit.",
         score: 5,
+      },
+      {
+        name: "Confirmed next step",
+        description: "Summarizes the revised total and sends a written breakdown before hanging up.",
+        score: 4,
       },
     ],
     hiddenPreview: {
       startingMood:
-        "Angry and short. Freelance designer with a Friday client deadline who has already lost two days.",
+        "Stressed and defensive. Her finance director flagged the charge this morning and she worries she approved the wrong plan.",
       whatCalmsThem:
-        "Sincere apology using her name and taking ownership — never blaming the courier or reading a script.",
+        "A calm invoice walkthrough without blaming her, plus proactively offering to downgrade inactive seasonal seats.",
       curveball:
-        "Threatens a 1-star review with photos early on; pushes back hard if asked to resend photos from claim #1.",
+        "Halfway through, mentions she is comparing a competitor and challenges why checkout didn't warn her before adding seats.",
     },
     scorecardSample: {
-      overall: "90 / 100",
-      evidenceCriterion: "Ownership & Empathy",
+      overall: "91 / 100",
+      evidenceCriterion: "Clear explanation & Ownership",
       quote:
-        "\"Emily, two damaged deliveries in one month is completely on us — especially with your Friday deadline. I won't ask you for photos again; let's get your refund or overnight swap locked in right now.\"",
-      tip: "Strong de-escalation. Next time, state the exact refund posting window (e.g. 2–3 business days) before closing.",
+        "\"Daniela, seeing a $640 invoice when you expected $190 would rattle anyone. Those seasonal seats prorated automatically — let's remove the four inactive logins right now and credit the difference back onto this bill.\"",
+      tip: "Strong calm breakdown and proactive fix. Confirm the exact revised invoice amount and when the updated PDF hits her inbox.",
     },
   },
   {
     id: "sales",
-    department: "Sales & Discovery",
+    department: "Sales & Renewals",
     difficulty: "Medium",
-    title: "Skeptical prospect on a discovery call",
-    personaName: "Marcus Reid",
-    personaRole: "IT manager comparing support plans",
+    title: "Annual renewal facing a budget freeze",
+    personaName: "Owen Takahashi",
+    personaRole: "VP of Operations cutting vendor spend by 20%",
     briefing:
-      "You're an account executive at Northwind, on a first call with Marcus Reid, IT manager at a 200-person logistics company. He agreed to 15 minutes to hear about Northwind's business support plan. Your goal: understand his situation and what he needs before pitching, and agree a sensible next step.",
+      "You're a customer success manager at Beacon Cloud, meeting with Owen Takahashi 45 days before his team's $24k annual renewal. Finance just froze discretionary spend and asked him to trim software tools. Your goal: uncover which workflows his team relies on most and build a realistic renewal path without discounting blindly.",
     rubric: [
       {
-        name: "Discovery questions",
-        description: "Asks open questions about Marcus's current setup and pain before pitching.",
+        name: "Value discovery",
+        description: "Surfaces the specific workflows and team hours saved before discussing price.",
         score: 5,
       },
       {
-        name: "Listening",
-        description: "Plays back what Marcus said and ties any pitch to his own words.",
+        name: "Holding margin",
+        description: "Protects core pricing by adjusting scope or billing terms instead of discounting immediately.",
         score: 4,
       },
       {
-        name: "Handling objections",
-        description: "Answers the 'we got burned before' concern honestly, without overselling.",
+        name: "Executive framing",
+        description: "Helps Owen build a concise ROI case he can defend to his CFO.",
         score: 5,
       },
       {
-        name: "Next step",
-        description: "Ends with a specific, low-pressure next step Marcus agrees to.",
+        name: "Mutual close plan",
+        description: "Locks in a clear decision date and next step with finance.",
         score: 4,
       },
     ],
     hiddenPreview: {
       startingMood:
-        "Polite but guarded. Burned by a prior 3-year vendor that missed 4-hour SLAs across three night-shift warehouses.",
+        "Busy and transactional. Actually likes the product, but needs a defensible number for his CFO by Thursday.",
       whatCalmsThem:
-        "Open discovery questions before pitching, plus honest SLA accountability (service credits or a short pilot).",
+        "Quantifying the 12 hours/week his ops leads save on shift handoffs, and offering quarterly billing to ease cash flow.",
       curveball:
-        "Interrupts immediately if pitched in minute one, and asks: 'What happens when you miss your response time?'",
+        "Bluffs that a cheaper competitor quoted half the price — if pressed calmly, admits migrating would stall his Q1 launch.",
     },
     scorecardSample: {
-      overall: "92 / 100",
-      evidenceCriterion: "Handling objections",
+      overall: "93 / 100",
+      evidenceCriterion: "Holding margin & Executive framing",
       quote:
-        "\"If we miss our 4-hour warehouse SLA, we credit that month's fee automatically — no chasing us. Rather than a multi-year lock-in, how about a 30-day pilot with one named engineer?\"",
-      tip: "Great playback of his night-shift warehouse constraint. Confirm who else on his team should join the pilot review.",
+        "\"Before we touch pricing, if your leads lose those 12 hours a week during Q1 launch, what does that cost? Let's keep the core tier intact, switch to quarterly billing, and build a one-page ROI brief for your CFO.\"",
+      tip: "Great job holding margin without getting defensive. Confirm who signs off with finance and offer to join Thursday's review.",
     },
   },
   {
     id: "onboarding",
-    department: "IT & Onboarding",
+    department: "HR & Management",
     difficulty: "Easy",
-    title: "New hire locked out on day one",
-    personaName: "Priya Nair",
-    personaRole: "New employee who can't sign in",
+    title: "First missed deadline for a new manager",
+    personaName: "Samira Haddad",
+    personaRole: "Product analyst who slipped a client deliverable",
     briefing:
-      "You're on Northwind's IT help desk. Priya Nair started this morning in the finance team and can't sign in to her laptop or email. She's nervous about looking bad on her first day. Your goal: get her working, explain things in plain language, and make her feel welcome.",
+      "You're an engineering manager at Meridian. Samira Haddad — usually reliable — missed yesterday's client reporting deadline without flagging it early, leaving the account team scrambling. Your goal: run a constructive 1-on-1 that addresses the missed handoff directly, uncovers the root cause, and sets clear expectations.",
     rubric: [
       {
-        name: "Plain language",
-        description: "Explains each step without jargon, checking Priya understands.",
+        name: "Direct feedback",
+        description: "Names the missed deadline and its team impact clearly without dancing around it.",
         score: 5,
       },
       {
-        name: "Patience",
-        description: "Stays friendly and unhurried, even when Priya gets details wrong.",
+        name: "Curiosity first",
+        description: "Asks what got in the way before jumping to assumptions or lecturing.",
         score: 5,
       },
       {
-        name: "Troubleshooting",
-        description: "Asks the right questions in a sensible order to find the actual problem.",
+        name: "Shared solution",
+        description: "Agrees together on a simple early-warning habit for future blockers.",
         score: 4,
       },
       {
-        name: "Reassurance",
-        description: "Leaves Priya confident about what to do if it happens again.",
+        name: "Supportive close",
+        description: "Ends with clear accountability while reinforcing trust in Samira's work.",
         score: 5,
       },
     ],
     hiddenPreview: {
       startingMood:
-        "Apologetic and anxious about breaking her laptop on day one. Relaxes once told lockouts happen all the time.",
+        "Embarrassed and bracing for criticism. Stayed up late trying to repair broken source data herself instead of asking for help.",
       whatCalmsThem:
-        "Warm tone, step-by-step plain-English checks without acronyms, uncovering the 0 vs O mix-up and lockout banner.",
+        "Calm, direct feedback paired with genuine curiosity — opens up once she sees you're fixing the handoff, not blaming her.",
       curveball:
-        "Stops when she hears jargon like 'AD' or 'MFA', and her phone is almost out of battery for authenticator setup.",
+        "First says 'I just need to work faster' to end the meeting quickly; only reveals the upstream data blocker if you ask a follow-up.",
     },
     scorecardSample: {
-      overall: "95 / 100",
-      evidenceCriterion: "Plain language & Reassurance",
+      overall: "94 / 100",
+      evidenceCriterion: "Direct feedback & Curiosity first",
       quote:
-        "\"Don't worry at all — those printed zeros and capital O's trip up almost everyone on day one. Let's unlock your account first, and we can plug your phone in before setting up the sign-in app.\"",
-      tip: "Warm, jargon-free guidance. Add a quick check that she can open her inbox before wrapping up the call.",
+        "\"Samira, missing yesterday's handoff put the account team on the back foot, and I want us to get ahead of that next time. You're usually rock-solid — walk me through what happened so we can spot the real bottleneck.\"",
+      tip: "Balanced directness with psychological safety. Follow up with a short recap confirming the 24-hour blocker check-in.",
     },
   },
 ];
@@ -295,7 +295,7 @@ export function ScenarioShowcase() {
 
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <Sparkles className="size-3.5 text-[#D95D39]" />
-          Included in the live Northwind Support demo
+          Illustrative examples · Live demo keeps its own twists a surprise
         </span>
       </div>
 
