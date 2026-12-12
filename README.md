@@ -19,7 +19,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | 0 Foundations | Live on Amplify, public repo, CI, preview and production environments | ✅ Live |
 | 1 Accounts and companies | Email and GitHub sign-in, forgot password, companies, invite links, one-click demo company | ✅ Live |
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ Live |
-| 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | Built, on preview next |
+| 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | Live |
 | 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | Next |
 | 5 Polish | Pricing page, measured running costs, nightly demo reset | Planned |
 

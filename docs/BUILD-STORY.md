@@ -230,3 +230,5 @@ The rules ask for these parts:
 > #AWS #AWSAmplify #AmazonBedrock #GenerativeAI #BuildInPublic #AWSAmplifyCompetition
 
 *(Grows as phases finish. Keep it personal and short, about 300–600 words per post. A second post can cover the AI personas and scorecards, and a third the voice.)*
+
+Same day it went live. On the real site, the demo employee chatted with Priya and got 90% "Strong". Plan, build, adversarial testing and ship all fit in one day, because each phase ends with a review and a pull request rather than a big-bang release.

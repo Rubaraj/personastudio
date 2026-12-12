@@ -8,6 +8,11 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 3: Text practice and scorecards
 
+### 2026-12-12: Live on production (PR #6)
+- **Shipped:** the owner merged pull request #6, and the production deploy succeeded. The database update that adds practice sessions, transcripts and scorecards applied, and the database health check found no problems.
+- **Checked on the live site:** "Try as Employee", then Priya. Priya opened the chat, answered both replies in character, and "End and get my score" gave 90% "Strong" with real quotes and three tips.
+- **Still to do on production:** rename the demo company "Harbor Freight Logistics" to "Harborline Logistics" in the sales persona, once the owner says yes.
+
 ### 2026-12-12: Text practice and scorecards work end to end (local)
 - **Why text came back first:** the competition's automated judge can't speak. With voice first it could look around the demo but never finish a practice session or see a scorecard. Text practice gives judges, people and AI alike, the whole experience in under two minutes. Voice comes next and reuses everything built here.
 - **What an employee sees now:**
