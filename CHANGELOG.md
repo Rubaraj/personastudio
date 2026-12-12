@@ -8,6 +8,15 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 2: Personas and assignments
 
+### 2026-12-12: New landing page live on production
+- **What happened:** pull request #5 merged `dev` into `main`. The new landing page (spoiler-free examples) and the voice architecture docs are now live at personastudio.amplify.app.
+- **Checked on production:**
+  - the deploy succeeded;
+  - the home, sign-in, sign-up and forgot-password pages, the icon and the illustrations load;
+  - "Try as Admin" signs in;
+  - the page shows the new headline and example personas.
+- **No database changes** were part of this release.
+
 ### 2026-12-12: Spend protection replaces the old $80 limit
 - **What's new** (in the AWS management account, which now pays the bill):
   - a monthly budget for the app's AWS account that counts spending **before** credits, so it warns while the credit is being used up;
