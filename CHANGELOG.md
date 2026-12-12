@@ -8,6 +8,20 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: Confirmed: the app is on Amplify's free Basic plan
+- **Where we checked:** AWS console → Amplify → **Amplify plan**. It reads **Basic**, and "Overages" are **off**. The command line can't show the plan.
+- **What "overages off" means:** Amplify never bills beyond the free allowance. Instead, the app **stops** once a monthly allowance is used up. Overages must stay off, because turning them on would take us off the free tier.
+- **Usage this cycle, after about a day of building and testing:**
+
+  | Allowance | Used | Share |
+  |---|---|---|
+  | Active CPU | 704 of 18,000 vCPU-seconds | 4% |
+  | Database time | 1 of 200 BCU-hours | 0% |
+  | Requests | 230 of 1,000,000 | 0% |
+
+  Everything else is at 0%.
+- **To watch:** Active CPU is the allowance that could run out. I'll check it weekly. Phase 5 will keep server work per page low, for example by caching pages that are the same for everyone.
+
 ### 2026-12-11: The rules question is answered: our AWS services are allowed
 - **What:** an AWS employee replied to the user's question on the competition's Discussion tab.
   - Using Amazon Bedrock, Transcribe and Polly next to the free Amplify app is **fine** and optional.
