@@ -1,8 +1,8 @@
 # PersonaStudio architecture
 
-PersonaStudio is a serverless app on AWS Amplify. It uses Next.js for pages and API routes, Amplify's managed Postgres with built-in sign-in, Amazon Nova on Amazon Bedrock (Claude as a fallback), and Amazon Transcribe and Polly for live voice. Nothing runs while nobody is using it, there is no server to maintain, and Amplify itself stays on its free Basic plan.
+PersonaStudio is a serverless app on AWS Amplify. It uses Next.js for pages and API routes, Amplify's managed Postgres with built-in sign-in, and Amazon Nova on Amazon Bedrock (Claude as a fallback). Live voice uses Amazon Nova 2 Sonic, a speech-to-speech model, through a small voice relay on Amazon Bedrock AgentCore Runtime. Nothing runs while nobody is using it, there is no server to maintain, and Amplify itself stays on its free Basic plan.
 
-Draft 4 · December 11, 2026 · AI models changed to Amazon Nova (Claude kept as a fallback); Polly uses Ohio standard voices for now · Built for the AWS "Amplify Your Ideas" competition, Commercial Potential category.
+Draft 5 · December 12, 2026 · Voice moves to Amazon Nova 2 Sonic through an AgentCore voice relay, so the persona's hidden instructions never pass through the browser; Transcribe + Polly becomes the backup · Built for the AWS "Amplify Your Ideas" competition, Commercial Potential category.
 
 ## System map
 
@@ -12,13 +12,15 @@ flowchart LR
     B["Browser<br/>Admin · Employee · Judge demo"]
   end
   subgraph Amplify["AWS Amplify (free Basic plan, us-east-2)"]
-    N["Next.js app<br/>server-rendered pages<br/>persona drafting · scoring<br/>text and voice turns<br/>signed Transcribe link · Polly speech<br/>demo sign-in · scheduled-job routes"]
+    N["Next.js app<br/>server-rendered pages<br/>persona drafting · scoring<br/>text turns · voice tickets<br/>relay callbacks<br/>demo sign-in · scheduled-job routes"]
     BE["Amplify backend<br/>sign-in: email + password, GitHub<br/>Postgres 17 + row-level security<br/>Data API (server-side only)"]
   end
-  subgraph AWS["Other AWS services"]
-    TR["Amazon Transcribe (us-east-2)<br/>listens: speech to live text<br/>the browser connects directly"]
-    BR["Amazon Bedrock<br/>Amazon Nova Lite: roleplay<br/>Amazon Nova 2 Lite: drafting, scoring"]
-    PL["Amazon Polly (Ohio)<br/>speaks: standard voices for now"]
+  subgraph Ohio["Other AWS services, Ohio (us-east-2)"]
+    BR["Amazon Bedrock<br/>Amazon Nova Lite: text roleplay<br/>Amazon Nova 2 Lite: drafting, scoring"]
+  end
+  subgraph Virginia["AWS, Virginia (us-east-1)"]
+    RL["Voice relay<br/>Bedrock AgentCore Runtime<br/>pay per use, no idle cost"]
+    SO["Amazon Nova 2 Sonic<br/>listens, thinks and speaks<br/>in one model"]
   end
   subgraph Outside["Outside AWS"]
     GH["GitHub<br/>OAuth sign-in · Actions cron"]
@@ -27,14 +29,15 @@ flowchart LR
   B -- sign in --> BE
   N -- queries as the signed-in user --> BE
   N -- prompts --> BR
-  N -- signed 5-minute link --> B
-  B <== microphone audio out, live text back ==> TR
-  N == reply text, audio back ==> PL
+  N -- signed 60-second relay link --> B
+  B <== microphone audio out, persona voice + captions back ==> RL
+  RL <== audio + hidden instructions ==> SO
+  RL -- ticket: fetch hidden instructions, save each turn --> N
   GH -- cron with secret --> N
   GH -- OAuth --> BE
 ```
 
-The thick arrows show the live-voice path. The browser streams the microphone straight to Amazon Transcribe with a signed link from our server, so Amplify never has to hold a live connection. Our server writes each reply with Nova and has Polly speak it, so the persona's hidden instructions and all credentials stay on the server.
+The thick arrows show the live-voice path. Amplify can't hold a live connection, so the browser streams the microphone to a small **voice relay** on Amazon Bedrock AgentCore Runtime, using a signed link from our server that works once and expires in 60 seconds. The relay fetches the persona's hidden instructions from our server, server to server, and talks to Amazon Nova 2 Sonic. The browser only ever sends audio and receives the persona's voice and captions, so the hidden instructions and all credentials stay off the browser.
 
 ## Decisions
 
@@ -42,20 +45,23 @@ The thick arrows show the live-voice path. The browser streams the microphone st
 |---|---|---|
 | Hosting | AWS Amplify Gen 3, free Basic plan | The rules require it. One CLI deploys the site and its backend. |
 | Framework | Next.js | Server-rendered pages give judges and the AI scorer real content, and API routes live in the same app. |
-| Region | us-east-2 (Ohio) for everything | Amplify, Postgres, Nova, Transcribe streaming and Polly all run in Ohio. The project is locked to Ohio, so Polly uses Ohio's standard voices for now. The voice region, engine and name are settings, so natural voices in us-east-1 are a config change if the region lock is lifted later. |
-| AWS plan | Paid plan inside an AWS Project (AWS-Hackathon) | No monthly fee; the credit is used first. The project has an $80/month spend limit that pauses everything when reached, and is locked to the Ohio region. |
+| Region | us-east-2 (Ohio) for the app, database and text AI; us-east-1 (Virginia) for live voice | Nova 2 Sonic runs only in Virginia, Oregon and Tokyo, and its live stream can't be called across regions. The voice relay sits next to Sonic in Virginia. Everything else stays in Ohio. |
+| AWS plan | Paid plan inside an AWS Project (AWS-Hackathon) | No monthly fee; the credit is used first. Using Virginia means lifting the project's Ohio-only lock ("Activate advanced features", done by the owner). That is one-way and removes the project's $80/month hard spend limit, so budget alarms, an automatic budget action and in-app limits replace it (see Security). |
 | Database | Amplify managed Postgres 17 | Relational data, built-in sign-in, and row-level security to keep companies separate. |
 | Data access | Server-first | The browser only signs in. Server code queries as the user, and row-level security is a second layer. |
 | Sign-in | Email + password, and GitHub | Built in and free, with no passwords in our tables. |
 | Accounts | Admins sign up, and admins invite employees | Any company can start on its own. Employees join only by invitation. |
 | Judge access | One-click "Try as Admin" and "Try as Employee" | No credentials needed. The sample company resets nightly. |
-| Voice | All AWS: Amazon Transcribe listens, Amazon Nova thinks, Amazon Polly speaks | Nothing to run or maintain, and a stronger "uses AWS services" story. The browser connects to Transcribe directly, because Amplify can't hold a WebSocket. |
-| Voice turns | When the employee stops talking, the browser sends their words to the same turn route text practice uses | The hidden persona stays on the server, and the server writes and saves every persona reply. |
-| Interrupting | If Transcribe hears the employee while the persona speaks, the browser stops the audio | Feels like a real conversation. The unfinished reply is cut off. |
-| Voice Plan B | An always-on voice server with Nova 2 Sonic, only if replies feel too slow | Text practice and scoring stay on Amplify either way, so nothing is thrown away. |
-| Roleplay model | Amazon Nova Lite (fallback: Claude Haiku 4.5) | Fast replies, which voice needs most, at about a twentieth of Haiku's price, and no use-case form needed. Called through the Converse API, so the model is one setting. |
+| Voice | Amazon Nova 2 Sonic, one speech-to-speech model that listens, thinks and speaks | About 1.4 seconds from the end of speech to the reply (reported by an AWS customer), natural voices, and it hears *how* the employee speaks, not just the words. Closest AWS match to the Deepgram voice agent the team already knows. |
+| Voice connection | The browser connects to our **voice relay** on Bedrock AgentCore Runtime, never to Sonic directly | Sonic needs the hidden instructions as plain text when the conversation starts. If the browser opened the connection, any employee could read them in the browser's developer tools. The relay holds them instead. AgentCore is serverless (billed per second of use), holds WebSocket connections up to 60 minutes, and is AWS's recommended host for Sonic. |
+| Relay sign-in | Our server signs a WebSocket link for one relay session: SigV4, valid 60 seconds, carrying a one-time ticket | No AWS keys or long-lived tokens in the browser. The ticket is inside the signed part of the link, so the browser can't change it, and it works once. |
+| Relay ↔ our server | Server-to-server calls with a shared secret: the relay trades the ticket for the hidden instructions, then saves each finished turn | The hidden instructions only travel relay ↔ our server ↔ Sonic. The transcript used for scoring is written by the relay and the server, never by the browser. |
+| Relay code | A small Python program in `relay/`, deployed with the AgentCore CLI (one relay per environment) | AWS's AgentCore SDK and Sonic examples are in Python, and direct code deployment needs no container registry. Written from scratch for this project. |
+| Interrupting | Built into Sonic: when the employee talks over the persona, Sonic stops and the browser clears its audio queue | Feels like a real call, with nothing for us to tune. |
+| Voice backup | Amazon Transcribe (listens) + Nova Lite (thinks) + Amazon Polly generative voices (speaks), all called through our server | Only if Sonic fails the Phase 4 test (speed, staying in character, keeping secrets). Text practice and scoring stay on Amplify either way. |
+| Roleplay model | Text: Amazon Nova Lite (fallback: Claude Haiku 4.5). Voice: Amazon Nova 2 Sonic | Nova Lite gives fast text replies at about a twentieth of Haiku's price. Both get the same hidden instructions, so a persona behaves the same in text and voice. |
 | Draft and score model | Amazon Nova 2 Lite (fallback: Claude Sonnet 4.6) | Stronger reasoning for personas, rubrics and scorecards at a fraction of Sonnet's price. The Phase 3 consistency test decides whether it stays. |
-| AI and voice access | Our own AWS role for each Amplify environment (`custom` integration, `full` role mode) | No API keys. Amplify has no ready-made Transcribe or Polly integration, so a role we write allows only Bedrock, Transcribe streaming and Polly. |
+| AI and voice access | Our own AWS role for each Amplify environment (`full` role mode), plus one role for each voice relay | No API keys. The app's role may call Nova in Ohio and sign links to its own relay only. The relay's role may stream to Nova 2 Sonic in Virginia, read its one secret and write its logs, nothing else. |
 | Scheduled jobs | GitHub Actions cron | Free. Resets the demo nightly and keeps the backend from pausing after 7 idle days. |
 | Recordings | None for now | No audio is stored, only text transcripts. |
 
@@ -124,27 +130,30 @@ sequenceDiagram
   participant B as Browser
   participant N as Next.js server
   participant BE as Amplify backend
-  participant TR as Amazon Transcribe
-  participant BR as Amazon Bedrock
-  participant PL as Amazon Polly
+  participant RL as Voice relay (AgentCore)
+  participant SO as Nova 2 Sonic
   B->>N: start voice session
-  N->>BE: check limits, create session
-  N-->>B: signed Transcribe link (use within 5 minutes)
-  B->>TR: open WebSocket, stream microphone audio
-  TR-->>B: live text as the employee speaks
-  loop each turn, until the 5-minute cap
-    B->>N: employee stopped talking: their words
-    N->>BE: load hidden persona, save turn
-    N->>BR: Nova Lite: next reply
-    BR-->>N: reply streams in, sentence by sentence
-    N->>PL: speak this sentence
-    PL-->>N: audio
-    N-->>B: audio + captions, played in order
-    N->>BE: save reply
+  N->>BE: check assignment, daily limit, voices in use
+  N->>BE: create session + one-time ticket (stored hashed)
+  N-->>B: signed relay link (60 seconds, ticket inside)
+  B->>RL: open WebSocket with the signed link
+  RL->>N: ticket + relay secret
+  N->>BE: check ticket (once, unexpired), load hidden persona
+  N-->>RL: hidden instructions, voice, 5-minute cap
+  RL->>SO: open stream: settings, voice, hidden instructions
+  loop until the employee ends or the 5-minute cap
+    B->>RL: microphone audio (16 kHz)
+    RL->>SO: audio
+    SO-->>RL: persona's voice (24 kHz) + text of both sides
+    RL-->>B: voice + captions
+    RL->>N: save the finished turn (relay secret)
+    N->>BE: save messages (server only)
   end
+  RL->>N: session ended, seconds used
+  N->>BE: close session, count voice minutes
 ```
 
-Our server gives the browser a signed link to Amazon Transcribe. The browser streams the microphone straight to Transcribe, so Amplify never holds a live connection. When the employee stops talking, the browser sends their words to our server like a text turn. The server adds the hidden persona, saves the turn, streams Nova Lite's reply and has Polly speak it one sentence at a time. If the employee talks over the persona, the browser stops the audio.
+Our server checks the limits, then gives the browser a signed link to the voice relay that works once within 60 seconds. The relay trades the link's ticket for the hidden instructions in a server-to-server call and opens the stream to Nova 2 Sonic. From then on the browser sends only microphone audio and gets back only the persona's voice and captions. The relay saves each finished turn through our server, so the transcript for scoring never comes from the browser. If the employee talks over the persona, Sonic stops and the browser clears its audio. At 5 minutes the relay ends the conversation politely.
 
 ### 5. Scoring and the scorecard
 
@@ -162,7 +171,7 @@ sequenceDiagram
   N-->>B: scorecard page
 ```
 
-The server scores the transcript it saved itself, never one sent by the browser.
+The server scores the transcript it saved itself, never one sent by the browser. Text and voice sessions are scored the same way.
 
 ### 6. Scheduled jobs
 
@@ -190,7 +199,7 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 | persona_secrets | Hidden instructions and goals the employee must not see | Admins only. The server reads them for roleplay. | Admins |
 | rubrics | Criteria with weights and descriptions, per persona | Admins, and employees for assigned rubrics | Admins |
 | assignments | Persona, employee, due date, status | Admins and the assigned employee | Admins |
-| practice_sessions | Mode (text or voice), start, end, minutes, status | The employee and company admins | Server only |
+| practice_sessions | Mode (text or voice), start, end, minutes, status; for voice, the hashed one-time ticket and its expiry | The employee and company admins (never the ticket) | Server only |
 | messages | Session, speaker, text, time | The employee and company admins | Server only |
 | scorecards | Overall score, score per criterion, evidence quotes, tips | The employee and company admins | Server only |
 | usage | User, day, sessions started, voice minutes used | Nobody through the API | Server only |
@@ -200,13 +209,15 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 - **The browser holds only a session cookie.** No database password, API key or AWS credential is sent to the browser. Amplify's publishable key is public by design and grants nothing on its own.
 - **Row-level security on every table.** Even server queries run as the signed-in user, so a bug in our code still can't show one company's data to another. `db lint` flags any table left unprotected.
 - **Server-only writes for anything that matters.** Only trusted server code writes scorecards, transcripts and usage counts.
-- **Hidden persona instructions stay hidden.** They sit in an admin-only table, and the server adds them to prompts for both text and voice.
-- **Transcribe gets a signed link, not keys.** Our server signs a link that starts one Transcribe stream and must be used within 5 minutes. No AWS secret is in it, and we plan to sign it with credentials that can only start transcription.
-- **Limits cap abuse and spending:** daily session limits per user, a 5-minute cap on voice, tighter limits for demo users, and AWS budget alarms.
+- **Hidden persona instructions stay hidden.** They sit in an admin-only table. For text, the server adds them to the prompt. For voice, only the relay receives them, server to server; they never pass through the browser.
+- **The voice relay gets a signed link, not keys.** Our server signs a WebSocket link to its own relay. It works once, expires in 60 seconds, and carries a one-time ticket inside its signed part. No AWS secret is in it.
+- **The relay and our server trust each other through a shared secret** kept in Amplify's secret store and in AWS Secrets Manager. The relay's own AWS role can only stream to Nova 2 Sonic, read that secret and write logs.
+- **Limits cap abuse and spending:** daily session limits per user, a 5-minute cap on voice (enforced by the relay), tighter limits for demo users, and a cap on voice sessions running at once.
+- **Spending without the project's hard limit:** after the region lock is lifted, the $80/month hard stop goes away. It is replaced by AWS budget alarms at $25/$50/$75 and an AWS Budgets action that blocks the app's and relay's AI access automatically at the top threshold.
 
 ## Costs (estimates)
 
-Model prices are from the AWS price list for Ohio (us-east-2), per million tokens in / out: Nova Lite $0.06 / $0.24, Nova 2 Lite $0.33 / $2.75. For comparison, the Claude fallback is Haiku 4.5 $1 / $5 and Sonnet 4.6 $3 / $15.
+Model prices are from the AWS price list for Ohio (us-east-2), per million tokens in / out: Nova Lite $0.06 / $0.24, Nova 2 Lite $0.33 / $2.75. For comparison, the Claude fallback is Haiku 4.5 $1 / $5 and Sonnet 4.6 $3 / $15. Nova 2 Sonic in Virginia (us-east-1), per thousand tokens: speech in $0.003, speech out $0.012, text in $0.00033, text out $0.00275. AgentCore Runtime (Arm): $0.1276 per vCPU-hour and $0.0169 per GB-hour, billed per second of actual use; waiting on the network costs no CPU.
 
 | Item | Basis | Estimate | Paid from |
 |---|---|---:|---|
@@ -214,28 +225,28 @@ Model prices are from the AWS price list for Ohio (us-east-2), per million token
 | Text roleplay, Nova Lite | ~20 turns (~30k tokens in, ~4k out) | ~$0.003 | AWS credits |
 | Scorecard, Nova 2 Lite | ~10k tokens in, ~2k out | ~$0.009 | AWS credits |
 | Persona draft, Nova 2 Lite | Once per persona | ~$0.006 | AWS credits |
-| Voice listening, Transcribe | 5-minute stream; $0.01/min is AWS's Virginia example, Ohio rate to confirm | ~$0.05 | AWS credits |
-| Voice speaking, Polly standard | ~2,000 characters spoken; $4 per 1M characters (standard voice) | ~$0.01 | AWS credits |
-| Voice thinking, Nova Lite | ~15 replies per session | ~$0.003 | AWS credits |
+| Voice, Nova 2 Sonic | 5 minutes in (~7,500 speech tokens), ~2.5 minutes of persona speech out (~3,750 tokens), assuming ~25 speech tokens per second; to measure in the Phase 4 test | ~$0.07 | AWS credits |
+| Voice relay, AgentCore | 5 minutes, mostly waiting on the network | ~$0.002 | AWS credits |
 | GitHub Actions | Public repository | $0 | Free |
 
-A text session with its scorecard comes to about **$0.01**. A voice session with its scorecard comes to about **$0.07**, most of it for listening and speaking. Every AI and voice cost comes out of the same ~$120 AWS credit: about 1,600 voice sessions, or many thousands of text sessions. With the Claude fallback it would be about $0.11 and $0.16 per session.
+A text session with its scorecard comes to about **$0.01**. A voice session with its scorecard comes to about **$0.08**, most of it for Sonic's speech. Every AI and voice cost comes out of the same ~$120 AWS credit: about 1,600 voice sessions, or many thousands of text sessions. With the Claude fallback it would be about $0.11 and $0.16 per session.
 
 ## Risks and open items
 
 | Level | Risk | Plan |
 |---|---|---|
 | Resolved | Paid AWS usage next to the free Amplify app | Answered on the competition's Discussion tab by AWS (Dec 11, 2026): other AWS services such as Bedrock, Transcribe and Polly are fine and optional; only the front end must be on the Amplify free tier, built with the Amplify skill. Using more services earns no extra points. Report running costs in the article. |
-| High | The app must stay live through judging and the finalist revision week (to about Feb 19, 2027) | AWS's answer stressed this. The project's $80/month spend limit pauses the whole app if hit, and the Free plan pauses an idle backend after 7 days. Strict daily caps per user and for the demo, budget alarms at $25/$50/$75, a keep-alive ping every 2 days, and a weekly credit check through February. |
-| High | AWS credits run out | All AI and voice costs come from the one ~$120 credit. On the Paid plan the account is not closed when it runs out, but the project's $80/month spend limit pauses the app if reached. Strict daily caps, budget alarms and a weekly check of credits. |
-| High | Browser-to-Transcribe streaming is untested | Build a small test first: the signed link, the microphone converted to 16-bit PCM audio, and AWS's binary message format, in Chrome, Edge and Safari. |
-| Medium | Voice replies may feel slow | Estimated at about 2 seconds from the end of speech to the first audio. Stream the model's reply to Polly one sentence at a time. If it is still too slow, switch to Plan B: an always-on voice server. |
-| Medium | Polly's standard voices sound dated | Natural voices need us-east-1, blocked by the project's region lock. Lifting it needs "Activate advanced features" (one-way, removes the spend limit). Voice settings are config, so switching later is easy. |
+| High | The app must stay live through judging and the finalist revision week (to about Feb 19, 2027) | AWS's answer stressed this. The Free plan pauses an idle backend after 7 days. Strict daily caps per user and for the demo, budget alarms, a keep-alive ping every 2 days, and a weekly credit check through February. |
+| High | AWS credits run out, now without the project's hard spend limit | Lifting the region lock removes the $80/month hard stop. Replace it before voice goes live: budget alarms at $25/$50/$75, an AWS Budgets action that denies AI access at $75, strict daily caps, and a weekly credit check. |
+| High | The voice relay is untested | Phase 4 starts with a test: signed link, relay on AgentCore, Sonic stream, microphone audio in Chrome, Edge and Safari. Measure the delay, check the persona stays in character and keeps its secrets. If it fails, use the Transcribe + Polly backup. |
+| Medium | Relay cold start | A new AgentCore session may take a few seconds to start. Open the relay when the practice page loads ("Getting ready…"), before the employee speaks. |
+| Medium | At most 20 Sonic conversations at once per AWS account and region (AWS won't raise it) | The server counts voice sessions in progress and offers text when voice is busy. Plenty for judging. |
+| Medium | Sonic's connection lasts about 8 minutes | Our 5-minute cap fits inside it. The relay ends the conversation at 5 minutes. |
+| Medium | Bedrock in Virginia said the account "is being verified" (Dec 12, 2026) | Check again after the region lock is lifted; call Nova 2 Sonic once before building. |
 | Medium | Free plan pauses the backend | It pauses after 7 idle days, or when the monthly compute allowance runs out. The keep-alive covers the first case, and usage caps protect against the second. |
 | Medium | Bedrock limits on a new account | Call each model once in the console and check quotas before the demo. |
 | Medium | 60-second request limit | Scoring must finish in one request. Keep prompts tight, show progress, and allow a retry. |
 | Low | GitHub allows one callback URL per OAuth app | Register one GitHub OAuth app for preview and one for production. |
 | Low | Judges share the demo users | They may see each other's sessions until the nightly reset. |
 | Medium | Amazon Nova may not be good enough at roleplay or scoring | Nova was chosen for cost and because it works without extra paperwork. The Phase 3 consistency test (same transcript scored 10 times, strong vs weak answers) and the prompt-injection test decide. If Nova falls short, switch that step to Claude Haiku 4.5 / Sonnet 4.6: the model is a setting, and the roles already allow both. Claude needs Anthropic's one-time use-case form in Bedrock first. |
-| Low | Voice mode takes the employee's words from the browser | The same as typing in text mode. The persona's replies and the score are written and saved by the server alone. |
-| Low | Transcribe's maximum stream length | The pages we read don't state it. Confirm it is well over the 5-minute cap. |
+| Low | Nova 2 Sonic's speech-token rate is not published | Cost per voice session is an estimate until the Phase 4 test measures it. AWS's price list also shows a newer Nova 2.5 Sonic; compare it in the test. |

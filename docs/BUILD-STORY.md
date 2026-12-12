@@ -124,6 +124,12 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 **Protecting the bill.**
 - The demo company is shared by every visitor, including judges, so a curious crowd could run up AI costs. Every AI call first asks the database for permission, which counts calls per person and per company per day and says no past the limit. The limits live in the database, so nobody can raise them by editing a request.
 
+**Changing the voice plan: from three services to one model (Dec 12).**
+- We had built voice with Deepgram before, and liked how it felt. The closest AWS match is **Amazon Nova 2 Sonic**: one model that listens, thinks and speaks, handles interruptions, and hears *how* you say things. Our old plan chained three services (Transcribe, Nova Lite, Polly).
+- Two blockers. First, Sonic doesn't run in Ohio, where our AWS project was locked. The owner lifted the lock, knowing it also removes the project's hard spend limit, so budget alarms and an automatic budget action take its place.
+- Second, a security catch: Sonic needs the persona's **hidden instructions** when the call starts. If the browser opened that connection, any employee could press F12 and read the secret, and HTTPS doesn't help, because the browser itself holds the plain text.
+- *The fix:* a tiny **voice relay** on **Amazon Bedrock AgentCore Runtime**, which holds live connections and bills per second of use. Our server hands the browser a one-time link that expires in 60 seconds; the relay trades its ticket for the hidden instructions, server to server, and talks to Sonic. The browser only ever sends audio and gets back the persona's voice. Bonus: the transcript we score now comes from the relay, not the browser.
+
 ---
 
 ## Tips for other builders (collected as we go)
@@ -134,16 +140,18 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 2. **AWS Budgets subtract credits by default.** While credits cover your bill, your alarms never fire. Set the budget to count usage *before* credits (`IncludeCredit: false`) if you want to know how fast the credit is going.
 3. **Write the IAM role before creating the Amplify app.** Then "full" permission mode exposes only the permissions you wrote, never a broad default role.
 4. **Bedrock models can need a one-time use-case form.** Submit it early; nothing AI-related works until it goes through.
-5. **No WebSockets on your host? Let the browser talk to the AWS service directly** with a short-lived signed URL, and keep your server stateless.
+5. **No WebSockets on your host? Let the browser talk to the AWS service directly** with a short-lived signed URL, and keep your server stateless. *Unless the connection must carry a secret:* anything the browser sends, the user can read in developer tools. Then put a small serverless relay (we used Bedrock AgentCore Runtime) between the browser and the service.
 6. **Price the AI models side by side before you pick one.** On Bedrock, Amazon Nova Lite cost about a twentieth of what we had planned and needed no approval form. Call models through the Converse API, so switching models later is one setting.
 7. **Read what your platform already does before adding a service.** Amplify's sign-in already sends password-reset emails, so "forgot password" needed two pages, not an email provider.
 8. **Keep secrets in a separate table, not a hidden column or a hidden page element.** Row-level security protects whole rows, so put what some users must never see in its own table with admin-only policies. Then test it the way an attacker would: call the API directly, and through a join.
 9. **Make the AI fill in a form, not write an essay.** A forced tool call (`toolChoice`) in Bedrock's Converse API returns structured fields every time.
+10. **Follow the secret, not the encryption.** HTTPS protects data from people *between* the browser and the server, not from the person using the browser. For every secret, ask: "does it ever pass through the user's device?"
 
 ## Lessons and "what I'd do differently" (collected as we go)
 
 - I'd run the account checks on day one, before the architecture diagram, not after.
 - Make anything that depends on account limits (regions, models, voices) a **setting**, because the "right" value changed three times in one day.
+- Check which regions a model runs in before designing around it. Nova 2 Sonic isn't in every region, and its live stream can't be called across regions.
 
 ---
 

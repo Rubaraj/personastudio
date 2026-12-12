@@ -8,6 +8,68 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 2: Personas and assignments
 
+### 2026-12-12: Spend protection replaces the old $80 limit
+- **What's new** (in the AWS management account, which now pays the bill):
+  - a monthly budget for the app's AWS account that counts spending **before** credits, so it warns while the credit is being used up;
+  - **email alerts at $25, $50 and $75**;
+  - **an automatic "stop AI" switch at $75**: AWS Budgets attaches a policy that blocks AI model calls (Bedrock text and Sonic voice), Polly, Transcribe and the voice relay. The website and sign-in keep working.
+  - a small role that lets AWS Budgets attach or detach only that one policy, on only the app's account.
+- **To restart the AI after it trips:** detach the "PersonaStudioBudgetStopAI" policy from the app's account in AWS Organizations.
+- **Checked:**
+  - the budget reads back with the right filter and credits excluded;
+  - all three alerts are active;
+  - the action is on standby;
+  - the stop-AI policy is not attached to anything yet.
+
+### 2026-12-12: Virginia unlocked for voice; Nova 2 Sonic talks back
+- **What the owner did:**
+  - activated AWS "advanced features" (one-way; the $80/month hard spend limit is gone);
+  - removed one rule from the organisation's region policy that blocked most services in Virginia.
+- **Checked afterwards:**
+  - the $140 credit is intact (expires Nov 28, 2027), and credit sharing covers the app's account;
+  - in Virginia, Bedrock, Polly, AgentCore, Secrets Manager and CloudFormation now work;
+  - **Nova 2 Sonic and the newer Nova 2.5 Sonic both answered a test with real speech** ("Hello! How can I help you today?");
+  - every other region is still locked, so the guardrail still does its job.
+- **Still to do before voice goes live:** budget alarms and an automatic "stop AI" budget action, to replace the old spend limit.
+
+### 2026-12-12: Voice plan changed to Amazon Nova 2 Sonic (architecture Draft 5)
+- **What changed (plan only, no code yet):** live voice will use **Amazon Nova 2 Sonic**, one AWS model that listens, thinks and speaks, instead of chaining Transcribe, Nova Lite and Polly. It's the closest AWS match to Deepgram's voice agent.
+- **Why a "voice relay":**
+  - Sonic needs the persona's hidden instructions when the conversation starts.
+  - If the browser connected to Sonic itself, any employee could read those instructions in the browser's developer tools.
+  - So a small relay on **Amazon Bedrock AgentCore Runtime** sits in between. Our server gives the browser a one-time link (60 seconds); the relay fetches the hidden instructions from our server, server to server, and talks to Sonic. The browser only sends audio and gets back the persona's voice and captions.
+  - AgentCore bills per second of use, so it costs nothing when nobody is practising.
+- **Region:** Sonic runs in Virginia, not Ohio. The owner is lifting the AWS project's Ohio-only lock. That also removes the project's $80/month hard spend limit, so budget alarms and an automatic "stop AI at $75" budget action replace it before voice goes live.
+- **Backup:** Transcribe + Nova Lite + Polly, only if Sonic fails the Phase 4 test. Text practice stays either way.
+- **Estimated cost:** about $0.08 per 5-minute voice session with its scorecard, to be measured in the Phase 4 test.
+- **Updated:** `docs/ARCHITECTURE.md`, `docs/architecture.html` (and its published page), the README and the build plan.
+
+### 2026-12-12: New commercial landing page (on preview)
+- **What changed** (pull request #3, merged into `dev`):
+  - a new landing page with the headline "Rehearse the hard talks. Own the real ones.";
+  - three illustrations;
+  - an interactive showcase of the three demo personas, with tabs for the employee's view, the hidden side and a sample scorecard;
+  - a new brand mark and site icon.
+- **Checked:**
+  - lint, typecheck and build pass;
+  - the page still has the GitHub sign-in handler and both "Try the demo" buttons;
+  - preview deployed it.
+- **Not on production yet:** it reaches the live site with the next merge to `main`.
+- **Two things to settle before that merge:**
+  - the page describes live voice and scorecards, which arrive in Phases 3 and 4;
+  - ~~the showcase shows the demo personas' hidden curveballs~~ **fixed** (pull request #4): the showcase now uses three different example personas, so the demo company's twists stay a surprise. Checked: no demo persona names left on the page; lint, typecheck and build pass; live on preview.
+
+### 2026-12-11: Phase 2 live on production, and an error alarm
+- **Merged:** the owner reviewed and merged pull request #2.
+  - Production deployed it and applied both new migrations.
+  - `db lint` reports no problems.
+  - The pages and demo sign-in work.
+  - The new tables start empty: the demo personas are loaded separately, with the owner's yes.
+- **Error alarm (new, about $0.10 a month):**
+  - a CloudWatch alarm, `personastudio-production-site-errors`, fires when the live site returns **5 or more server errors within 5 minutes**;
+  - it emails the owner through an alert topic, `personastudio-alerts`, and emails again when things are back to normal;
+  - the owner clicks one confirmation email from AWS to start receiving alerts.
+
 ### 2026-12-11: Phase 2 built and checked on preview
 **What admins can do now:**
 - **Create a persona,** the AI character your team practises with, by hand or with **"Draft with AI"**.
