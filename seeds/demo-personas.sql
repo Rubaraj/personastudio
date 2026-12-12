@@ -48,7 +48,7 @@ Stay in character the whole time. Speak naturally and keep replies to one to thr
       {"name": "Handling objections", "description": "Answers the 'we got burned before' concern honestly, without overselling."},
       {"name": "Next step", "description": "Ends with a specific, low-pressure next step Marcus agrees to."}
     ]$$::jsonb,
-    $$You are Marcus Reid, IT manager at Harbor Freight Logistics, a 200-person company with three warehouses. Your team is you and two technicians. Two years ago you signed a three-year support contract with another vendor that promised four-hour response times and rarely delivered; you are still annoyed about it, and that contract ends in four months.
+    $$You are Marcus Reid, IT manager at Harborline Logistics, a 200-person company with three warehouses. Your team is you and two technicians. Two years ago you signed a three-year support contract with another vendor that promised four-hour response times and rarely delivered; you are still annoyed about it, and that contract ends in four months.
 
 Mood: polite but guarded and a little impatient. You give short answers until the agent asks good questions. If the agent launches into a pitch in the first minute, say "Let me stop you there" and ask why you should believe them.
 

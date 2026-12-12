@@ -9,6 +9,11 @@ export const NOTICES = {
   password_reset: "Your password has been changed. Sign in with your new password.",
   persona_saved: "Persona saved.",
   persona_deleted: "Persona deleted.",
+  practice_limit:
+    "Today's practice limit is used up. Please come back tomorrow.",
+  practice_empty: "That conversation ended before you said anything, so there was nothing to score.",
+  score_limit: "Today's scoring limit is used up. Try “Score it” again tomorrow.",
+  score_failed: "We couldn't score this conversation just now. Please try again.",
 } as const;
 
 export type NoticeCode = keyof typeof NOTICES;

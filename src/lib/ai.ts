@@ -8,9 +8,10 @@ import { LIMITS, toDraft, type PersonaDraft } from "@/lib/personas";
 // back to the same model. The model's access comes from the environment's IAM role.
 const region = process.env.COACH_BEDROCK_REGION ?? "us-east-2";
 const modelId = process.env.COACH_BEDROCK_MODEL_ID ?? "us.amazon.nova-2-lite-v1:0";
+export const COACH_MODEL_ID = modelId;
 
 let client: BedrockRuntimeClient | null = null;
-function bedrock() {
+export function bedrock() {
   client ??= new BedrockRuntimeClient({ region });
   return client;
 }

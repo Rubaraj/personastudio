@@ -3,7 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
-import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
+import { createServerAuth, defaultChainCredentialsProvider } from "@aws-amplifygen3/auth-js/server";
 import type { Database } from "@/lib/db.types";
 
 // The backend's address and publishable key. Local runs and every deployment set both.
@@ -232,4 +232,21 @@ export function clientAs(user: CurrentUser) {
 /** A database client with no user (the `anon` role). */
 export function anonClient() {
   return createClient<Database>(backendUrl(), publishableKey());
+}
+
+let service: ReturnType<typeof createClient<Database>> | null = null;
+
+/**
+ * A database client as `service_role`, which BYPASSES row level security. It signs with the
+ * server's AWS role (deployed) or placeholder credentials (local stack); there is no key.
+ *
+ * Only for writes nobody may make through the Data API (transcripts, scorecards) and for
+ * reading a persona's hidden instructions to play it. Always prove access first with the
+ * user's own client (`clientAs`), whose row level security says what the user may touch.
+ */
+export function serviceClient() {
+  service ??= createClient<Database>(backendUrl(), {
+    awsCredentialsProvider: defaultChainCredentialsProvider("personastudio-server"),
+  });
+  return service;
 }

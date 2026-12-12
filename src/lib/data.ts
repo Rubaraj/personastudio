@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
 import { toDraft, type Criterion, type Difficulty } from "./personas";
+import type { ChatMessage, CriterionScore, Scorecard, SessionStatus } from "./practice";
 
 export type Role = "admin" | "employee";
 
@@ -222,5 +223,121 @@ export async function listMyAssignments(user: CurrentUser): Promise<MyAssignment
   return (data ?? []).map((a) => {
     const p = (Array.isArray(a.personas) ? a.personas[0] : a.personas) as PersonaRow | null;
     return { ...toAssignment(a), persona: p ? toSummary(p) : null };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Practice (Phase 3). Read as the user: row level security returns a session, its
+// transcript and its scorecard only to the employee who practised and their company's
+// admins. Writes happen on the server only (see practice-actions.ts and the turn route).
+// ---------------------------------------------------------------------------
+
+export type PracticeSession = {
+  id: string;
+  companyId: string;
+  personaId: string;
+  employeeId: string;
+  mode: "text" | "voice";
+  status: SessionStatus;
+  replies: number;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+export type SessionSummary = PracticeSession & {
+  overallPct: number | null;
+  personaTitle: string | null;
+};
+
+const SESSION_COLUMNS = "id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at";
+
+type SessionRow = {
+  id: string;
+  company_id: string;
+  persona_id: string;
+  employee_id: string;
+  mode: string;
+  status: string;
+  replies: number;
+  started_at: string;
+  ended_at: string | null;
+};
+
+function toSession(s: SessionRow): PracticeSession {
+  return {
+    id: s.id,
+    companyId: s.company_id,
+    personaId: s.persona_id,
+    employeeId: s.employee_id,
+    mode: s.mode as PracticeSession["mode"],
+    status: s.status as SessionStatus,
+    replies: s.replies,
+    startedAt: s.started_at,
+    endedAt: s.ended_at,
+  };
+}
+
+/** One practice session, or null if it doesn't exist or this user may not see it. */
+export async function getPracticeSession(user: CurrentUser, id: string): Promise<PracticeSession | null> {
+  if (!isUuid(id)) return null;
+  const { data, error } = await clientAs(user)
+    .from("practice_sessions")
+    .select(SESSION_COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load the session: ${error.code ?? ""} ${error.message}`);
+  return data ? toSession(data) : null;
+}
+
+/** A session's transcript, in order. */
+export async function listMessages(user: CurrentUser, sessionId: string): Promise<ChatMessage[]> {
+  const { data, error } = await clientAs(user)
+    .from("messages")
+    .select("seq, speaker, text")
+    .eq("session_id", sessionId)
+    .order("seq", { ascending: true });
+  if (error) throw new Error(`Could not load the transcript: ${error.code ?? ""} ${error.message}`);
+  return (data ?? []).map((m) => ({ seq: m.seq, speaker: m.speaker as ChatMessage["speaker"], text: m.text }));
+}
+
+/** A session's scorecard, or null if it hasn't been scored. */
+export async function getScorecard(user: CurrentUser, sessionId: string): Promise<Scorecard | null> {
+  const { data, error } = await clientAs(user)
+    .from("scorecards")
+    .select("overall_pct, criteria, summary, tips, created_at")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load the scorecard: ${error.code ?? ""} ${error.message}`);
+  if (!data) return null;
+  return {
+    overallPct: data.overall_pct,
+    criteria: (Array.isArray(data.criteria) ? data.criteria : []) as CriterionScore[],
+    summary: data.summary,
+    tips: (Array.isArray(data.tips) ? data.tips : []) as string[],
+    createdAt: data.created_at,
+  };
+}
+
+/**
+ * Practice sessions, newest first, with their overall score. Employees get only their own;
+ * admins get the company's. Filter by persona or employee, and cap how many come back.
+ */
+export async function listSessions(
+  user: CurrentUser,
+  filter: { personaId?: string; employeeId?: string; limit?: number } = {},
+): Promise<SessionSummary[]> {
+  let query = clientAs(user)
+    .from("practice_sessions")
+    .select(`${SESSION_COLUMNS}, scorecards(overall_pct), personas(title)`)
+    .order("started_at", { ascending: false })
+    .limit(filter.limit ?? 200);
+  if (filter.personaId) query = query.eq("persona_id", filter.personaId);
+  if (filter.employeeId) query = query.eq("employee_id", filter.employeeId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load practice sessions: ${error.code ?? ""} ${error.message}`);
+  return (data ?? []).map((s) => {
+    const card = (Array.isArray(s.scorecards) ? s.scorecards[0] : s.scorecards) as { overall_pct: number } | null;
+    const persona = (Array.isArray(s.personas) ? s.personas[0] : s.personas) as { title: string } | null;
+    return { ...toSession(s), overallPct: card?.overall_pct ?? null, personaTitle: persona?.title ?? null };
   });
 }

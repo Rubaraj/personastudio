@@ -14,6 +14,7 @@ import {
   listMembers,
   listMyAssignments,
   listPersonas,
+  listSessions,
   requireUser,
   type Membership,
   type PersonaSummary,
@@ -21,6 +22,7 @@ import {
 import { DIFFICULTY_LABEL, formatDue } from "@/lib/personas";
 import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
+import { formatWhen } from "@/lib/practice";
 
 export const metadata = { title: "Dashboard · PersonaStudio" };
 
@@ -99,12 +101,14 @@ function NoCompany({ user }: { user: CurrentUser }) {
 }
 
 async function AdminHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
-  const [members, invites, personas, assignments] = await Promise.all([
+  const [members, invites, personas, assignments, recent] = await Promise.all([
     listMembers(user),
     listActiveInvites(user),
     listPersonas(user),
     listAssignments(user),
+    listSessions(user, { limit: 10 }),
   ]);
+  const names = new Map(members.map((m) => [m.userId, m.displayName || m.email]));
   const assignedCount = new Map<string, number>();
   for (const a of assignments) assignedCount.set(a.personaId, (assignedCount.get(a.personaId) ?? 0) + 1);
   return (
@@ -207,12 +211,58 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
           )}
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent practice</CardTitle>
+          <CardDescription>The latest conversations in {membership.companyName}, with their scores.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {recent.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nobody has practised yet. Assign a persona, or open one and try it yourself.
+            </p>
+          ) : (
+            <ul className="divide-y">
+              {recent.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    href={`/app/practice/${s.id}`}
+                    className="flex items-center justify-between gap-4 rounded-md py-3 hover:bg-muted/50"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{names.get(s.employeeId) ?? "Former member"}</p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {s.personaTitle ?? "Deleted persona"} · {formatWhen(s.startedAt)}
+                      </p>
+                    </div>
+                    <ScoreBadge pct={s.overallPct} status={s.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </>
   );
 }
 
+function ScoreBadge({ pct, status }: { pct: number | null; status: string }) {
+  if (pct !== null) return <span className="shrink-0 font-medium tabular-nums">{pct}%</span>;
+  return <Badge variant="outline">{status === "active" ? "In progress" : "Not scored"}</Badge>;
+}
+
 async function EmployeeHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
-  const [mine, personas] = await Promise.all([listMyAssignments(user), listPersonas(user)]);
+  const [mine, personas, sessions] = await Promise.all([
+    listMyAssignments(user),
+    listPersonas(user),
+    listSessions(user, { employeeId: user.id, limit: 200 }),
+  ]);
+  const best = new Map<string, number>();
+  for (const s of sessions) {
+    if (s.overallPct !== null && s.overallPct > (best.get(s.personaId) ?? -1)) best.set(s.personaId, s.overallPct);
+  }
   const open = mine.filter((a) => a.persona && !a.persona.archived);
   const assignedIds = new Set(open.map((a) => a.personaId));
   const library = personas.filter((p) => !assignedIds.has(p.id));
@@ -223,8 +273,8 @@ async function EmployeeHome({ user, membership }: { user: CurrentUser; membershi
         <CardHeader>
           <CardTitle>Your assignments ({open.length})</CardTitle>
           <CardDescription>
-            Conversations your admin wants you to practise. You&apos;ll practise by voice or text
-            and get a scorecard afterwards.
+            Conversations your admin wants you to practise. Chat with the persona, then get a
+            scorecard with feedback.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -235,7 +285,9 @@ async function EmployeeHome({ user, membership }: { user: CurrentUser; membershi
               personas={open.map((a) => a.persona!)}
               detail={(p) => {
                 const a = open.find((x) => x.personaId === p.id);
-                return a?.completedAt ? "Completed" : a?.dueOn ? `Due ${formatDue(a.dueOn)}` : "No due date";
+                const top = best.get(p.id);
+                const status = a?.completedAt ? "Completed" : a?.dueOn ? `Due ${formatDue(a.dueOn)}` : "No due date";
+                return top === undefined ? status : `${status} · Best ${top}%`;
               }}
             />
           )}
@@ -248,7 +300,10 @@ async function EmployeeHome({ user, membership }: { user: CurrentUser; membershi
             <CardDescription>Other personas in {membership.companyName} you can try any time.</CardDescription>
           </CardHeader>
           <CardContent>
-            <PersonaList personas={library} />
+            <PersonaList
+              personas={library}
+              detail={(p) => (best.has(p.id) ? `Best ${best.get(p.id)}%` : "Not tried yet")}
+            />
           </CardContent>
         </Card>
       ) : null}

@@ -165,6 +165,86 @@ try {
   const cUsage = (await c.client.from("ai_usage").select("user_id, count")).data ?? [];
   expect("Users see only their own AI usage", cUsage.length === 1 && cUsage[0].user_id === c.id && cUsage[0].count === 30);
 
+  // --- Phase 3: practice sessions, transcripts and scorecards. The server writes these as
+  // service_role (as the app does); then everyone tries to read or change them.
+  const d = await newUser("d");
+  const joinD = await d.client.rpc("accept_invite", { invite_token: inviteRow.token });
+  expect("D joins A as a second employee", !joinD.error, joinD.error?.message);
+  const { data: sessionC, error: es } = await service
+    .from("practice_sessions")
+    .insert({ company_id: companyA, persona_id: personaA, employee_id: c.id })
+    .select("id")
+    .single();
+  if (es) throw new Error(`session C: ${es.message}`);
+  const SAID = `transcript-line-${run}`;
+  await service.from("messages").insert([
+    { session_id: sessionC.id, company_id: companyA, employee_id: c.id, seq: 0, speaker: "persona", text: "Hello." },
+    { session_id: sessionC.id, company_id: companyA, employee_id: c.id, seq: 1, speaker: "employee", text: SAID },
+  ]);
+  await service.from("scorecards").insert({
+    session_id: sessionC.id, company_id: companyA, employee_id: c.id, persona_id: personaA,
+    overall_pct: 40, criteria: [], summary: "x", tips: [], model: "check",
+  });
+
+  const cSessions = (await c.client.from("practice_sessions").select("id")).data ?? [];
+  const cLines = (await c.client.from("messages").select("text").eq("session_id", sessionC.id)).data ?? [];
+  const cCard = (await c.client.from("scorecards").select("overall_pct")).data ?? [];
+  expect("Employee C reads their own session, transcript and scorecard",
+    cSessions.length === 1 && cLines.length === 2 && cCard.length === 1);
+
+  const cNewSession = await c.client.from("practice_sessions").insert({ company_id: companyA, persona_id: personaA, employee_id: c.id });
+  expect("Employee C can't create a session directly", Boolean(cNewSession.error));
+  const cNewLine = await c.client.from("messages").insert({
+    session_id: sessionC.id, company_id: companyA, employee_id: c.id, seq: 2, speaker: "persona", text: "You did great.",
+  });
+  expect("Employee C can't add lines to a transcript", Boolean(cNewLine.error));
+  const cEditLine = await c.client.from("messages").update({ text: "rewritten" }).eq("session_id", sessionC.id).select("id");
+  expect("Employee C can't rewrite the transcript", Boolean(cEditLine.error) || (cEditLine.data ?? []).length === 0);
+  const cFakeCard = await c.client.from("scorecards").update({ overall_pct: 100 }).eq("session_id", sessionC.id).select("session_id");
+  expect("Employee C can't raise their score", Boolean(cFakeCard.error) || (cFakeCard.data ?? []).length === 0);
+  const cOwnCard = await c.client.from("scorecards").insert({
+    session_id: sessionC.id, company_id: companyA, employee_id: c.id, persona_id: personaA,
+    overall_pct: 100, criteria: [], summary: "x", tips: [], model: "fake",
+  });
+  expect("Employee C can't write their own scorecard", Boolean(cOwnCard.error));
+  const cStatus = await c.client.from("practice_sessions").update({ status: "active" }).eq("id", sessionC.id).select("id");
+  expect("Employee C can't change a session's status", Boolean(cStatus.error) || (cStatus.data ?? []).length === 0);
+  const cDelete = await c.client.from("practice_sessions").delete().eq("id", sessionC.id).select("id");
+  expect("Employee C can't delete a session", Boolean(cDelete.error) || (cDelete.data ?? []).length === 0);
+
+  const dSessions = (await d.client.from("practice_sessions").select("id")).data ?? [];
+  const dLines = (await d.client.from("messages").select("text")).data ?? [];
+  const dCards = (await d.client.from("scorecards").select("overall_pct")).data ?? [];
+  expect("Employee D can't see C's sessions, transcript or score",
+    dSessions.length === 0 && dLines.length === 0 && dCards.length === 0);
+
+  const aSessions = (await a.client.from("practice_sessions").select("id")).data ?? [];
+  const aLines = (await a.client.from("messages").select("text")).data ?? [];
+  const aCards = (await a.client.from("scorecards").select("overall_pct")).data ?? [];
+  expect("Admin A sees C's session, transcript and score",
+    aSessions.length === 1 && aLines.length === 2 && aCards.length === 1);
+  const aFake = await a.client.from("scorecards").update({ overall_pct: 100 }).eq("session_id", sessionC.id).select("session_id");
+  expect("Admin A can't change a score either", Boolean(aFake.error) || (aFake.data ?? []).length === 0);
+
+  const bLeak = JSON.stringify([
+    (await b.client.from("practice_sessions").select("id")).data,
+    (await b.client.from("messages").select("text")).data,
+    (await b.client.from("scorecards").select("overall_pct")).data,
+  ]);
+  expect("B can't see A's sessions, transcripts or scores", !bLeak.includes(sessionC.id) && !bLeak.includes(SAID));
+  const anonLeak = await anon.from("messages").select("text");
+  expect("Signed-out visitor can't read transcripts", Boolean(anonLeak.error) || (anonLeak.data ?? []).length === 0);
+
+  // Daily limits for practice replies (150) and scorecards (15) in a normal company.
+  const turns = [];
+  for (let i = 0; i < 151; i++) turns.push((await d.client.rpc("use_ai_quota", { p_kind: "turn" })).data);
+  expect("The daily limit allows 150 practice replies, then refuses",
+    turns.slice(0, 150).every((x) => x === true) && turns[150] === false);
+  const scores = [];
+  for (let i = 0; i < 16; i++) scores.push((await d.client.rpc("use_ai_quota", { p_kind: "score" })).data);
+  expect("The daily limit allows 15 scorecards, then refuses",
+    scores.slice(0, 15).every((x) => x === true) && scores[15] === false);
+
   await a.client.from("personas").update({ archived_at: new Date().toISOString() }).eq("id", personaA);
   const cArchived = (await c.client.from("personas").select("id")).data ?? [];
   const aArchived = (await a.client.from("personas").select("id")).data ?? [];
