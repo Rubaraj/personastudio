@@ -91,3 +91,11 @@ export function draftProblem(d: PersonaDraft): string | null {
 export function formatDue(date: string) {
   return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { dateStyle: "medium" });
 }
+
+/**
+ * A role for use mid-sentence: "Customer who…" becomes "customer who…", but an acronym
+ * such as "IT manager" or "HR lead" keeps its capitals.
+ */
+export function roleInSentence(role: string) {
+  return /^[A-Z][a-z]/.test(role) ? role.charAt(0).toLowerCase() + role.slice(1) : role;
+}

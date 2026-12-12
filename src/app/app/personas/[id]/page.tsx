@@ -21,7 +21,7 @@ import {
   type SessionSummary,
 } from "@/lib/data";
 import { noticeFor } from "@/lib/notices";
-import { DIFFICULTY_LABEL, formatDue } from "@/lib/personas";
+import { DIFFICULTY_LABEL, formatDue, roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
 
 export const metadata = { title: "Persona · PersonaStudio" };
@@ -64,7 +64,7 @@ async function PersonaView({
           </div>
           <p className="mt-1 text-muted-foreground">
             You&apos;ll talk to <span className="font-medium text-foreground">{persona.personaName}</span>,{" "}
-            {persona.personaRole.charAt(0).toLowerCase() + persona.personaRole.slice(1)}.
+            {roleInSentence(persona.personaRole)}.
           </p>
         </div>
         {isAdmin ? (

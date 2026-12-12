@@ -60,6 +60,8 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
   - a live chat with Marcus works end to end.
 - **A false alarm found on preview:** the leak guard replaced one of Marcus's normal replies. The character-break word list was too broad (words like "simulate" or "this scenario" are normal for a sales prospect), so it is now narrower. The leak test also sends 15 ordinary messages and counts false alarms: **0**. The server now logs which check fired (never the text), so any future false alarm can be traced.
 - **Landing page:** "43 automated checks" is now "59".
+- **Small fix:** a persona's role mid-sentence showed "iT manager"; acronyms now keep their capitals (persona and practice pages).
+- **Scored on preview:** a chat with Marcus scored 45% with sensible tips. One criticism was too harsh: it said the employee asked no discovery question, though the first message was one. Noted for review before tuning the scoring prompt on a single example.
 - **Demo data:** the sales persona's company was called "Harbor Freight Logistics", too close to a real company. It is now "Harborline Logistics" in the seed and locally. Production needs a one-line update (waiting for the owner's yes).
 - **Where:**
   - `migrations/20261212134117_practice_sessions_messages_scorecards.sql`;

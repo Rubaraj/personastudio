@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPracticeSession, getScorecard, listMembers, listMessages, requireUser } from "@/lib/data";
 import { noticeFor } from "@/lib/notices";
+import { roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
 import { loadPersonaForPractice } from "@/lib/practice-server";
 
@@ -69,7 +70,7 @@ async function PracticeView({
           <p className="mt-1 text-muted-foreground">
             {isOwner ? "Your conversation" : `${who}'s conversation`} with{" "}
             <span className="font-medium text-foreground">{personaName}</span>
-            {persona ? `, ${persona.personaRole.charAt(0).toLowerCase()}${persona.personaRole.slice(1)}` : ""}
+            {persona ? `, ${roleInSentence(persona.personaRole)}` : ""}
             {" · "}
             {formatWhen(session.startedAt)}
           </p>
