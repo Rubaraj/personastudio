@@ -2,7 +2,7 @@
 
 PersonaStudio is a serverless app on AWS Amplify. It uses Next.js for pages and API routes, Amplify's managed Postgres with built-in sign-in, and Amazon Nova on Amazon Bedrock (Claude as a fallback). Live voice uses Amazon Nova 2 Sonic, a speech-to-speech model, through a small voice relay on Amazon Bedrock AgentCore Runtime. Nothing runs while nobody is using it, there is no server to maintain, and Amplify itself stays on its free Basic plan.
 
-Draft 5 · December 12, 2026 · Voice comes first (text practice is in the backlog) and moves to Amazon Nova 2 Sonic through an AgentCore voice relay, so the persona's hidden instructions never pass through the browser; Transcribe + Polly becomes the backup · Built for the AWS "Amplify Your Ideas" competition, Commercial Potential category.
+Draft 6 · December 12, 2026 · Text practice and scorecards are built (Phase 3), so every visitor, including an automated judge, can finish a session; voice (Phase 4) moves to Amazon Nova 2 Sonic through an AgentCore voice relay, so the persona's hidden instructions never pass through the browser; Transcribe + Polly becomes the backup · Built for the AWS "Amplify Your Ideas" competition, Commercial Potential category.
 
 ## System map
 
@@ -59,8 +59,11 @@ The thick arrows show the live-voice path. Amplify can't hold a live connection,
 | Relay code | A small Python program in `relay/`, deployed with the AgentCore CLI (one relay per environment) | AWS's AgentCore SDK and Sonic examples are in Python, and direct code deployment needs no container registry. Written from scratch for this project. |
 | Interrupting | Built into Sonic: when the employee talks over the persona, Sonic stops and the browser clears its audio queue | Feels like a real call, with nothing for us to tune. |
 | Voice backup | Amazon Transcribe (listens) + Nova Lite (thinks) + Amazon Polly generative voices (speaks), all called through our server | Only if Sonic fails the Phase 4 test (speed, staying in character, keeping secrets). Text practice and scoring stay on Amplify either way. |
-| Roleplay model | Text: Amazon Nova Lite (fallback: Claude Haiku 4.5). Voice: Amazon Nova 2 Sonic | Nova Lite gives fast text replies at about a twentieth of Haiku's price. Both get the same hidden instructions, so a persona behaves the same in text and voice. |
-| Draft and score model | Amazon Nova 2 Lite (fallback: Claude Sonnet 4.6) | Stronger reasoning for personas, rubrics and scorecards at a fraction of Sonnet's price. The Phase 3 consistency test decides whether it stays. |
+| Roleplay model | Text: Amazon Nova Lite, through the `persona_ai` Bedrock integration (fallback: Claude Haiku 4.5). Voice: Amazon Nova 2 Sonic | Nova Lite gives fast text replies at about a twentieth of Haiku's price, and this account may call it 200 times a minute. Nova 2 Lite sounded slightly more natural in testing, but its limit is 20 a minute, too low for a busy demo. Both voice and text get the same hidden instructions, so a persona behaves the same in each. |
+| Leak guard | The server checks every persona reply before the employee sees it, and replaces any that repeat 12 words of the hidden instructions, echo them back, or step out of character | Replies stream to the page with the last 11 words held back, so the guard acts before a leak reaches the screen. Tested with 24 jailbreak attempts: 0 leaks. |
+| Draft and score model | Amazon Nova 2 Lite (fallback: Claude Sonnet 4.6) | Stronger reasoning for personas, rubrics and scorecards at a fraction of Sonnet's price. Passed the Phase 3 consistency test: a strong conversation scored 100% and a weak one 25%, five times each, with no score changing between runs. |
+| Scorecard | 1–5 per rubric item from the AI; the overall % (average ÷ 5) computed by our code; quotes kept only if the employee really said them | The AI judges; our code does the arithmetic and checks the evidence, so a scorecard can't contain an invented quote. |
+| Session length | The persona speaks first; the employee ends the session, or it stops at 20 persona replies. Unlimited retakes within daily limits | Predictable cost and scoring time. An unfinished session reopens instead of starting a new one. |
 | AI and voice access | Our own AWS role for each Amplify environment (`full` role mode), plus one role for each voice relay | No API keys. The app's role may call Nova in Ohio and sign links to its own relay only. The relay's role may stream to Nova 2 Sonic in Virginia, read its one secret and write its logs, nothing else. |
 | Scheduled jobs | GitHub Actions cron | Free. Resets the demo nightly and keeps the backend from pausing after 7 idle days. |
 | Recordings | None for now | No audio is stored, only text transcripts. |
@@ -114,13 +117,14 @@ sequenceDiagram
   participant N as Next.js server
   participant BE as Amplify backend
   participant BR as Amazon Bedrock
-  B->>N: employee message
-  N->>BE: check assignment + daily limit
-  N->>BE: save message, load persona
-  N->>BR: Nova Lite: hidden persona + history
+  B->>N: employee message (their own words only)
+  N->>BE: as the user: is this my active session? (row-level security)
+  N->>BE: daily limit, then save the message (server only)
+  N->>BE: load the persona and hidden instructions (server only)
+  N->>BR: Nova Lite: hidden persona + transcript
   BR-->>N: reply streams in
-  N-->>B: reply streams to the page (HTTP)
-  N->>BE: save reply
+  N-->>B: reply streams to the page, checked by the leak guard
+  N->>BE: save the reply (server only)
 ```
 
 ### 4. Voice practice (live)
@@ -164,10 +168,11 @@ sequenceDiagram
   participant BE as Amplify backend
   participant BR as Amazon Bedrock
   B->>N: end session
-  N->>BE: lock session; load transcript + rubric
+  N->>BE: claim the session (active → scoring, once only); load transcript + rubric
   N->>BR: Nova 2 Lite: review against the rubric
-  BR-->>N: scores, quotes as evidence, tips
-  N->>BE: save scorecard (server only)
+  BR-->>N: scores, quotes as evidence, tips (forced tool call)
+  N->>N: check scores and quotes; compute the overall %
+  N->>BE: save scorecard (server only); mark the assignment completed
   N-->>B: scorecard page
 ```
 
@@ -199,9 +204,9 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 | persona_secrets | Hidden instructions and goals the employee must not see | Admins only. The server reads them for roleplay. | Admins |
 | rubrics | Criteria with weights and descriptions, per persona | Admins, and employees for assigned rubrics | Admins |
 | assignments | Persona, employee, due date, status | Admins and the assigned employee | Admins |
-| practice_sessions | Mode (text or voice), start, end, minutes, status; for voice, the hashed one-time ticket and its expiry | The employee and company admins (never the ticket) | Server only |
-| messages | Session, speaker, text, time | The employee and company admins | Server only |
-| scorecards | Overall score, score per criterion, evidence quotes, tips | The employee and company admins | Server only |
+| practice_sessions | Persona, employee, mode (text or voice), status (active, scoring, scored, score failed), persona replies, start, end. Voice adds the hashed one-time ticket and its expiry in Phase 4 | The employee and company admins (never the ticket) | Server only (no insert, update or delete grants for users) |
+| messages | Session, position, speaker (persona or employee), text (up to 1,000 characters), time | The employee and company admins | Server only |
+| scorecards | Overall %, score per criterion (1–5) with evidence quotes and feedback, summary, tips, model used | The employee and company admins | Server only |
 | usage | User, day, sessions started, voice minutes used | Nobody through the API | Server only |
 
 ## Security
@@ -248,6 +253,6 @@ A text session with its scorecard comes to about **$0.01**. A voice session with
 | Medium | 60-second request limit | Scoring must finish in one request. Keep prompts tight, show progress, and allow a retry. |
 | Low | GitHub allows one callback URL per OAuth app | Register one GitHub OAuth app for preview and one for production. |
 | Low | Judges share the demo users | They may see each other's sessions until the nightly reset. |
-| Medium | Amazon Nova may not be good enough at roleplay or scoring | Nova was chosen for cost and because it works without extra paperwork. The Phase 3 consistency test (same transcript scored 10 times, strong vs weak answers) and the prompt-injection test decide. If Nova falls short, switch that step to Claude Haiku 4.5 / Sonnet 4.6: the model is a setting, and the roles already allow both. Claude needs Anthropic's one-time use-case form in Bedrock first. |
-| Medium | Voice comes before text (owner's decision, Dec 12, 2026), so at first there is no typing option | Visitors without a microphone, including an automated judge, can still browse the demo, personas and past scorecards. Text practice is in the backlog and reuses the same scoring. |
+| Low | Nova Lite sometimes refuses a jailbreak in stiff words ("I can't share confidential information") | It never showed the instructions in testing, and the guard replaces replies that clearly break character. Re-run `scripts/persona-leak-test.mjs` after any prompt change. |
+| Low | Amazon Nova may not be good enough at roleplay or scoring | Tested in Phase 3: scoring passed the consistency test and roleplay passed the leak test (see the README). If Nova falls short, switch that step to Claude Haiku 4.5 / Sonnet 4.6: the model is a setting, and the roles already allow both. Claude needs Anthropic's one-time use-case form in Bedrock first. |
 | Low | Nova 2 Sonic's speech-token rate is not published | Cost per voice session is an estimate until the Phase 4 test measures it. AWS's price list also shows a newer Nova 2.5 Sonic; compare it in the test. |

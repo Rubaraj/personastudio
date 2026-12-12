@@ -1,0 +1,73 @@
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { scoreLabel, type Scorecard } from "@/lib/practice";
+
+/** Five small blocks, filled up to the score. */
+function ScoreBar({ score }: { score: number }) {
+  return (
+    <div className="flex gap-1" role="img" aria-label={`${score} out of 5`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className={cn("h-2 w-7 rounded-full", n <= score ? "bg-primary" : "bg-muted")} />
+      ))}
+    </div>
+  );
+}
+
+/** The result of a practice session: overall score, then each criterion with evidence. */
+export function ScorecardView({ card }: { card: Scorecard }) {
+  return (
+    <div className="grid gap-6">
+      <Card>
+        <CardContent className="flex flex-wrap items-center gap-6 pt-6">
+          <div className="text-center">
+            <p className="text-5xl font-semibold tracking-tight tabular-nums">{card.overallPct}%</p>
+            <p className="mt-1 text-sm font-medium text-muted-foreground">{scoreLabel(card.overallPct)}</p>
+          </div>
+          <p className="min-w-0 flex-1 text-sm leading-relaxed">{card.summary}</p>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4">
+        {card.criteria.map((c) => (
+          <Card key={c.name}>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+              <CardTitle className="text-base">{c.name}</CardTitle>
+              <div className="flex items-center gap-3">
+                <ScoreBar score={c.score} />
+                <span className="text-sm font-medium tabular-nums">{c.score}/5</span>
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              {c.feedback ? <p className="text-sm leading-relaxed">{c.feedback}</p> : null}
+              {c.evidence.length > 0 ? (
+                <ul className="grid gap-2">
+                  {c.evidence.map((q, i) => (
+                    <li key={i} className="border-l-2 pl-3 text-sm italic text-muted-foreground">
+                      You said: &ldquo;{q}&rdquo;
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {card.tips.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Try next time</CardTitle>
+            <CardDescription>Small changes that would raise your score.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid list-disc gap-2 pl-5 text-sm">
+              {card.tips.map((t, i) => (
+                <li key={i}>{t}</li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}

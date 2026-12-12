@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { setPersonaArchived, unassign } from "@/app/persona-actions";
 import { AppShell } from "@/components/app-shell";
 import { AssignForm, DeletePersonaButton } from "@/components/persona-manage";
+import { StartPracticeButton } from "@/components/practice-buttons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,11 +15,14 @@ import {
   listAssignments,
   listMembers,
   listMyAssignments,
+  listSessions,
   requireUser,
   type Persona,
+  type SessionSummary,
 } from "@/lib/data";
 import { noticeFor } from "@/lib/notices";
 import { DIFFICULTY_LABEL, formatDue } from "@/lib/personas";
+import { formatWhen } from "@/lib/practice";
 
 export const metadata = { title: "Persona · PersonaStudio" };
 
@@ -120,37 +124,148 @@ function PublicSide({ persona }: { persona: Persona }) {
 }
 
 async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Persona }) {
-  const mine = (await listMyAssignments(user)).find((a) => a.personaId === persona.id);
+  const [assignments, attempts] = await Promise.all([
+    listMyAssignments(user),
+    listSessions(user, { personaId: persona.id, employeeId: user.id, limit: 20 }),
+  ]);
+  const mine = assignments.find((a) => a.personaId === persona.id);
+  const unfinished = attempts.some((s) => s.status === "active");
   return (
     <Card>
       <CardHeader>
         <CardTitle>Practice</CardTitle>
         <CardDescription>
           {mine
-            ? mine.dueOn
-              ? `Assigned to you, due ${formatDue(mine.dueOn)}.`
-              : "Assigned to you."
-            : "Not assigned to you, but you're welcome to practise it."}
+            ? mine.completedAt
+              ? "Assigned to you, and completed. Practise again any time."
+              : mine.dueOn
+                ? `Assigned to you, due ${formatDue(mine.dueOn)}.`
+                : "Assigned to you."
+            : "Not assigned to you, but you're welcome to practise it."}{" "}
+          {persona.personaName} speaks first. Reply by typing, then end the conversation to get your scorecard.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <Button disabled>Start practice (coming in the next update)</Button>
+      <CardContent className="grid gap-6">
+        <div>
+          <StartPracticeButton personaId={persona.id} label={unfinished ? "Continue practice" : "Start practice"} />
+        </div>
+        {attempts.length > 0 ? (
+          <div className="grid gap-2">
+            <h2 className="text-sm font-medium">Your attempts</h2>
+            <AttemptList sessions={attempts} />
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );
 }
 
+/** Sessions with their date, status and score, each linking to its page. */
+function AttemptList({ sessions, names }: { sessions: SessionSummary[]; names?: Map<string, string> }) {
+  return (
+    <ul className="divide-y">
+      {sessions.map((s) => (
+        <li key={s.id}>
+          <Link
+            href={`/app/practice/${s.id}`}
+            className="flex items-center justify-between gap-4 rounded-md py-2.5 text-sm hover:bg-muted/50"
+          >
+            <span className="min-w-0 truncate">
+              {names ? <span className="font-medium">{names.get(s.employeeId) ?? "Former member"} · </span> : null}
+              {formatWhen(s.startedAt)}
+            </span>
+            <span className="shrink-0">
+              {s.overallPct !== null ? (
+                <span className="font-medium tabular-nums">{s.overallPct}%</span>
+              ) : s.status === "active" ? (
+                <Badge variant="outline">In progress</Badge>
+              ) : (
+                <Badge variant="outline">Not scored</Badge>
+              )}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 async function AdminSide({ user, persona }: { user: CurrentUser; persona: Persona }) {
-  const [instructions, members, assignments] = await Promise.all([
+  const [instructions, members, assignments, sessions] = await Promise.all([
     getPersonaInstructions(user, persona.id),
     listMembers(user),
     listAssignments(user, persona.id),
+    listSessions(user, { personaId: persona.id, limit: 200 }),
   ]);
   const byId = new Map(members.map((m) => [m.userId, m]));
+  const names = new Map(members.map((m) => [m.userId, m.displayName || m.email]));
   const assigned = new Set(assignments.map((a) => a.employeeId));
+
+  // One row per person who practised: attempts, best score, latest attempt.
+  const people = new Map<string, { attempts: number; best: number | null; latest: SessionSummary }>();
+  for (const s of sessions) {
+    const row = people.get(s.employeeId);
+    if (!row) people.set(s.employeeId, { attempts: 1, best: s.overallPct, latest: s });
+    else {
+      row.attempts += 1;
+      if (s.overallPct !== null && (row.best === null || s.overallPct > row.best)) row.best = s.overallPct;
+    }
+  }
 
   return (
     <>
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
+          <div className="grid gap-1.5">
+            <CardTitle>Practice results</CardTitle>
+            <CardDescription>Everyone who has practised this persona, and their best score.</CardDescription>
+          </div>
+          {persona.archived ? null : (
+            <StartPracticeButton personaId={persona.id} label="Try it yourself" variant="outline" />
+          )}
+        </CardHeader>
+        <CardContent className="grid gap-6">
+          {people.size === 0 ? (
+            <p className="text-sm text-muted-foreground">Nobody has practised this persona yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-2 pr-4 font-medium">Person</th>
+                    <th className="py-2 pr-4 font-medium">Attempts</th>
+                    <th className="py-2 pr-4 font-medium">Best</th>
+                    <th className="py-2 font-medium">Latest</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {[...people.entries()].map(([employeeId, row]) => (
+                    <tr key={employeeId}>
+                      <td className="py-2.5 pr-4 font-medium">{names.get(employeeId) ?? "Former member"}</td>
+                      <td className="py-2.5 pr-4 tabular-nums">{row.attempts}</td>
+                      <td className="py-2.5 pr-4 tabular-nums">{row.best === null ? "–" : `${row.best}%`}</td>
+                      <td className="py-2.5">
+                        <Link href={`/app/practice/${row.latest.id}`} className="underline-offset-4 hover:underline">
+                          {formatWhen(row.latest.startedAt)}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {sessions.length > 0 ? (
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">All attempts ({sessions.length})</summary>
+              <div className="mt-2">
+                <AttemptList sessions={sessions} names={names} />
+              </div>
+            </details>
+          ) : null}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Hidden instructions</CardTitle>

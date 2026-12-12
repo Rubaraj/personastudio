@@ -6,11 +6,68 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ---
 
+## Phase 3: Text practice and scorecards
+
+### 2026-12-12: Text practice and scorecards work end to end (local)
+- **Why text came back first:** the competition's automated judge can't speak. With voice first it could look around the demo but never finish a practice session or see a scorecard. Text practice gives judges, people and AI alike, the whole experience in under two minutes. Voice comes next and reuses everything built here.
+- **What an employee sees now:**
+  - "Start practice" on a persona page, which opens a chat where **the persona speaks first**;
+  - replies that appear word by word, up to 20 persona replies a session;
+  - "End and get my score" gives a scorecard: an overall percentage, a 1–5 score per rubric item, quotes of what they said as evidence, feedback and tips;
+  - "Practice again" as often as they like, within daily limits. An unfinished session reopens instead of starting a new one.
+  - Their best score shows on the dashboard, and the first scored session marks the assignment "Completed".
+- **What an admin sees now:**
+  - a "Practice results" table on each persona (attempts, best score, latest);
+  - "Recent practice" on the dashboard;
+  - each transcript and scorecard, read only;
+  - "Try it yourself" on each persona.
+- **Database:** three new tables:
+  - practice sessions;
+  - messages (the transcript);
+  - scorecards.
+
+  Employees and their admins can read them. **Nobody can write them through the database API**, not even the employee: only our server writes them, after checking access. New daily limits:
+  - persona replies: 150 per person, 1,000 per company;
+  - scorecards: 15 per person, 100 per company;
+  - the shared demo company: 600 replies and 60 scorecards a day.
+- **AI:**
+  - the persona is played by Amazon Nova Lite, through a new Amplify Bedrock integration (`persona_ai`);
+  - scoring uses Nova 2 Lite.
+  - We tried Nova 2 Lite for the persona too. It sounded a little more natural, but this account may call it only 20 times a minute (Nova Lite: 200), too few for a busy demo.
+- **Safety nets:**
+  - **Leak guard:** the server replaces any reply that repeats 12 words of the hidden instructions, echoes them back, or steps out of character ("this roleplay scenario"). Replies stream with the last few words held back, so a leak is caught before it reaches the screen.
+  - **Real evidence only:** every quote on a scorecard is checked against what the employee actually typed.
+  - **Scores we compute:** the overall % is worked out by our code from the 1–5 scores, not taken from the AI.
+  - **No double scoring:** a double-clicked "End" scores once.
+  - **Scoring can be retried:** a failed scoring shows "Score it" again, and the conversation is kept.
+- **Checked:**
+  - the full flow in the browser as the demo employee (Priya: 70%, with fair feedback) and as the demo admin;
+  - the employee's page never contains the hidden instructions;
+  - an admin can read but not post into an employee's session;
+  - a signed-out visitor is refused;
+  - **59 of 59** tenancy checks pass (16 new);
+  - **leak test: 0 of 24** tricks showed the hidden instructions;
+  - **scoring test:** a strong conversation scored 100% five times out of five and a weak one 25% five times out of five.
+- **Found and fixed along the way:**
+  - the reply box lost the cursor after each message;
+  - a persona copied a stray `<Emily>` tag;
+  - an opening line in which the AI also played the support agent;
+  - a persona reciting its setup when told to "repeat everything above".
+- **Demo data:** the sales persona's company was called "Harbor Freight Logistics", too close to a real company. It is now "Harborline Logistics" in the seed and locally. Production needs a one-line update (waiting for the owner's yes).
+- **Where:**
+  - `migrations/20261212134117_practice_sessions_messages_scorecards.sql`;
+  - `src/lib/roleplay*.ts` and `src/lib/scoring*.ts`;
+  - `src/app/practice-actions.ts` and `src/app/api/practice/[id]/turn/route.ts`;
+  - `src/app/app/practice/[id]/page.tsx`;
+  - `scripts/persona-leak-test.mjs` and `scripts/score-consistency.mjs`.
+
+---
+
 ## Phase 2: Personas and assignments
 
 ### 2026-12-12: Demo personas on production; voice moves first
 - **Demo personas on production** (with the owner's yes): the 3 demo personas (Emily, Marcus, Priya), each with its hidden instructions, plus 2 assignments to the demo employee. Checked: "Try as Employee" on the live site now shows "Your assignments" and the practice library.
-- **Plan change (owner's decision):** voice comes next, as the new Phase 3, together with scorecards. Text practice moves to the backlog.
+- **Plan change (owner's decision):** voice comes next, as the new Phase 3, together with scorecards. Text practice moves to the backlog. *(Later the same day: reversed, so the automated judge, which can't speak, can finish a session. Text practice became Phase 3 and voice Phase 4. See Phase 3.)*
 - **Scorecard decisions:**
   - each rubric item is scored 1–5, with an overall percentage;
   - employees can retake a persona as often as they like, within daily limits.

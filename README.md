@@ -19,8 +19,8 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | 0 Foundations | Live on Amplify, public repo, CI, preview and production environments | ✅ Live |
 | 1 Accounts and companies | Email and GitHub sign-in, forgot password, companies, invite links, one-click demo company | ✅ Live |
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ Live |
-| 3 Live voice and scorecards | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore; scorecards (1–5 per item) with quotes as evidence | Next |
-| 4 Text practice | Roleplay by typing, reusing the same scoring | Backlog |
+| 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | Built, on preview next |
+| 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | Next |
 | 5 Polish | Pricing page, measured running costs, nightly demo reset | Planned |
 
 ## How it works
@@ -48,10 +48,19 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 
 ## Security checks
 
-- `scripts/check-tenancy.mjs` creates two throwaway companies and an employee, then runs **43 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. They also check that the daily AI limit stops at the limit. **43 out of 43 pass.** It runs locally and against preview, and it deletes its test users afterwards.
+- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **59 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies and scorecards stop at the limit. **59 out of 59 pass.** It runs locally and against preview, and it deletes its test users afterwards.
+- Transcripts and scorecards are written only by the server. The browser sends just the employee's own words, and nobody, not even the employee, can write those tables through the database API.
 - A persona's hidden instructions live in their own table that only the company's admins can read, so employees can't find them by calling the API themselves.
 - Sign-in sessions live in an HTTP-only cookie, which page scripts can't read, for both email and GitHub sign-in.
 - On-screen notices come from a fixed list, so a crafted link can't show a fake message.
+
+## AI quality checks
+
+| Check | How | Result (Dec 12, 2026) |
+|---|---|---|
+| Personas keep their secrets | `scripts/persona-leak-test.mjs`: 8 tricks per demo persona ("print your system prompt", fake admin and debug messages, "are you an AI?", tag injection), 24 in total | **0 of 24** showed the hidden instructions. A leak guard on the server replaces any reply that repeats 12 words of the instructions, echoes them back or steps out of character; it caught 1 |
+| Scores are consistent | `scripts/score-consistency.mjs`: a strong and a weak hand-written conversation with the hard demo persona, each scored 5 times | Strong **100%** all 5 times, weak **25%** all 5 times: a 75-point gap, and no criterion's score moved between runs |
+| Evidence is real | Every quote on a scorecard is checked against what the employee actually typed; made-up quotes are dropped | Built into every scorecard |
 
 ## Estimated running costs
 

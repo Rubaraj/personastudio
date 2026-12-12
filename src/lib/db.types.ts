@@ -195,6 +195,47 @@ export type Database = {
           },
         ]
       }
+      messages: {
+        Row: {
+          company_id: string
+          created_at: string
+          employee_id: string
+          id: number
+          seq: number
+          session_id: string
+          speaker: string
+          text: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          employee_id: string
+          id?: never
+          seq: number
+          session_id: string
+          speaker: string
+          text: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          employee_id?: string
+          id?: never
+          seq?: number
+          session_id?: string
+          speaker?: string
+          text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_session_id_company_id_fkey"
+            columns: ["session_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "practice_sessions"
+            referencedColumns: ["id", "company_id"]
+          },
+        ]
+      }
       persona_secrets: {
         Row: {
           company_id: string
@@ -274,6 +315,111 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "companies"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      practice_sessions: {
+        Row: {
+          company_id: string
+          employee_id: string
+          ended_at: string | null
+          id: string
+          mode: string
+          persona_id: string
+          replies: number
+          started_at: string
+          status: string
+        }
+        Insert: {
+          company_id: string
+          employee_id: string
+          ended_at?: string | null
+          id?: string
+          mode?: string
+          persona_id: string
+          replies?: number
+          started_at?: string
+          status?: string
+        }
+        Update: {
+          company_id?: string
+          employee_id?: string
+          ended_at?: string | null
+          id?: string
+          mode?: string
+          persona_id?: string
+          replies?: number
+          started_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "practice_sessions_company_id_employee_id_fkey"
+            columns: ["company_id", "employee_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["company_id", "user_id"]
+          },
+          {
+            foreignKeyName: "practice_sessions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "practice_sessions_persona_id_company_id_fkey"
+            columns: ["persona_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id", "company_id"]
+          },
+        ]
+      }
+      scorecards: {
+        Row: {
+          company_id: string
+          created_at: string
+          criteria: Json
+          employee_id: string
+          model: string
+          overall_pct: number
+          persona_id: string
+          session_id: string
+          summary: string
+          tips: Json
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          criteria: Json
+          employee_id: string
+          model: string
+          overall_pct: number
+          persona_id: string
+          session_id: string
+          summary: string
+          tips?: Json
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          criteria?: Json
+          employee_id?: string
+          model?: string
+          overall_pct?: number
+          persona_id?: string
+          session_id?: string
+          summary?: string
+          tips?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scorecards_session_id_company_id_fkey"
+            columns: ["session_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "practice_sessions"
+            referencedColumns: ["id", "company_id"]
           },
         ]
       }

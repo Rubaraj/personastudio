@@ -1,0 +1,164 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AppShell } from "@/components/app-shell";
+import { EndPracticeButton, StartPracticeButton } from "@/components/practice-buttons";
+import { PracticeChat } from "@/components/practice-chat";
+import { ScorecardView } from "@/components/scorecard";
+import { Transcript } from "@/components/transcript";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getPracticeSession, getScorecard, listMembers, listMessages, requireUser } from "@/lib/data";
+import { noticeFor } from "@/lib/notices";
+import { formatWhen } from "@/lib/practice";
+import { loadPersonaForPractice } from "@/lib/practice-server";
+
+export const metadata = { title: "Practice · PersonaStudio" };
+
+export default function PracticePage({ params, searchParams }: PageProps<"/app/practice/[id]">) {
+  return (
+    <AppShell>
+      <PracticeView params={params} searchParams={searchParams} />
+    </AppShell>
+  );
+}
+
+async function PracticeView({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/app/practice/[id]">["params"];
+  searchParams: PageProps<"/app/practice/[id]">["searchParams"];
+}) {
+  const [{ id }, query, user] = await Promise.all([params, searchParams, requireUser()]);
+  // Access check as the user: row level security returns the session only to the employee
+  // who practised and their company's admins. Everyone else gets "not found".
+  const session = await getPracticeSession(user, id);
+  if (!session) notFound();
+
+  const [persona, messages, card] = await Promise.all([
+    loadPersonaForPractice(session.personaId, session.companyId),
+    listMessages(user, session.id),
+    session.status === "scored" ? getScorecard(user, session.id) : Promise.resolve(null),
+  ]);
+  const isOwner = session.employeeId === user.id;
+  const personaName = persona?.personaName ?? "The persona";
+  const notice = noticeFor(query.notice);
+
+  let who = "You";
+  if (!isOwner) {
+    const member = (await listMembers(user)).find((m) => m.userId === session.employeeId);
+    who = member?.displayName || member?.email || "A former member";
+  }
+
+  return (
+    <div className="grid gap-6">
+      {notice ? (
+        <p role="status" className="rounded-lg border bg-muted px-4 py-3 text-sm">
+          {notice}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{persona?.title ?? "Practice"}</h1>
+            <Badge variant="secondary">{session.mode === "voice" ? "Voice" : "Text"}</Badge>
+            {session.status === "active" ? <Badge variant="outline">In progress</Badge> : null}
+          </div>
+          <p className="mt-1 text-muted-foreground">
+            {isOwner ? "Your conversation" : `${who}'s conversation`} with{" "}
+            <span className="font-medium text-foreground">{personaName}</span>
+            {persona ? `, ${persona.personaRole.charAt(0).toLowerCase()}${persona.personaRole.slice(1)}` : ""}
+            {" · "}
+            {formatWhen(session.startedAt)}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={<Link href={`/app/personas/${session.personaId}`} />}
+        >
+          Persona page
+        </Button>
+      </div>
+
+      {session.status === "active" && isOwner ? (
+        <>
+          {persona ? (
+            <details className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">
+              <summary className="cursor-pointer font-medium">Your briefing</summary>
+              <p className="mt-2 whitespace-pre-line leading-relaxed text-muted-foreground">{persona.briefing}</p>
+            </details>
+          ) : null}
+          <PracticeChat
+            sessionId={session.id}
+            personaName={personaName}
+            initialMessages={messages}
+            initialReplies={session.replies}
+          />
+        </>
+      ) : null}
+
+      {session.status === "scored" && card ? (
+        <>
+          <ScorecardView card={card} />
+          {isOwner ? (
+            <div className="flex flex-wrap gap-2">
+              <StartPracticeButton personaId={session.personaId} label="Practice again" />
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {session.status === "scoring" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Scoring…</CardTitle>
+            <CardDescription>
+              This conversation is being scored. Refresh in a moment to see the scorecard.
+            </CardDescription>
+          </CardHeader>
+          {isOwner ? (
+            <CardContent>
+              <EndPracticeButton sessionId={session.id} label="Check again" variant="outline" />
+            </CardContent>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {session.status === "score_failed" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Not scored yet</CardTitle>
+            <CardDescription>
+              {isOwner
+                ? "Scoring didn't finish. Your conversation is saved, so you can try again."
+                : "Scoring didn't finish for this conversation."}
+            </CardDescription>
+          </CardHeader>
+          {isOwner ? (
+            <CardContent>
+              <EndPracticeButton sessionId={session.id} label="Score it" />
+            </CardContent>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {session.status !== "active" || !isOwner ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Transcript</CardTitle>
+            {session.status === "active" ? (
+              <CardDescription>This conversation is still in progress.</CardDescription>
+            ) : null}
+          </CardHeader>
+          <CardContent>
+            <Transcript messages={messages} personaName={personaName} />
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
