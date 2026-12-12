@@ -17,9 +17,9 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Phase | What it adds | Status |
 |---|---|---|
 | 0 Foundations | Live on Amplify, public repo, CI, preview and production environments | ✅ Live |
-| 1 Accounts and companies | Email and GitHub sign-in, companies, invite links, one-click demo company | ✅ Live |
-| 2 Personas | AI-drafted personas, scenarios and scoring rubrics; assignments | Next |
-| 3 Text practice and scorecards | Roleplay by text, scorecards with quotes as evidence | Planned |
+| 1 Accounts and companies | Email and GitHub sign-in, forgot password, companies, invite links, one-click demo company | ✅ Live |
+| 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ On preview |
+| 3 Text practice and scorecards | Roleplay by text, scorecards with quotes as evidence | Next |
 | 4 Live voice | Speak with the persona: Amazon Transcribe listens, Amazon Polly speaks | Planned |
 | 5 Polish | Pricing page, measured running costs, nightly demo reset | Planned |
 
@@ -39,14 +39,17 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Database | Amplify managed Postgres; schema changes are migrations applied on every deploy |
 | Sign-in | Amplify built-in sign-in: email and password, and GitHub (one OAuth app per environment) |
 | Company privacy | Row-level security in Postgres: each company only ever sees its own rows |
-| AI personas, drafting and scoring | Amazon Nova on Amazon Bedrock (Nova Lite for roleplay, Nova 2 Lite for drafting and scoring; Claude as a fallback) |
+| AI personas, drafting and scoring | Amazon Nova on Amazon Bedrock through the Converse API (Nova Lite for roleplay, Nova 2 Lite for drafting and scoring; Claude as a fallback). The model comes from Amplify's Bedrock integration, so changing it needs no code change |
 | Live voice | Amazon Transcribe (listening) and Amazon Polly (speaking) |
 | Access to AWS services | One least-privilege IAM role per environment; no API keys in the code |
 | Secrets | Amplify secrets (`aws amplifygen3 var set --secret`), never in the repo |
+| Monitoring | Amplify access logs and firewall logs in CloudWatch |
+| AI cost limits | Daily limits per user and per company, counted in the database, so a busy demo can't run up the bill |
 
 ## Security checks
 
-- `scripts/check-tenancy.mjs` creates two throwaway companies and an employee, then tries 21 ways to read or change another company's data. **21 out of 21 are blocked.** It runs locally and against preview, and it deletes its test users afterwards.
+- `scripts/check-tenancy.mjs` creates two throwaway companies and an employee, then runs **43 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. They also check that the daily AI limit stops at the limit. **43 out of 43 pass.** It runs locally and against preview, and it deletes its test users afterwards.
+- A persona's hidden instructions live in their own table that only the company's admins can read, so employees can't find them by calling the API themselves.
 - Sign-in sessions live in an HTTP-only cookie, which page scripts can't read, for both email and GitHub sign-in.
 - On-screen notices come from a fixed list, so a crafted link can't show a fake message.
 
