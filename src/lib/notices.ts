@@ -6,6 +6,7 @@ export const NOTICES = {
   invite_invalid: "This invite link has expired or was turned off. Ask your admin for a new one.",
   join_failed: "We couldn't add you to the company. Please try again.",
   github_failed: "GitHub sign-in didn't finish. Please try again, or sign in with your email.",
+  password_reset: "Your password has been changed. Sign in with your new password.",
 } as const;
 
 export type NoticeCode = keyof typeof NOTICES;

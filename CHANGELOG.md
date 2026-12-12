@@ -8,6 +8,28 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: "Forgot password?" added
+- **What's new:** a **"Forgot password?"** link on the sign-in page.
+  1. You enter your email.
+  2. Amplify emails you a "Reset your password" link. It works once, for 1 hour.
+  3. The link opens our **"Choose a new password"** page.
+  4. You go back to sign-in with a note that the password changed.
+- **Who sends the email:** Amplify, from its shared no-reply address, under the name "PersonaStudio". No email service to set up and no cost. The limit is 100 emails a day for the whole account.
+- **Decided:** we keep our own sign-in screens instead of Amplify's ready-made page, which can't be restyled. Amplify still does all the security work underneath.
+- **Safety details:**
+  - The page says the same thing whether or not an account exists, so nobody can use it to check who has an account.
+  - The reset page tells the browser not to pass its link (which holds the one-time code) on to other sites, and asks search engines not to list it.
+  - A reset signs the account out everywhere.
+- **Tested on the local stack:**
+  - the email arrived with a working link;
+  - mismatched passwords are caught;
+  - the new password signs in;
+  - a used link and a made-up link are both refused.
+
+  The test user was deleted afterwards.
+- **One rough edge:** a link that was already used shows Amplify's own plain "link is invalid" page, not ours. It still tells the person to request a new link.
+- **Not tested yet:** the real email on preview, because Amplify won't email made-up test addresses. A real inbox is needed.
+
 ### 2026-12-11: Logs switched on, and typed database code
 - **Logs:** with the user's OK, turned on Amplify's access logs and firewall logs for preview and production.
   - The access log records every request.
