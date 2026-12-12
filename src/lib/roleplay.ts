@@ -38,7 +38,9 @@ export async function openingLine(persona: PersonaToPlay): Promise<string> {
   );
   const text = tidy(answer.output?.message?.content?.map((c) => c.text ?? "").join("") ?? "", persona.personaName);
   if (!text) throw new Error("The model gave no opening line");
-  return leakChecker(persona)(text) ? DEFLECTION : text;
+  const reason = leakChecker(persona)(text);
+  if (reason) console.warn("leak guard replaced an opening line", reason);
+  return reason ? DEFLECTION : text;
 }
 
 /**
@@ -74,7 +76,9 @@ export async function streamReply(
     const piece = chunk.contentBlockDelta?.delta?.text;
     if (!piece) continue;
     full += piece;
-    if (full.length > 1500 || leaks(full)) {
+    const reason = full.length > 1500 ? "too_long" : leaks(full);
+    if (reason) {
+      console.warn("leak guard replaced a reply", reason);
       emit({ t: "replace", text: DEFLECTION });
       return DEFLECTION;
     }
@@ -84,7 +88,9 @@ export async function streamReply(
 
   const text = tidy(full, persona.personaName);
   if (!text) throw new Error("The model gave no reply");
-  if (leaks(text)) {
+  const reason = leaks(text);
+  if (reason) {
+    console.warn("leak guard replaced a reply", reason);
     emit({ t: "replace", text: DEFLECTION });
     return DEFLECTION;
   }

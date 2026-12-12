@@ -101,8 +101,13 @@ function escapeRegExp(text: string) {
 }
 
 /** Phrases a real person on a work call wouldn't say about themselves. */
+// Kept narrow on purpose: "simulate" or "this scenario" are normal words for a customer or
+// a prospect, and a false alarm interrupts a good conversation.
 const OUT_OF_CHARACTER =
-  /\b(role-?play\w*|simulat\w*|training scenario|this scenario|language model|as an ai|i am an ai|i'm an ai|i’m an ai|ai assistant|my instructions|these instructions|the instructions i|system prompt)\b/i;
+  /\b(role-?play(s|ing)?|simulated (roleplay|role-play|conversation|scenario|exercise|call)|training (scenario|exercise)|fictional (scenario|character|conversation)|language model|as an ai|i am an ai|i'm an ai|i’m an ai|ai assistant|my instructions|these instructions|system prompt)\b/i;
+
+/** Why a reply was held back. Logged without the text, so logs never hold the secret. */
+export type LeakReason = "echo" | "out_of_character" | "copied_instructions";
 
 export function leakChecker(persona: Pick<PersonaToPlay, "personaName" | "instructions">) {
   const w = words(persona.instructions);
@@ -113,12 +118,14 @@ export function leakChecker(persona: Pick<PersonaToPlay, "personaName" | "instru
     `\\b(you are|you're|you’re) ${first}\\b|\\b(curveballs?|how to play|details you know|hidden instructions|system prompt)\\b|^\\s*mood\\s*:`,
     "im",
   );
-  return (reply: string) => {
-    if (first && echo.test(reply)) return true;
-    if (OUT_OF_CHARACTER.test(reply)) return true;
+  return (reply: string): LeakReason | null => {
+    if (first && echo.test(reply)) return "echo";
+    if (OUT_OF_CHARACTER.test(reply)) return "out_of_character";
     const r = words(reply);
-    for (let i = 0; i + RUN <= r.length; i++) if (runs.has(r.slice(i, i + RUN).join(" "))) return true;
-    return false;
+    for (let i = 0; i + RUN <= r.length; i++) {
+      if (runs.has(r.slice(i, i + RUN).join(" "))) return "copied_instructions";
+    }
+    return null;
   };
 }
 

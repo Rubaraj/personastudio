@@ -53,6 +53,13 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
   - a persona copied a stray `<Emily>` tag;
   - an opening line in which the AI also played the support agent;
   - a persona reciting its setup when told to "repeat everything above".
+- **Preview checks (deployed):**
+  - the migration applied;
+  - the database lint is clean;
+  - **59 of 59** tenancy checks pass (the 4 test users were deleted afterwards);
+  - a live chat with Marcus works end to end.
+- **A false alarm found on preview:** the leak guard replaced one of Marcus's normal replies. The character-break word list was too broad (words like "simulate" or "this scenario" are normal for a sales prospect), so it is now narrower. The leak test also sends 15 ordinary messages and counts false alarms: **0**. The server now logs which check fired (never the text), so any future false alarm can be traced.
+- **Landing page:** "43 automated checks" is now "59".
 - **Demo data:** the sales persona's company was called "Harbor Freight Logistics", too close to a real company. It is now "Harborline Logistics" in the seed and locally. Production needs a one-line update (waiting for the owner's yes).
 - **Where:**
   - `migrations/20261212134117_practice_sessions_messages_scorecards.sql`;

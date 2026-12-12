@@ -392,8 +392,8 @@ export default function Home({ searchParams }: PageProps<"/">) {
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#0F766E]" />
                     <span>
                       <strong className="font-semibold text-[#18181B]">Verified multi-tenant walls:</strong>{" "}
-                      43 automated cross-company and role-escalation checks verify employees can
-                      never read hidden instructions — directly or via joins.
+                      59 automated cross-company and role-escalation checks verify employees can
+                      never read hidden instructions (directly or via joins) or edit their own scores.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
