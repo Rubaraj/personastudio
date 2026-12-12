@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { JoinForm, SignInForm, SignUpForm } from "@/components/auth-forms";
+import { GitHubButton } from "@/components/github-button";
 import { AuthShell } from "@/components/site-header";
 import { anonClient, readCurrentUser } from "@/lib/backend";
 import { getMembership } from "@/lib/data";
@@ -61,6 +62,7 @@ async function Invite({ params }: { params: PageProps<"/join/[token]">["params"]
         You&apos;ve been invited to practice with <strong>{invite.company_name}</strong>. Create an
         account to join.
       </p>
+      <GitHubButton next={`/join/${token}`} />
       <SignUpForm invite={token} />
       <details className="text-sm">
         <summary className="cursor-pointer text-muted-foreground">

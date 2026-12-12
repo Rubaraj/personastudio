@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { OAuthLanding } from "@/components/oauth-landing";
 import { SiteHeader } from "@/components/site-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <>
+      <OAuthLanding />
       <SiteHeader>
         <Link href="/signin" className={buttonVariants({ variant: "ghost", size: "sm" })}>
           Sign in

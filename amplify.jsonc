@@ -1,8 +1,37 @@
 {
   "name": "personastudio",
   "env": {
-    "production": {},
-    "preview": {}
+    // Each site has its own GitHub OAuth app (GitHub allows one callback address per app).
+    // The client IDs are public; each client secret is an Amplify secret with scope BACKEND.
+    // The laptop (local run) reads only the root backend.auth below: email and password.
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "PersonaStudio",
+          "emailAndPassword": { "enabled": true },
+          "socialProviders": {
+            "github": {
+              "clientId": "Ov23liAvy5j6Ra9mzLmp",
+              "clientSecret": "${env:GITHUB_CLIENT_SECRET}"
+            }
+          }
+        }
+      }
+    },
+    "preview": {
+      "backend": {
+        "auth": {
+          "appName": "PersonaStudio",
+          "emailAndPassword": { "enabled": true },
+          "socialProviders": {
+            "github": {
+              "clientId": "Ov23likJc1K2PJughxJP",
+              "clientSecret": "${env:GITHUB_CLIENT_SECRET}"
+            }
+          }
+        }
+      }
+    }
   },
   "deploy": {
     "install": "npm ci",
