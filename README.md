@@ -25,7 +25,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 |---|---|
 | Hosting, pages and API routes | AWS Amplify Gen 3 (free Basic plan), Next.js |
 | Database and sign-in | Amplify managed Postgres with row-level security, built-in sign-in |
-| AI personas, drafting and scoring | Claude on Amazon Bedrock (Haiku 5.5 for roleplay, Sonnet 5.5 for drafting and scoring) |
+| AI personas, drafting and scoring | Amazon Nova on Amazon Bedrock (Nova Lite for roleplay, Nova 2 Lite for drafting and scoring; Claude as a fallback) |
 | Live voice | Amazon Transcribe (listening) and Amazon Polly (speaking) |
 
 ## Run it locally

@@ -89,6 +89,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - 21 out of 21 isolation checks passed.
 - About a minute per preview deploy, with the database change applied as part of it.
 
+**A cheaper brain: switching to Amazon Nova.**
+- Claude on AWS was waiting on a one-time approval form, and it was the most expensive part of every session.
+- Amazon's own **Nova** models worked immediately on the account and cost about a tenth as much. A text session drops from about $0.11 to about **$0.01**, and a 5-minute voice session from $0.16 to about **$0.07**. Most of what's left is listening (Transcribe) and speaking (Polly).
+- *The safety net:* the app calls models through Bedrock's **Converse API**, which works the same way for every model, so the model is a single setting. In Phase 3 a test decides: if Nova can't score consistently or keep the persona's secrets, we switch that one step to Claude.
+
 ---
 
 ## Tips for other builders (collected as we go)
@@ -100,6 +105,7 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 3. **Write the IAM role before creating the Amplify app.** Then "full" permission mode exposes only the permissions you wrote, never a broad default role.
 4. **Bedrock models can need a one-time use-case form.** Submit it early; nothing AI-related works until it goes through.
 5. **No WebSockets on your host? Let the browser talk to the AWS service directly** with a short-lived signed URL, and keep your server stateless.
+6. **Price the AI models side by side before you pick one.** On Bedrock, Amazon Nova Lite cost about a twentieth of what we had planned and needed no approval form. Call models through the Converse API, so switching models later is one setting.
 
 ## Lessons and "what I'd do differently" (collected as we go)
 
@@ -111,9 +117,9 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 ## Draft: AWS hackathon submission paragraph
 
 > **PersonaStudio: practice the hard conversations before they happen.**
-> PersonaStudio turns any training topic into an AI persona that employees can practice with, by voice or text. An admin describes the situation, for example an upset customer demanding a refund. Claude on Amazon Bedrock drafts the persona, the scenario and a scoring rubric, which the admin can edit. Employees practice privately, as often as they like. Every session ends with a scorecard that quotes what they actually said, so the feedback is concrete and consistent.
+> PersonaStudio turns any training topic into an AI persona that employees can practice with, by voice or text. An admin describes the situation, for example an upset customer demanding a refund. Amazon Nova on Amazon Bedrock drafts the persona, the scenario and a scoring rubric, which the admin can edit. Employees practice privately, as often as they like. Every session ends with a scorecard that quotes what they actually said, so the feedback is concrete and consistent.
 > The whole app runs serverless on AWS Amplify Gen 3: Next.js pages and API routes, Amplify's managed Postgres with built-in sign-in, and row-level security so each company only sees its own data. For live voice, the browser streams the microphone straight to Amazon Transcribe through a short-lived signed link, and Amazon Polly speaks the persona's replies. That gets around Amplify's lack of WebSockets with no voice server to run. Each environment runs with its own least-privilege IAM role and no API keys.
-> Built for support, sales and HR teams: about $0.11 per text session and $0.16 per voice session in AI and voice costs.
+> Built for support, sales and HR teams: about $0.01 per text session and $0.07 per voice session in AI and voice costs.
 > *Category: Commercial Potential. #commercial-potential*
 
 *(Update the numbers and features as they ship. Add links to the app, repo and video at submission.)*

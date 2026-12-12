@@ -96,18 +96,18 @@ footer{font-size:13px;color:var(--muted)}
 <div class="lead">
 <div>
 <h1>PersonaStudio architecture</h1>
-<p style="margin-top:14px">A serverless app on AWS Amplify: Next.js pages and API routes, Amplify's Postgres with built-in sign-in, Claude on Amazon Bedrock, and Amazon Transcribe and Polly for live voice. Nothing runs while nobody uses it, there is no server to maintain, and the AWS account stays on the Free plan.</p>
+<p style="margin-top:14px">A serverless app on AWS Amplify: Next.js pages and API routes, Amplify's Postgres with built-in sign-in, Amazon Nova on Amazon Bedrock (Claude as a fallback), and Amazon Transcribe and Polly for live voice. Nothing runs while nobody uses it, there is no server to maintain, and Amplify itself stays on its free Basic plan.</p>
 </div>
 <div class="figs">
 <div class="fg"><b>0</b><span>servers to manage</span></div>
-<div class="fg"><b>~$0.11</b><span>per text session, est.</span></div>
-<div class="fg"><b>~$0.16</b><span>per 5-min voice session, est.</span></div>
+<div class="fg"><b>~$0.01</b><span>per text session, est.</span></div>
+<div class="fg"><b>~$0.07</b><span>per 5-min voice session, est.</span></div>
 <div class="fg"><b>100%</b><span>AWS services for AI and voice</span></div>
 </div>
 </div>
 <div class="scroll"><div class="mapbox">
 <figure style="margin:0">
-<svg class="map" viewBox="0 0 1000 560" role="img" aria-label="System map: the browser talks to the Next.js app on Amplify over HTTPS and signs in to the Amplify backend. The app queries Postgres as the signed-in user, signs a link for Amazon Transcribe, sends prompts to Claude on Bedrock and sends reply text to Amazon Polly. The browser streams microphone audio directly to Transcribe and gets live text back. GitHub provides OAuth sign-in and scheduled jobs.">
+<svg class="map" viewBox="0 0 1000 560" role="img" aria-label="System map: the browser talks to the Next.js app on Amplify over HTTPS and signs in to the Amplify backend. The app queries Postgres as the signed-in user, signs a link for Amazon Transcribe, sends prompts to Amazon Nova on Bedrock and sends reply text to Amazon Polly. The browser streams microphone audio directly to Transcribe and gets live text back. GitHub provides OAuth sign-in and scheduled jobs.">
 <defs>
 <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker>
 <marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b9f06b"/></marker>
@@ -142,8 +142,8 @@ footer{font-size:13px;color:var(--muted)}
 <text class="s" x="715" y="176">The browser connects directly</text>
 <rect class="box" x="695" y="205" width="260" height="80" rx="10"/>
 <text class="t" x="715" y="232">Amazon Bedrock</text>
-<text class="s" x="715" y="255">Haiku 4.5: roleplay</text>
-<text class="s" x="715" y="276">Sonnet 4.6: drafting, scoring</text>
+<text class="s" x="715" y="255">Nova Lite: roleplay</text>
+<text class="s" x="715" y="276">Nova 2 Lite: drafting, scoring</text>
 <rect class="box" x="695" y="305" width="260" height="80" rx="10"/>
 <text class="t" x="715" y="332">Amazon Polly</text>
 <text class="s" x="715" y="355">Speaks: standard voices</text>
@@ -165,7 +165,7 @@ footer{font-size:13px;color:var(--muted)}
 </svg>
 </figure>
 </div></div>
-<p class="note" style="color:#bcd9cd;margin-top:12px">Lime marks the live-voice path. The browser streams the microphone straight to Amazon Transcribe with a signed link from our server, so Amplify never has to hold a live connection. Our server writes each reply with Claude and has Polly speak it, so the persona's hidden instructions and all credentials stay on the server.</p>
+<p class="note" style="color:#bcd9cd;margin-top:12px">Lime marks the live-voice path. The browser streams the microphone straight to Amazon Transcribe with a signed link from our server, so Amplify never has to hold a live connection. Our server writes each reply with Nova and has Polly speak it, so the persona's hidden instructions and all credentials stay on the server.</p>
 </div>
 </header>
 
@@ -209,14 +209,14 @@ footer{font-size:13px;color:var(--muted)}
 
 <section class="band" id="costs"><div class="wrap">
 <h2>Costs stay within free credits for the hackathon</h2>
-<p>Estimates at list prices. Bedrock sets its own Claude prices, so the token figures use Anthropic's published rates as a stand-in until we check the Bedrock pricing page.</p>
+<p>Model prices are from the AWS price list for Ohio, per million tokens in / out: Nova Lite $0.06 / $0.24, Nova 2 Lite $0.33 / $2.75. The Claude fallback would be Haiku 4.5 $1 / $5 and Sonnet 4.6 $3 / $15.</p>
 <div class="scroll">
 <table>
 <thead><tr><th>Item</th><th>Basis</th><th class="num">Estimate</th><th>Paid from</th></tr></thead>
 <tbody id="cost"></tbody>
 </table>
 </div>
-<p class="note" style="margin-top:10px">Assumes a text session of about 20 turns, and a voice session capped at 5 minutes. A text session with its scorecard comes to about $0.11; a voice session with its scorecard, about $0.16. Every AI and voice cost comes out of the same ~$120 AWS credit, so usage caps matter. The article must report actual running costs, so we tag AWS resources and log usage per session.</p>
+<p class="note" style="margin-top:10px">Assumes a text session of about 20 turns, and a voice session capped at 5 minutes. A text session with its scorecard comes to about $0.01; a voice session with its scorecard, about $0.07, most of it for listening and speaking. With the Claude fallback it would be about $0.11 and $0.16. Every AI and voice cost comes out of the same ~$120 AWS credit, so usage caps matter. The article must report actual running costs, so we tag AWS resources and log usage per session.</p>
 </div></section>
 
 <section class="band" id="risks"><div class="wrap">
@@ -224,7 +224,7 @@ footer{font-size:13px;color:var(--muted)}
 <div id="rsk"></div>
 </div></section>
 
-<footer class="band"><div class="wrap">Draft 3 · December 11, 2026 · Models changed to Haiku 4.5 and Sonnet 4.6; Polly uses Ohio standard voices for now · PersonaStudio for the AWS "Amplify Your Ideas" competition, Commercial Potential category.</div></footer>
+<footer class="band"><div class="wrap">Draft 4 · December 11, 2026 · AI models changed to Amazon Nova (Claude kept as a fallback); Polly uses Ohio standard voices for now · PersonaStudio for the AWS "Amplify Your Ideas" competition, Commercial Potential category.</div></footer>
 </main>
 
 <script>
@@ -235,19 +235,19 @@ const rows=(id,data,cols)=>{document.getElementById(id).innerHTML=data.map(r=>'<
 rows('dec',[
 ['Hosting','AWS Amplify Gen 3, free Basic plan','Required by the rules; one CLI deploys the site and its backend'],
 ['Framework','Next.js','Server-rendered pages give judges and the AI scorer real content; API routes live in the same app'],
-['Region','us-east-2 (Ohio) for everything','Amplify, Postgres, Claude, Transcribe streaming and Polly all run in Ohio. The project is locked to Ohio, so Polly uses standard voices for now; natural voices are a config change later'],
+['Region','us-east-2 (Ohio) for everything','Amplify, Postgres, Nova, Transcribe streaming and Polly all run in Ohio. The project is locked to Ohio, so Polly uses standard voices for now; natural voices are a config change later'],
 ['AWS plan','Paid plan inside an AWS Project (AWS-Hackathon)','No monthly fee; credit used first. $80/month project spend limit pauses everything; locked to Ohio'],
 ['Database','Amplify managed Postgres 17','Relational data, built-in sign-in, and row-level security for company separation'],
 ['Data access','Server-first','The browser only signs in; server code queries as the user, and row-level security is a second layer'],
 ['Sign-in','Email + password, and GitHub','Built in and free; no passwords in our tables'],
 ['Accounts','Admins sign up; admins invite employees','Any company can start on its own; employees join only by invitation'],
 ['Judge access','One-click "Try as Admin" and "Try as Employee"','No credentials needed; the sample company resets nightly'],
-['Voice','All AWS: Amazon Transcribe listens, Claude Haiku thinks, Amazon Polly speaks','Nothing to run or maintain, and a stronger "uses AWS services" story. The browser connects to Transcribe directly, because Amplify can\'t hold a WebSocket'],
+['Voice','All AWS: Amazon Transcribe listens, Amazon Nova thinks, Amazon Polly speaks','Nothing to run or maintain, and a stronger "uses AWS services" story. The browser connects to Transcribe directly, because Amplify can\'t hold a WebSocket'],
 ['Voice turns','When the employee stops talking, the browser sends their words to the same turn route text practice uses','The hidden persona stays on the server, and the server writes and saves every persona reply'],
 ['Interrupting','If Transcribe hears the employee while the persona speaks, the browser stops the audio','Feels like a real conversation; the unfinished reply is cut off'],
 ['Voice Plan B','An always-on voice server with Nova 2 Sonic, only if replies feel too slow','Text practice and scoring stay on Amplify either way, so nothing is thrown away'],
-['Roleplay model','Claude Haiku 4.5','Fastest replies, which voice needs most; very low cost'],
-['Draft and score model','Claude Sonnet 4.6','Careful structured output for personas, rubrics and scorecards'],
+['Roleplay model','Amazon Nova Lite (fallback: Claude Haiku 4.5)','Fast replies, which voice needs most, at about a twentieth of Haiku\'s price; no use-case form needed. Called through the Converse API, so the model is one setting'],
+['Draft and score model','Amazon Nova 2 Lite (fallback: Claude Sonnet 4.6)','Stronger reasoning for personas, rubrics and scorecards at a fraction of Sonnet\'s price; the Phase 3 consistency test decides whether it stays'],
 ['AI and voice access','Our own AWS role for each Amplify environment','No API keys. Amplify has no ready-made Transcribe or Polly integration, so a role we write allows only Bedrock, Transcribe streaming and Polly'],
 ['Scheduled jobs','GitHub Actions cron','Free; resets the demo nightly and keeps the backend from pausing after 7 idle days'],
 ['Recordings','None for now','No audio storage; only text transcripts are kept']
@@ -256,14 +256,14 @@ rows('dec',[
 const flows=[
 {t:'1. Sign-in and the judge demo',d:'Users sign in with email and password or GitHub. The session is kept in a cookie so server code knows who is asking. The demo buttons sign the visitor in as a shared sample user.',lanes:['Browser','Next.js server','Amplify backend','GitHub'],m:[
 [0,2,'email + password, or GitHub'],[2,3,'GitHub sign-in check'],[3,2,'verified GitHub identity'],[2,0,'session, kept as a cookie'],[0,1,'open a page (cookie sent)'],[1,2,'who is this?'],[2,1,'user id, company, role'],[0,1,'"Try as Admin" button'],[1,2,'sign in the demo user'],[1,0,'demo session cookie']]},
-{t:'2. Admin drafts a persona with AI',d:'The admin answers a few questions or pastes a description. Sonnet 4.6 drafts the persona, scenario and scoring rubric as structured data. The admin edits and saves it, then assigns it.',lanes:['Browser','Next.js server','Amplify backend','Amazon Bedrock'],m:[
-[0,1,'answers or pasted description'],[1,2,'is this user an admin here?'],[1,3,'Sonnet 4.6: draft persona + rubric'],[3,1,'persona, scenario, rubric as JSON'],[1,0,'editable draft'],[0,1,'edits, then save'],[1,2,'save persona, rubric (as admin)'],[0,1,'assign to employees'],[1,2,'save assignments']]},
-{t:'3. Text practice turn',d:'Each employee message goes to our server, which checks limits, adds the hidden persona instructions and streams Haiku 4.5\'s reply back over ordinary HTTP. Both sides are saved on the server.',lanes:['Browser','Next.js server','Amplify backend','Amazon Bedrock'],m:[
-[0,1,'employee message'],[1,2,'check assignment + daily limit'],[1,2,'save message, load persona'],[1,3,'Haiku 4.5: hidden persona + history'],[3,1,'reply streams in'],[1,0,'reply streams to the page'],[1,2,'save reply']]},
-{t:'4. Voice practice (live)',hl:true,d:'Our server gives the browser a signed link to Amazon Transcribe, which must be used within 5 minutes. The browser streams the microphone straight to Transcribe, so Amplify never holds a live connection. When the employee stops talking, the browser sends their words to our server like a text turn. The server adds the hidden persona, saves the turn, streams Haiku 4.5\'s reply and has Polly speak it one sentence at a time. If the employee talks over the persona, the browser stops the audio. Sessions stop at 5 minutes. Steps 6 to 13 repeat for every turn.',lanes:['Browser','Next.js server','Amplify backend','Transcribe','Bedrock','Polly'],m:[
-[0,1,'start voice session'],[1,2,'check limits, create session'],[1,0,'signed Transcribe link'],[0,3,'microphone audio, live',1],[3,0,'live text as they speak',1],[0,1,'employee stopped: their words',1],[1,2,'load persona, save turn'],[1,4,'Haiku 4.5: next reply'],[4,1,'reply, sentence by sentence'],[1,5,'speak this sentence'],[5,1,'audio'],[1,0,'audio + captions, in order',1],[1,2,'save reply']]},
-{t:'5. Scoring and the scorecard',d:'When the session ends, the server scores the transcript it saved itself, never one sent by the browser. Sonnet 4.6 returns scores per rubric item with quotes as evidence. Only the server can write a scorecard.',lanes:['Browser','Next.js server','Amplify backend','Amazon Bedrock'],m:[
-[0,1,'end session'],[1,2,'lock session; load transcript + rubric'],[1,3,'Sonnet 4.6: review against the rubric'],[3,1,'scores, quotes as evidence, tips'],[1,2,'save scorecard (server only)'],[1,0,'scorecard page'],[0,1,'admin opens the dashboard'],[1,2,'company sessions + scores']]},
+{t:'2. Admin drafts a persona with AI',d:'The admin answers a few questions or pastes a description. Nova 2 Lite drafts the persona, scenario and scoring rubric as structured data. The admin edits and saves it, then assigns it.',lanes:['Browser','Next.js server','Amplify backend','Amazon Bedrock'],m:[
+[0,1,'answers or pasted description'],[1,2,'is this user an admin here?'],[1,3,'Nova 2 Lite: draft persona + rubric'],[3,1,'persona, scenario, rubric as JSON'],[1,0,'editable draft'],[0,1,'edits, then save'],[1,2,'save persona, rubric (as admin)'],[0,1,'assign to employees'],[1,2,'save assignments']]},
+{t:'3. Text practice turn',d:'Each employee message goes to our server, which checks limits, adds the hidden persona instructions and streams Nova Lite\'s reply back over ordinary HTTP. Both sides are saved on the server.',lanes:['Browser','Next.js server','Amplify backend','Amazon Bedrock'],m:[
+[0,1,'employee message'],[1,2,'check assignment + daily limit'],[1,2,'save message, load persona'],[1,3,'Nova Lite: hidden persona + history'],[3,1,'reply streams in'],[1,0,'reply streams to the page'],[1,2,'save reply']]},
+{t:'4. Voice practice (live)',hl:true,d:'Our server gives the browser a signed link to Amazon Transcribe, which must be used within 5 minutes. The browser streams the microphone straight to Transcribe, so Amplify never holds a live connection. When the employee stops talking, the browser sends their words to our server like a text turn. The server adds the hidden persona, saves the turn, streams Nova Lite\'s reply and has Polly speak it one sentence at a time. If the employee talks over the persona, the browser stops the audio. Sessions stop at 5 minutes. Steps 6 to 13 repeat for every turn.',lanes:['Browser','Next.js server','Amplify backend','Transcribe','Bedrock','Polly'],m:[
+[0,1,'start voice session'],[1,2,'check limits, create session'],[1,0,'signed Transcribe link'],[0,3,'microphone audio, live',1],[3,0,'live text as they speak',1],[0,1,'employee stopped: their words',1],[1,2,'load persona, save turn'],[1,4,'Nova Lite: next reply'],[4,1,'reply, sentence by sentence'],[1,5,'speak this sentence'],[5,1,'audio'],[1,0,'audio + captions, in order',1],[1,2,'save reply']]},
+{t:'5. Scoring and the scorecard',d:'When the session ends, the server scores the transcript it saved itself, never one sent by the browser. Nova 2 Lite returns scores per rubric item with quotes as evidence. Only the server can write a scorecard.',lanes:['Browser','Next.js server','Amplify backend','Amazon Bedrock'],m:[
+[0,1,'end session'],[1,2,'lock session; load transcript + rubric'],[1,3,'Nova 2 Lite: review against the rubric'],[3,1,'scores, quotes as evidence, tips'],[1,2,'save scorecard (server only)'],[1,0,'scorecard page'],[0,1,'admin opens the dashboard'],[1,2,'company sessions + scores']]},
 {t:'6. Scheduled jobs',d:'GitHub Actions calls two protected routes with a secret. The nightly job wipes and reseeds the demo company. A ping every two days keeps the Free plan from pausing the backend.',lanes:['GitHub Actions','Next.js server','Amplify backend'],m:[
 [0,1,'nightly: reset demo (with secret)'],[1,2,'wipe and reseed the demo company'],[1,0,'done'],[0,1,'every 2 days: keep-alive'],[1,2,'one small query'],[1,0,'ok']]}
 ];
@@ -303,22 +303,22 @@ document.getElementById('sec').innerHTML=[
 
 rows('cost',[
 ['Amplify hosting + backend','Free Basic plan','$0','Free plan; limits unverified'],
-['Text roleplay, Haiku 4.5','~20 turns, short persona prompt','~$0.05','AWS credits'],
-['Scorecard, Sonnet 4.6','~10k tokens in, ~2k out','~$0.06','AWS credits'],
-['Persona draft, Sonnet 4.6','Once per persona','~$0.03','AWS credits'],
+['Text roleplay, Nova Lite','~20 turns, short persona prompt','~$0.003','AWS credits'],
+['Scorecard, Nova 2 Lite','~10k tokens in, ~2k out','~$0.009','AWS credits'],
+['Persona draft, Nova 2 Lite','Once per persona','~$0.006','AWS credits'],
 ['Voice listening, Transcribe','5-minute stream; $0.01/min is AWS\'s Virginia example, Ohio rate to confirm','~$0.05','AWS credits'],
 ['Voice speaking, Polly standard','~2,000 characters spoken; $4 per 1M characters (standard voice)','~$0.01','AWS credits'],
-['Voice thinking, Haiku 4.5','~15 replies per voice session','~$0.04','AWS credits'],
+['Voice thinking, Nova Lite','~15 replies per voice session','~$0.003','AWS credits'],
 ['GitHub Actions','Public repository','$0','Free'],
-['~$120 AWS credit','Shared by all AI and voice use','~750 sessions','If spent on voice sessions alone']
+['~$120 AWS credit','Shared by all AI and voice use','~1,600 sessions','If spent on voice sessions alone']
 ],['','','num','']);
 
 const R=[
 ['hi','Confirm the rules allow paid AWS usage beyond Amplify','Bedrock, Transcribe and Polly are AWS services but billed by use. Ask on the competition\'s Discussion tab whether that is fine when the app itself is on the Amplify free tier.'],
 ['hi','AWS credits run out','All AI and voice costs come from the one ~$120 credit. On the Paid plan the account is not closed when it runs out, but the project\'s $80/month spend limit pauses the app if reached. Strict daily caps, budget alarms and a weekly check of credits.'],
 ['hi','Browser-to-Transcribe streaming is untested','Build a small test first: the signed link, the microphone converted to 16-bit PCM audio, and AWS\'s binary message format, in Chrome, Edge and Safari.'],
-['md','Voice replies may feel slow','Estimated at about 2 seconds from the end of speech to the first audio. Stream Haiku\'s reply to Polly one sentence at a time. If it is still too slow, switch to Plan B: an always-on voice server.'],
-['md','Claude 5.x not available to this account','Haiku 4.5 and Sonnet 4.6 for now (needs Anthropic\'s use-case form). Ask AWS Support for newer models later.'],
+['md','Voice replies may feel slow','Estimated at about 2 seconds from the end of speech to the first audio. Stream the model\'s reply to Polly one sentence at a time. If it is still too slow, switch to Plan B: an always-on voice server.'],
+['md','Amazon Nova may not be good enough at roleplay or scoring','The Phase 3 consistency and prompt-injection tests decide. If Nova falls short, switch that step to Claude Haiku 4.5 / Sonnet 4.6: the model is a setting and the roles already allow both. Claude needs Anthropic\'s one-time use-case form first.'],
 ['md','Free plan pauses the backend','After 7 idle days, or when the monthly compute allowance runs out. The keep-alive covers the first; usage caps protect the second.'],
 ['md','Bedrock limits on a new account','Request quotas can be low. Call each model once in the console and check quotas before the demo.'],
 ['md','60-second request limit','Scoring must finish in one request. Keep prompts tight, show progress, and allow a retry.'],

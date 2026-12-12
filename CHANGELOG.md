@@ -8,6 +8,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 1: Accounts and companies
 
+### 2026-12-11: Decision: start with Amazon's own AI models (Nova), keep Claude as a backup
+- **What:** the app will use **Amazon Nova Lite** for the roleplay conversation and **Amazon Nova 2 Lite** for drafting personas and scoring. Claude stays as a backup.
+- **Why:**
+  - **About 10 times cheaper.** A text practice session drops from about $0.11 to about $0.01, and a 5-minute voice session from about $0.16 to about $0.07.
+  - **It works today.** Claude on AWS needs a one-time form from Anthropic first; Nova doesn't. (We never needed an "Anthropic key": everything is billed through AWS.)
+  - An all-Amazon setup also tells a good story for an AWS competition.
+- **The safety net:**
+  - in Phase 3 we test whether Nova scores consistently and keeps the persona's hidden instructions secret;
+  - if it isn't good enough, we switch that step to Claude. The model is a single setting, so that's a small change.
+- **Permissions:** with the user's OK, added a rule to both IAM roles (preview and production) that allows exactly the two Nova models. AWS's policy checker confirmed they're allowed and other models are still blocked.
+- **Where:** `docs/ARCHITECTURE.md`, `docs/architecture.html` and the README now show Nova and the new costs.
+
 ### 2026-12-11: Phase 1 complete on preview, paused for review
 - **What:** people can now sign up, create a company, invite their team with a link, and join. Visitors can try a shared demo company with one click.
 - **Try it on preview:** https://preview-7jbj--personastudio.amplify.app, then "Try as Admin" or "Try as Employee". Production is unchanged until you say yes.
