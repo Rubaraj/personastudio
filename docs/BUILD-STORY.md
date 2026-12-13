@@ -175,6 +175,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - We'd seen this before: browsers listen to the computer's *default* input, which on many PCs is a software device that only records silence. The fix is what a phone app does: pick your microphone, see a level bar move when you talk, and get a warning if the chosen one is silent.
 - The same test showed a design gap: hanging up didn't end the practice, so it waited for a "Rejoin". On a phone, hanging up *is* the end. So we made one session one call: hang up and it's scored; if it drops, score what you said or start again. Fewer states, fewer ways to get stuck.
 
+**Make the waiting feel like the product.**
+- An AI app waits a lot: 15 seconds to draft a persona, several to score, a few to connect a call. Grey "Loading…" text made those moments feel like something had broken.
+- So every wait now uses one small idea taken from the product itself: a voice wave. Three bars in a busy button, five bars under the breathing logo on a page load, a skeleton on the dashboard.
+- It started as a written handoff: a design spec plus an inventory of all 34 places in the app that wait. That inventory turned "add some spinners" into a checklist that could be finished and checked.
+
 ---
 
 ## Tips for other builders (collected as we go)

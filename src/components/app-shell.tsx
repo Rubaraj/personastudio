@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions";
 import { SiteHeader } from "@/components/site-header";
-import { Button } from "@/components/ui/button";
 import { BrandLoader } from "@/components/ui/loader";
+import { PendingButton } from "@/components/pending-button";
 
 /** The signed-in frame: header with sign-out, a back link, and the page's content. */
 export function AppShell({ children, back = true }: { children: React.ReactNode; back?: boolean }) {
@@ -11,9 +11,7 @@ export function AppShell({ children, back = true }: { children: React.ReactNode;
     <>
       <SiteHeader>
         <form action={signOut}>
-          <Button type="submit" variant="ghost" size="sm">
-            Sign out
-          </Button>
+          <PendingButton variant="ghost" size="sm" idle="Sign out" busy="Signing out…" />
         </form>
       </SiteHeader>
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-10">

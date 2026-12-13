@@ -195,4 +195,9 @@
     transform: none;
     opacity: 1;
   }
+
+  /* Loading skeletons hold still too. */
+  [role="status"] .animate-pulse {
+    animation: none;
+  }
 }
