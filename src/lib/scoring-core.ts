@@ -128,7 +128,7 @@ export function splitLeakedTips(value: string): { text: string; tips: string[] }
     tips = [];
   }
   return {
-    text: m[1].trim(),
+    text: m[1].trim().replace(/^["“]/, ""), // the opening quote of the leaked JSON string
     tips: Array.isArray(tips) ? tips.filter((t): t is string => typeof t === "string") : [],
   };
 }
