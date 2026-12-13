@@ -102,7 +102,10 @@ export function PracticeChat({
 
   return (
     <div className="grid gap-4">
-      <ol className="grid min-h-48 content-start gap-4 rounded-xl border bg-card p-4 sm:p-6" aria-live="polite">
+      <ol
+        className="grid max-h-[58dvh] min-h-48 content-start gap-4 overflow-y-auto rounded-xl border bg-card p-3.5 sm:max-h-none sm:p-6"
+        aria-live="polite"
+      >
         {messages.length === 0 && !busy ? (
           <li className="text-sm text-muted-foreground">
             {personaName} is waiting. Start the conversation.
@@ -154,7 +157,7 @@ export function PracticeChat({
                 void send();
               }
             }}
-            placeholder={`Reply to ${personaName}… (Enter to send, Shift+Enter for a new line)`}
+            placeholder={`Reply to ${personaName}…`}
             rows={3}
             disabled={busy}
             autoFocus
@@ -162,9 +165,10 @@ export function PracticeChat({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
               Reply {replies} of {MAX_REPLIES}
+              <span className="hidden sm:inline"> · Enter to send</span>
               {draft.length > MAX_EMPLOYEE_CHARS - 100 ? ` · ${MAX_EMPLOYEE_CHARS - draft.length} characters left` : ""}
             </span>
-            <Button type="submit" disabled={busy || !draft.trim()}>
+            <Button type="submit" className="h-10 px-4 sm:h-8 sm:px-2.5" disabled={busy || !draft.trim()}>
               {busy ? "Waiting…" : "Send"}
             </Button>
           </div>

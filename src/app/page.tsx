@@ -18,8 +18,10 @@ import {
   Users,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { MobileNav } from "@/components/landing/mobile-nav";
 import { ScenarioShowcase } from "@/components/landing/scenario-showcase";
 import { OAuthLanding } from "@/components/oauth-landing";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
@@ -28,7 +30,7 @@ const STEPS = [
     number: "01",
     title: "Describe once. Draft in 15 seconds.",
     description:
-      "Type a single sentence about the situation your team struggles with. Amazon Nova 2 Lite drafts the character, public briefing, hidden instructions, and a 3–5 skill rubric — ready to tweak or build from scratch.",
+      "Type a single sentence about the situation your team struggles with. Our AI drafts the character, public briefing, hidden instructions, and a 3–5 skill rubric — ready to tweak or build from scratch.",
     tag: "AI Persona Studio",
     icon: Sparkles,
   },
@@ -44,7 +46,7 @@ const STEPS = [
     number: "03",
     title: "Coach with quotes, not gut feel.",
     description:
-      "Every session ends with a server-generated scorecard tied directly to your rubric. Employees see exact lines they spoke as evidence plus concrete next-step tips, while admins track readiness across the team.",
+      "Every session ends with an evidence-based scorecard tied directly to your rubric. Employees see exact lines they spoke as evidence plus concrete next-step tips, while managers track readiness across the team.",
     tag: "Evidence Scorecards",
     icon: MessageSquareQuote,
   },
@@ -73,41 +75,42 @@ const TEAMS = [
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#18181B]">
+    <div className="flex min-h-screen flex-col bg-canvas text-foreground">
       <OAuthLanding />
 
       {/* Sticky commercial navigation */}
-      <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-[#FAF9F6]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
-            <BrandMark />
+      <header className="sticky top-0 z-40 border-b border-border bg-canvas/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/" className="inline-flex shrink-0 items-center gap-2 font-semibold tracking-tight sm:gap-2.5">
+            <BrandMark className="size-7 sm:size-8" />
             <span className="text-[15px]">PersonaStudio</span>
           </Link>
 
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-7 text-sm text-stone-600 md:flex"
+            className="hidden items-center gap-7 text-sm text-muted-foreground md:flex"
           >
-            <a href="#how-it-works" className="transition-colors hover:text-[#18181B]">
+            <a href="#how-it-works" className="transition-colors hover:text-foreground">
               How it works
             </a>
-            <a href="#scenarios" className="transition-colors hover:text-[#18181B]">
+            <a href="#scenarios" className="transition-colors hover:text-foreground">
               Scenarios
             </a>
-            <a href="#economics" className="transition-colors hover:text-[#18181B]">
+            <a href="#economics" className="transition-colors hover:text-foreground">
               Unit economics
             </a>
-            <a href="#demo" className="font-medium text-[#B44625] transition-colors hover:text-[#D95D39]">
+            <a href="#demo" className="font-medium text-brand-text transition-colors hover:text-brand">
               Try live demo
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ThemeToggle />
             <Link
               href="/signin"
               className={cn(
                 buttonVariants({ variant: "ghost", size: "sm" }),
-                "text-stone-700 hover:bg-stone-200/60",
+                "hidden text-muted-foreground hover:text-foreground sm:inline-flex",
               )}
             >
               Sign in
@@ -116,49 +119,50 @@ export default function Home({ searchParams }: PageProps<"/">) {
               href="/signup"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "bg-[#18181B] px-3.5 text-white hover:bg-[#2A2A30]",
+                "hidden px-3.5 sm:inline-flex",
               )}
             >
               Create company
             </Link>
+            <MobileNav />
           </div>
         </div>
       </header>
 
       <main className="flex-1">
         {/* Hero section */}
-        <section className="relative overflow-hidden border-b border-stone-200/80">
+        <section className="relative overflow-hidden border-b border-border">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(217,93,57,0.08),transparent_42%),radial-gradient(circle_at_88%_20%,rgba(15,118,110,0.07),transparent_38%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(217,93,57,0.08),transparent_42%),radial-gradient(circle_at_88%_20%,rgba(15,118,110,0.07),transparent_38%)] dark:bg-[radial-gradient(circle_at_15%_15%,rgba(226,106,70,0.14),transparent_44%),radial-gradient(circle_at_88%_20%,rgba(45,212,191,0.10),transparent_40%)]"
           />
 
-          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-24">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-24">
             <div className="lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-stone-300/80 bg-white/90 px-3 py-1 text-xs font-medium text-stone-700 shadow-xs">
-                <span className="size-2 rounded-full bg-[#D95D39]" />
-                Live Voice-to-Voice &amp; Text Roleplay · Built on AWS
+              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-canvas-elevated/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs">
+                <span className="size-2 shrink-0 rounded-full bg-brand" />
+                Live Voice-to-Voice &amp; Text Roleplay for Teams
               </div>
 
-              <h1 className="mt-6 text-4xl font-semibold tracking-tight text-[#18181B] sm:text-5xl lg:text-[3.1rem] lg:leading-[1.08]">
+              <h1 className="mt-5 text-[2.15rem] leading-[1.08] font-semibold tracking-tight text-foreground sm:mt-6 sm:text-5xl lg:text-[3.1rem]">
                 Rehearse the hard talks.
                 <br />
-                <span className="text-[#D95D39]">Own the real ones.</span>
+                <span className="text-brand">Own the real ones.</span>
               </h1>
 
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-stone-600 sm:text-lg">
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg">
                 Make every employee&apos;s first high-stakes call feel like their fiftieth. Describe
                 a workplace scenario and PersonaStudio drafts a lifelike AI persona in 15 seconds —
                 employees speak aloud and the AI talks back in real time (or practice by text),
                 ending every call with a quote-backed scorecard.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center">
                 <Link
                   href="/signup"
                   className={cn(
                     buttonVariants({ size: "lg" }),
-                    "h-11 rounded-xl bg-[#18181B] px-5 text-sm font-medium text-white shadow-sm hover:bg-[#2A2A30]",
+                    "h-11 w-full rounded-xl px-5 text-sm font-medium shadow-sm sm:w-auto",
                   )}
                 >
                   Create your company
@@ -168,30 +172,30 @@ export default function Home({ searchParams }: PageProps<"/">) {
                   href="#demo"
                   className={cn(
                     buttonVariants({ variant: "outline", size: "lg" }),
-                    "h-11 rounded-xl border-stone-300 bg-white px-5 text-sm font-medium text-[#18181B] hover:bg-stone-100",
+                    "h-11 w-full rounded-xl bg-canvas-elevated px-5 text-sm font-medium text-foreground hover:bg-canvas-subtle sm:w-auto",
                   )}
                 >
                   Try the live demo
                 </a>
               </div>
 
-              <dl className="mt-9 grid max-w-lg grid-cols-3 gap-4 border-t border-stone-200/90 pt-6">
+              <dl className="mt-8 grid max-w-lg grid-cols-2 gap-x-5 gap-y-4 border-t border-border pt-6 sm:mt-9 sm:grid-cols-3 sm:gap-4">
                 <div>
-                  <dt className="text-xs text-stone-500">Persona setup</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-[#18181B]">
+                  <dt className="text-xs text-muted-foreground">Persona setup</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-foreground">
                     ~15 sec
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-stone-500">Text / Voice cost</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-[#18181B]">
+                  <dt className="text-xs text-muted-foreground">Text / Voice cost</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-foreground">
                     $0.01 / $0.07
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-xs text-stone-500">Data isolation</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-[#0F766E]">
-                    Postgres RLS
+                <div className="col-span-2 sm:col-span-1">
+                  <dt className="text-xs text-muted-foreground">Workspace privacy</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-teal">
+                    Private per team
                   </dd>
                 </div>
               </dl>
@@ -199,25 +203,25 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
             {/* Hero bespoke illustration */}
             <div className="lg:col-span-6">
-              <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-[#FAF9F6] shadow-[0_18px_50px_-24px_rgba(24,24,27,0.22)]">
-                <div className="relative bg-[#FAF9F6] p-2 sm:p-3">
+              <div className="overflow-hidden rounded-2xl border border-border bg-canvas-elevated shadow-[0_18px_50px_-24px_rgba(24,24,27,0.22)] dark:shadow-[0_22px_55px_-24px_rgba(0,0,0,0.75)]">
+                <div className="relative bg-[#FAF9F6] p-2 sm:p-3 dark:bg-[#EFECE4]">
                   <Image
                     src="/illustrations/hero-roleplay.jpg"
-                    alt="Editorial illustration of an employee wearing a headset practicing a live conversation across voice waveforms with an expressive AI roleplay persona"
+                    alt="Editorial illustration of an employee wearing a headset on a rehearsal stage speaking across flowing voice waves to three illuminated geometric-mesh AI workplace personas"
                     width={1344}
                     height={756}
                     priority
                     sizes="(max-width: 1024px) 100vw, 560px"
-                    className="h-auto w-full rounded-xl"
+                    className="h-auto w-full rounded-xl dark:brightness-[0.94] dark:contrast-[1.03]"
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/80 bg-white px-4 py-3 text-xs text-stone-600">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#18181B]">
-                    <AudioLines className="size-3.5 text-[#D95D39]" />
-                    You speak, the AI talks back — live two-way voice with barge-in
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-canvas-elevated px-4 py-3 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                    <AudioLines className="size-3.5 text-brand" />
+                    You speak, the AI talks back — natural two-way voice calls
                   </span>
-                  <span className="font-mono text-[11px] text-stone-500">
-                    Transcribe · Nova · Polly
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    Voice &amp; Text · Instant Scorecard
                   </span>
                 </div>
               </div>
@@ -226,48 +230,45 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* Zero-friction live demo band */}
-        <section id="demo" className="scroll-mt-20 border-b border-stone-200/80 bg-white py-14">
-          <div className="mx-auto max-w-6xl px-6">
-            <div className="rounded-2xl border border-stone-200/90 bg-[#FAF9F6] p-6 sm:p-8">
+        <section id="demo" className="scroll-mt-20 border-b border-border bg-canvas-elevated py-12 sm:py-14">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="rounded-2xl border border-border bg-canvas p-5 sm:p-8">
               <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                 <div className="max-w-xl">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#B44625]">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-text">
                     <Building2 className="size-3.5" />
                     Instant Sandbox · No Sign-Up Needed
                   </p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#18181B]">
+                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
                     Step inside Northwind Support (Demo)
                   </h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-stone-600">
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                     Explore both sides of PersonaStudio in one click — preloaded with three real
                     workplace scenarios. The demo company is shared with other visitors.
                   </p>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:w-[470px] lg:shrink-0">
-                  <div className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-4">
+                  <div className="flex flex-col justify-between rounded-xl border border-border bg-canvas-elevated p-4">
                     <div>
-                      <p className="text-sm font-semibold text-[#18181B]">Admin view</p>
-                      <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                      <p className="text-sm font-semibold text-foreground">Admin view</p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         Draft personas with AI, edit hidden briefs &amp; rubrics, invite and assign
                         team members.
                       </p>
                     </div>
                     <form action="/api/demo/admin" method="post" className="mt-3.5">
-                      <Button
-                        type="submit"
-                        className="h-9 w-full rounded-lg bg-[#18181B] text-white hover:bg-[#2A2A30]"
-                      >
+                      <Button type="submit" className="h-10 w-full rounded-lg sm:h-9">
                         Try as Admin
                         <ArrowRight className="ml-1 size-3.5" />
                       </Button>
                     </form>
                   </div>
 
-                  <div className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-4">
+                  <div className="flex flex-col justify-between rounded-xl border border-border bg-canvas-elevated p-4">
                     <div>
-                      <p className="text-sm font-semibold text-[#18181B]">Employee view</p>
-                      <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                      <p className="text-sm font-semibold text-foreground">Employee view</p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         See assigned scenarios, review public briefings &amp; rubrics, and browse
                         the practice library.
                       </p>
@@ -276,7 +277,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                       <Button
                         type="submit"
                         variant="outline"
-                        className="h-9 w-full rounded-lg border-stone-300 bg-white text-[#18181B] hover:bg-stone-100"
+                        className="h-10 w-full rounded-lg bg-canvas hover:bg-canvas-subtle sm:h-9"
                       >
                         Try as Employee
                         <ArrowRight className="ml-1 size-3.5" />
@@ -294,16 +295,16 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* How it works: 3-step core loop */}
-        <section id="how-it-works" className="scroll-mt-20 border-b border-stone-200/80 py-20">
-          <div className="mx-auto max-w-6xl px-6">
+        <section id="how-it-works" className="scroll-mt-20 border-b border-border py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#B44625]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand-text">
                 How PersonaStudio works
               </p>
-              <h2 className="mt-2.5 text-3xl font-semibold tracking-tight text-[#18181B] sm:text-4xl">
+              <h2 className="mt-2.5 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
                 From a one-line prompt to team-wide confidence.
               </h2>
-              <p className="mt-3 text-base leading-relaxed text-stone-600">
+              <p className="mt-3 text-base leading-relaxed text-muted-foreground">
                 Traditional roleplay costs manager hours, feels awkward in front of peers, and
                 produces inconsistent feedback. PersonaStudio makes high-stakes practice repeatable,
                 private, and measurable.
@@ -316,26 +317,26 @@ export default function Home({ searchParams }: PageProps<"/">) {
                 return (
                   <div
                     key={step.number}
-                    className="flex flex-col justify-between rounded-2xl border border-stone-200/90 bg-white p-6 shadow-xs"
+                    className="flex flex-col justify-between rounded-2xl border border-border bg-canvas-elevated p-6 shadow-xs"
                   >
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-[#FAF9F6] text-[#D95D39] ring-1 ring-stone-200">
+                        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-canvas text-brand ring-1 ring-border">
                           <Icon className="size-5" />
                         </span>
-                        <span className="font-mono text-xs font-semibold text-stone-400">
+                        <span className="font-mono text-xs font-semibold text-muted-foreground/70">
                           {step.number}
                         </span>
                       </div>
-                      <h3 className="mt-5 text-lg font-semibold tracking-tight text-[#18181B]">
+                      <h3 className="mt-5 text-lg font-semibold tracking-tight text-foreground">
                         {step.title}
                       </h3>
-                      <p className="mt-2.5 text-sm leading-relaxed text-stone-600">
+                      <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
                         {step.description}
                       </p>
                     </div>
-                    <div className="mt-6 border-t border-stone-100 pt-4">
-                      <span className="text-xs font-medium text-stone-500">{step.tag}</span>
+                    <div className="mt-6 border-t border-border/70 pt-4">
+                      <span className="text-xs font-medium text-muted-foreground">{step.tag}</span>
                     </div>
                   </div>
                 );
@@ -345,61 +346,58 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* Feature deep-dives with bespoke editorial illustrations */}
-        <section className="border-b border-stone-200/80 bg-white py-20">
-          <div className="mx-auto max-w-6xl space-y-24 px-6">
+        <section className="border-b border-border bg-canvas-elevated py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl space-y-16 px-4 sm:space-y-24 sm:px-6">
             {/* Deep-Dive 1: Two-sided personas */}
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="lg:col-span-6">
-                <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-[#FAF9F6] p-3 shadow-xs">
+                <div className="overflow-hidden rounded-2xl border border-border bg-[#FAF9F6] p-3 shadow-xs dark:bg-[#EFECE4]">
                   <Image
                     src="/illustrations/two-sided-persona.jpg"
                     alt="Editorial split-stage illustration showing a public employee briefing on the left separated by a locked glass partition from hidden AI character mood and curveball controls on the right"
                     width={1152}
                     height={864}
                     sizes="(max-width: 1024px) 100vw, 540px"
-                    className="h-auto w-full rounded-xl"
+                    className="h-auto w-full rounded-xl dark:brightness-[0.94] dark:contrast-[1.03]"
                   />
                 </div>
               </div>
 
               <div className="lg:col-span-6">
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#B44625]">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-text">
                   <Lock className="size-3.5" />
-                  Realistic by architecture
+                  Realistic by design
                 </p>
-                <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#18181B]">
+                <h2 className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
                   Two-sided personas. Employees never peek behind the curtain.
                 </h2>
-                <p className="mt-4 text-base leading-relaxed text-stone-600">
+                <p className="mt-4 text-base leading-relaxed text-muted-foreground">
                   Real customers don&apos;t hand you a script of their hidden objections before a
                   call. Every PersonaStudio scenario separates what the learner reads from how the
-                  AI behaves — enforced at the database layer, not just hidden in the UI.
+                  AI behaves — keeping curveballs and triggers locked behind the scenes.
                 </p>
 
-                <ul className="mt-6 space-y-3 text-sm text-stone-700">
+                <ul className="mt-6 space-y-3 text-sm text-muted-foreground">
                   <li className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#0F766E]" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal" />
                     <span>
-                      <strong className="font-semibold text-[#18181B]">Admin-only secrets table:</strong>{" "}
-                      backstory, mood triggers, and curveballs live in{" "}
-                      <code className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-xs">
-                        persona_secrets
-                      </code>{" "}
-                      with Postgres row-level security.
+                      <strong className="font-semibold text-foreground">Admin-only character notes:</strong>{" "}
+                      backstory, mood triggers, and realistic curveballs stay strictly visible to
+                      admins — never exposed to employees before or during practice.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#0F766E]" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal" />
                     <span>
-                      <strong className="font-semibold text-[#18181B]">Verified multi-tenant walls:</strong>{" "}
-                      59 automated cross-company and role-escalation checks verify employees can
-                      never read hidden instructions (directly or via joins) or edit their own scores.
+                      <strong className="font-semibold text-foreground">Private to your company:</strong>{" "}
+                      every organization gets an isolated workspace so your scenarios, transcripts,
+                      and coaching scores remain confidential.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#0F766E]" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal" />
                     <span>
-                      <strong className="font-semibold text-[#18181B]">Full editorial control:</strong>{" "}
+                      <strong className="font-semibold text-foreground">Full editorial control:</strong>{" "}
                       draft with AI in 15 seconds, then refine any line manually before assigning to
                       your team.
                     </span>
@@ -411,57 +409,57 @@ export default function Home({ searchParams }: PageProps<"/">) {
             {/* Deep-Dive 2: Quote-backed scorecards */}
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="order-2 lg:order-1 lg:col-span-6">
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#0F766E]">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal">
                   <MessageSquareQuote className="size-3.5" />
                   Objective coaching at scale
                 </p>
-                <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#18181B]">
+                <h2 className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
                   Scorecards backed by exact quotes — never vague praise.
                 </h2>
-                <p className="mt-4 text-base leading-relaxed text-stone-600">
+                <p className="mt-4 text-base leading-relaxed text-muted-foreground">
                   As the employee and AI persona talk back and forth, every spoken turn is
-                  transcribed automatically on the server. When the call ends, PersonaStudio scores
-                  that transcript against your rubric — citing exact lines the employee said and
-                  rewarding real skill instead of simply caving in.
+                  transcribed automatically during the call. When the session ends, PersonaStudio
+                  scores that transcript against your rubric — citing exact lines the employee said
+                  and rewarding real skill instead of simply caving in.
                 </p>
 
-                <ul className="mt-6 space-y-3 text-sm text-stone-700">
+                <ul className="mt-6 space-y-3 text-sm text-muted-foreground">
                   <li className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#0F766E]" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal" />
                     <span>
-                      <strong className="font-semibold text-[#18181B]">Evidence-first grading:</strong>{" "}
+                      <strong className="font-semibold text-foreground">Evidence-first grading:</strong>{" "}
                       every criterion score cites verbatim quotes from the live call transcript
                       alongside one clear, actionable coaching tip.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#0F766E]" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal" />
                     <span>
-                      <strong className="font-semibold text-[#18181B]">Skill over capitulation:</strong>{" "}
+                      <strong className="font-semibold text-foreground">Skill over capitulation:</strong>{" "}
                       rubrics are designed to score empathy, ownership, discovery, and clear next
                       steps — not giving away unwarranted refunds.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#0F766E]" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal" />
                     <span>
-                      <strong className="font-semibold text-[#18181B]">Tamper-proof call records:</strong>{" "}
-                      both live voice-to-voice turns and text sessions are captured and scored
-                      server-side, giving admins a trustworthy view of team progress.
+                      <strong className="font-semibold text-foreground">Consistent, auditable coaching:</strong>{" "}
+                      both live voice calls and text practice sessions are transcribed and graded
+                      against the same standard, giving managers a clear view of team readiness.
                     </span>
                   </li>
                 </ul>
               </div>
 
               <div className="order-1 lg:order-2 lg:col-span-6">
-                <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-[#FAF9F6] p-3 shadow-xs">
+                <div className="overflow-hidden rounded-2xl border border-border bg-[#FAF9F6] p-3 shadow-xs dark:bg-[#EFECE4]">
                   <Image
                     src="/illustrations/scorecard-coaching.jpg"
                     alt="Editorial illustration of conversation ribbons passing through a magnifying lens and crystallizing into scorecard cards with checkmarks and rising skill bars"
                     width={1152}
                     height={864}
                     sizes="(max-width: 1024px) 100vw, 540px"
-                    className="h-auto w-full rounded-xl"
+                    className="h-auto w-full rounded-xl dark:brightness-[0.94] dark:contrast-[1.03]"
                   />
                 </div>
               </div>
@@ -470,16 +468,16 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* Interactive scenario showcase */}
-        <section id="scenarios" className="scroll-mt-20 border-b border-stone-200/80 py-20">
-          <div className="mx-auto max-w-6xl px-6">
+        <section id="scenarios" className="scroll-mt-20 border-b border-border py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#B44625]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand-text">
                 Interactive preview
               </p>
-              <h2 className="mt-2.5 text-3xl font-semibold tracking-tight text-[#18181B] sm:text-4xl">
+              <h2 className="mt-2.5 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
                 See how a two-sided scenario works.
               </h2>
-              <p className="mt-3 text-base leading-relaxed text-stone-600">
+              <p className="mt-3 text-base leading-relaxed text-muted-foreground">
                 Explore three illustrative examples across support, sales, and HR. Switch
                 perspectives to compare what the employee sees, what stays locked backstage for the
                 AI, and how a spoken call turns into quote-backed feedback — while keeping our live
@@ -494,16 +492,16 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* Commercial scale: Who it's for + Unit economics */}
-        <section id="economics" className="scroll-mt-20 border-b border-stone-200/80 bg-white py-20">
-          <div className="mx-auto max-w-6xl px-6">
+        <section id="economics" className="scroll-mt-20 border-b border-border bg-canvas-elevated py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="grid gap-12 lg:grid-cols-12">
               {/* Teams */}
               <div className="lg:col-span-7">
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#B44625]">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-text">
                   <Users className="size-3.5" />
                   Built for customer-facing teams
                 </p>
-                <h2 className="mt-2.5 text-3xl font-semibold tracking-tight text-[#18181B]">
+                <h2 className="mt-2.5 text-3xl font-semibold tracking-tight text-foreground">
                   One studio for every conversation that moves revenue or retention.
                 </h2>
                 <div className="mt-8 grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
@@ -512,14 +510,14 @@ export default function Home({ searchParams }: PageProps<"/">) {
                     return (
                       <div
                         key={team.title}
-                        className="flex items-start gap-4 rounded-xl border border-stone-200/80 bg-[#FAF9F6] p-4"
+                        className="flex items-start gap-4 rounded-xl border border-border bg-canvas p-4"
                       >
-                        <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#D95D39] ring-1 ring-stone-200">
+                        <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-canvas-elevated text-brand ring-1 ring-border">
                           <Icon className="size-4" />
                         </span>
                         <div>
-                          <h3 className="text-sm font-semibold text-[#18181B]">{team.title}</h3>
-                          <p className="mt-1 text-sm leading-relaxed text-stone-600">
+                          <h3 className="text-sm font-semibold text-foreground">{team.title}</h3>
+                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                             {team.description}
                           </p>
                         </div>
@@ -531,102 +529,99 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
               {/* Transparent unit economics */}
               <div className="lg:col-span-5">
-                <div className="flex h-full flex-col justify-between rounded-2xl border border-stone-200 bg-[#FAF9F6] p-6 sm:p-7">
+                <div className="flex h-full flex-col justify-between rounded-2xl border border-border bg-canvas p-6 sm:p-7">
                   <div>
-                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#0F766E]">
+                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal">
                       <ShieldCheck className="size-3.5" />
                       Commercial unit economics
                     </p>
-                    <h3 className="mt-2.5 text-2xl font-semibold tracking-tight text-[#18181B]">
-                      Priced in pennies, engineered with zero idle cost.
+                    <h3 className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground">
+                      Priced in pennies, with zero idle cost.
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-stone-600">
-                      Serverless on AWS Amplify Gen 3: your mic streams to Amazon Transcribe,
-                      Amazon Nova responds in character, and Amazon Polly talks right back — with
-                      zero always-on voice servers to run.
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      Pay only for the practice sessions your team runs — no costly coaching hours,
+                      no idle overhead, and built-in daily usage controls.
                     </p>
 
                     <div className="mt-6 space-y-3">
-                      <div className="flex items-baseline justify-between rounded-xl border border-stone-200/80 bg-white px-4 py-3.5">
+                      <div className="flex items-baseline justify-between rounded-xl border border-border bg-canvas-elevated px-4 py-3.5">
                         <div>
-                          <p className="text-sm font-medium text-[#18181B]">
+                          <p className="text-sm font-medium text-foreground">
                             Text practice + scorecard
                           </p>
-                          <p className="text-xs text-stone-500">
-                            ~20 turns on Nova Lite + Nova 2 Lite scoring
+                          <p className="text-xs text-muted-foreground">
+                            Full text roleplay (~20 turns) with quote-backed feedback
                           </p>
                         </div>
-                        <span className="font-mono text-lg font-semibold text-[#18181B]">
+                        <span className="font-mono text-lg font-semibold text-foreground">
                           ~$0.01
                         </span>
                       </div>
 
-                      <div className="flex items-baseline justify-between rounded-xl border border-stone-200/80 bg-white px-4 py-3.5">
+                      <div className="flex items-baseline justify-between rounded-xl border border-border bg-canvas-elevated px-4 py-3.5">
                         <div>
-                          <p className="text-sm font-medium text-[#18181B]">
+                          <p className="text-sm font-medium text-foreground">
                             5-min live voice call + scorecard
                           </p>
-                          <p className="text-xs text-stone-500">
-                            Two-way voice: Transcribe listens, Nova replies, Polly speaks
+                          <p className="text-xs text-muted-foreground">
+                            Two-way spoken conversation with live transcript &amp; scoring
                           </p>
                         </div>
-                        <span className="font-mono text-lg font-semibold text-[#18181B]">
+                        <span className="font-mono text-lg font-semibold text-foreground">
                           ~$0.07
                         </span>
                       </div>
 
-                      <div className="flex items-baseline justify-between rounded-xl border border-stone-200/80 bg-white px-4 py-3.5">
+                      <div className="flex items-baseline justify-between rounded-xl border border-border bg-canvas-elevated px-4 py-3.5">
                         <div>
-                          <p className="text-sm font-medium text-[#18181B]">
-                            Idle infrastructure cost
+                          <p className="text-sm font-medium text-foreground">
+                            Idle platform cost
                           </p>
-                          <p className="text-xs text-stone-500">
-                            Amplify Gen 3 Basic plan + serverless Postgres
+                          <p className="text-xs text-muted-foreground">
+                            Nothing billed when your team isn&apos;t practicing
                           </p>
                         </div>
-                        <span className="font-mono text-lg font-semibold text-[#0F766E]">$0</span>
+                        <span className="font-mono text-lg font-semibold text-teal">$0</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-6 flex items-center gap-2 border-t border-stone-200/80 pt-4 text-xs text-stone-600">
-                    <Clock3 className="size-3.5 shrink-0 text-[#D95D39]" />
-                    Database-enforced daily quotas &amp; least-privilege IAM — zero API keys in code.
+                  <div className="mt-6 flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
+                    <Clock3 className="size-3.5 shrink-0 text-brand" />
+                    Built-in daily usage limits per person and company keep budgets predictable.
                   </div>
                 </div>
               </div>
             </div>
           </div>
         </section>
-
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#FAF9F6]">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-6 py-10 sm:flex-row sm:items-center">
+      <footer className="bg-canvas">
+        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6">
           <div>
             <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
               <BrandMark className="size-7" />
               <span>PersonaStudio</span>
             </Link>
-            <p className="mt-1.5 text-xs text-stone-500">
-              Rehearse the hard talks. Own the real ones. · Built on AWS Amplify Gen 3 for the
-              Amplify Your Ideas competition.
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Rehearse the hard talks. Own the real ones.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-stone-600">
-            <Link href="/signin" className="hover:text-[#18181B]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-medium text-muted-foreground">
+            <Link href="/signin" className="py-2 hover:text-foreground">
               Sign in
             </Link>
-            <Link href="/signup" className="hover:text-[#18181B]">
+            <Link href="/signup" className="py-2 hover:text-foreground">
               Get started
             </Link>
             <a
               href="https://github.com/Rubaraj/personastudio"
               target="_blank"
               rel="noreferrer"
-              className="hover:text-[#18181B]"
+              className="py-2 hover:text-foreground"
             >
               GitHub (MIT)
             </a>

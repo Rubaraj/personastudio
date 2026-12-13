@@ -228,32 +228,54 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
           {people.size === 0 ? (
             <p className="text-sm text-muted-foreground">Nobody has practised this persona yet.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Person</th>
-                    <th className="py-2 pr-4 font-medium">Attempts</th>
-                    <th className="py-2 pr-4 font-medium">Best</th>
-                    <th className="py-2 font-medium">Latest</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {[...people.entries()].map(([employeeId, row]) => (
-                    <tr key={employeeId}>
-                      <td className="py-2.5 pr-4 font-medium">{names.get(employeeId) ?? "Former member"}</td>
-                      <td className="py-2.5 pr-4 tabular-nums">{row.attempts}</td>
-                      <td className="py-2.5 pr-4 tabular-nums">{row.best === null ? "–" : `${row.best}%`}</td>
-                      <td className="py-2.5">
-                        <Link href={`/app/practice/${row.latest.id}`} className="underline-offset-4 hover:underline">
-                          {formatWhen(row.latest.startedAt)}
-                        </Link>
-                      </td>
+            <>
+              <ul className="divide-y sm:hidden">
+                {[...people.entries()].map(([employeeId, row]) => (
+                  <li key={employeeId} className="py-3">
+                    <Link
+                      href={`/app/practice/${row.latest.id}`}
+                      className="flex items-center justify-between gap-3 rounded-md hover:bg-muted/50"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{names.get(employeeId) ?? "Former member"}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {row.attempts} {row.attempts === 1 ? "attempt" : "attempts"} · {formatWhen(row.latest.startedAt)}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums">
+                        {row.best === null ? "–" : `${row.best}%`}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="py-2 pr-4 font-medium">Person</th>
+                      <th className="py-2 pr-4 font-medium">Attempts</th>
+                      <th className="py-2 pr-4 font-medium">Best</th>
+                      <th className="py-2 font-medium">Latest</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y">
+                    {[...people.entries()].map(([employeeId, row]) => (
+                      <tr key={employeeId}>
+                        <td className="py-2.5 pr-4 font-medium">{names.get(employeeId) ?? "Former member"}</td>
+                        <td className="py-2.5 pr-4 whitespace-nowrap tabular-nums">{row.attempts}</td>
+                        <td className="py-2.5 pr-4 whitespace-nowrap tabular-nums">{row.best === null ? "–" : `${row.best}%`}</td>
+                        <td className="py-2.5 whitespace-nowrap">
+                          <Link href={`/app/practice/${row.latest.id}`} className="underline-offset-4 hover:underline">
+                            {formatWhen(row.latest.startedAt)}
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
           {sessions.length > 0 ? (
             <details>

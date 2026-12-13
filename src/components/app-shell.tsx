@@ -15,7 +15,7 @@ export function AppShell({ children, back = true }: { children: React.ReactNode;
           </Button>
         </form>
       </SiteHeader>
-      <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
         {back ? (
           <Link href="/app" className="text-sm text-muted-foreground hover:text-foreground">
             ← Dashboard

@@ -36,7 +36,7 @@ export default function AppPage({ searchParams }: PageProps<"/app">) {
           </Button>
         </form>
       </SiteHeader>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
         <Suspense fallback={<p className="text-muted-foreground">Loading your dashboard…</p>}>
           <Dashboard searchParams={searchParams} />
         </Suspense>
@@ -123,7 +123,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
           <CardContent>
             <ul className="divide-y">
               {members.map((m) => (
-                <li key={m.userId} className="flex items-center justify-between gap-4 py-3">
+                <li key={m.userId} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{m.displayName || m.email}</p>
                     <p className="truncate text-sm text-muted-foreground">{m.email}</p>
@@ -162,7 +162,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
             ) : (
               <ul className="divide-y">
                 {invites.map((i) => (
-                  <li key={i.id} className="flex items-center justify-between gap-4 py-3">
+                  <li key={i.id} className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="min-w-0">
                       <p className="truncate font-mono text-xs">/join/{i.token.slice(0, 12)}…</p>
                       <p className="text-xs text-muted-foreground">
@@ -324,15 +324,16 @@ function PersonaList({
         <li key={p.id}>
           <Link
             href={`/app/personas/${p.id}`}
-            className="flex items-center justify-between gap-4 rounded-md py-3 hover:bg-muted/50"
+            className="flex items-start justify-between gap-3 rounded-md py-3 hover:bg-muted/50 sm:items-center sm:gap-4"
           >
             <div className="min-w-0">
               <p className="truncate font-medium">{p.title}</p>
               <p className="truncate text-sm text-muted-foreground">
                 {p.personaName} · {p.personaRole}
               </p>
+              {detail ? <p className="mt-1 text-xs text-muted-foreground sm:hidden">{detail(p)}</p> : null}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
               {detail ? <span className="hidden text-xs text-muted-foreground sm:inline">{detail(p)}</span> : null}
               {p.archived ? <Badge variant="outline">Archived</Badge> : null}
               <Badge variant="secondary">{DIFFICULTY_LABEL[p.difficulty]}</Badge>
