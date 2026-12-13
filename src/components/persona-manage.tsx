@@ -6,6 +6,8 @@ import type { FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VoiceWave } from "@/components/ui/loader";
+import { PendingButton } from "@/components/pending-button";
 
 const initial: FormState = {};
 
@@ -49,8 +51,15 @@ export function AssignForm({ personaId, people }: { personaId: string; people: A
         </p>
       ) : null}
       <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Assigning…" : "Assign"}
+        <Button type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? (
+            <>
+              <VoiceWave size="xs" />
+              Assigning…
+            </>
+          ) : (
+            "Assign"
+          )}
         </Button>
       </div>
     </form>
@@ -71,9 +80,7 @@ export function DeletePersonaButton({ id }: { id: string }) {
     <form action={deletePersona} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
       <span className="text-sm">Delete for good, with its assignments?</span>
-      <Button type="submit" variant="destructive" size="sm">
-        Yes, delete
-      </Button>
+      <PendingButton variant="destructive" size="sm" idle="Yes, delete" busy="Deleting…" />
       <Button type="button" variant="ghost" size="sm" onClick={() => setAsking(false)}>
         Cancel
       </Button>

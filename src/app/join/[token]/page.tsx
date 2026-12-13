@@ -3,6 +3,7 @@ import Link from "next/link";
 import { JoinForm, SignInForm, SignUpForm } from "@/components/auth-forms";
 import { GitHubButton } from "@/components/github-button";
 import { AuthShell } from "@/components/site-header";
+import { BrandLoader } from "@/components/ui/loader";
 import { anonClient, readCurrentUser } from "@/lib/backend";
 import { getMembership } from "@/lib/data";
 
@@ -11,7 +12,7 @@ export const metadata = { title: "Join your team · PersonaStudio" };
 export default function JoinPage({ params }: PageProps<"/join/[token]">) {
   return (
     <AuthShell title="Join your team">
-      <Suspense fallback={<p className="text-muted-foreground">Checking your invite…</p>}>
+      <Suspense fallback={<BrandLoader label="Checking your invite…" />}>
         <Invite params={params} />
       </Suspense>
     </AuthShell>

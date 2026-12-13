@@ -3,6 +3,7 @@
 import { useFormStatus } from "react-dom";
 import { endPractice, startPractice, startVoicePractice } from "@/app/practice-actions";
 import { Button } from "@/components/ui/button";
+import { VoiceWave } from "@/components/ui/loader";
 
 function Submit({
   idle,
@@ -18,7 +19,14 @@ function Submit({
   const { pending } = useFormStatus();
   return (
     <Button type="submit" variant={variant} disabled={disabled || pending} aria-busy={pending}>
-      {pending ? busy : idle}
+      {pending ? (
+        <>
+          <VoiceWave size="xs" />
+          {busy}
+        </>
+      ) : (
+        idle
+      )}
     </Button>
   );
 }

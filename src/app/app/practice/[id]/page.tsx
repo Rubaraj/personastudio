@@ -9,6 +9,7 @@ import { VoiceCall } from "@/components/voice-call";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BrandLoader } from "@/components/ui/loader";
 import { getPracticeSession, getScorecard, listMembers, listMessages, requireUser } from "@/lib/data";
 import { noticeFor } from "@/lib/notices";
 import { roleInSentence } from "@/lib/personas";
@@ -139,17 +140,18 @@ async function PracticeView({
 
       {session.status === "scoring" ? (
         <Card>
-          <CardHeader>
-            <CardTitle>Scoring…</CardTitle>
-            <CardDescription>
-              This conversation is being scored. Refresh in a moment to see the scorecard.
-            </CardDescription>
-          </CardHeader>
-          {isOwner ? (
-            <CardContent>
-              <EndPracticeButton sessionId={session.id} label="Check again" variant="outline" />
-            </CardContent>
-          ) : null}
+          <CardContent className="grid gap-4 pt-6">
+            <BrandLoader
+              label="Scoring your conversation…"
+              hint="Reviewing your transcript against each skill in the rubric. Refresh in a moment if it doesn't update automatically."
+              className="border-0 bg-transparent py-6"
+            />
+            {isOwner ? (
+              <div className="flex justify-center">
+                <EndPracticeButton sessionId={session.id} label="Check again" variant="outline" />
+              </div>
+            ) : null}
+          </CardContent>
         </Card>
       ) : null}
 
