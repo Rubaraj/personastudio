@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { setPersonaArchived, unassign } from "@/app/persona-actions";
 import { AppShell } from "@/components/app-shell";
 import { AssignForm, DeletePersonaButton } from "@/components/persona-manage";
-import { StartPracticeButton } from "@/components/practice-buttons";
+import { StartPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import {
 import { noticeFor } from "@/lib/notices";
 import { DIFFICULTY_LABEL, formatDue, roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
+import { voiceConfigured } from "@/lib/voice";
 
 export const metadata = { title: "Persona · PersonaStudio" };
 
@@ -129,7 +130,8 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
     listSessions(user, { personaId: persona.id, employeeId: user.id, limit: 20 }),
   ]);
   const mine = assignments.find((a) => a.personaId === persona.id);
-  const unfinished = attempts.some((s) => s.status === "active");
+  const unfinishedText = attempts.some((s) => s.status === "active" && s.mode === "text");
+  const voice = voiceConfigured();
   return (
     <Card>
       <CardHeader>
@@ -142,12 +144,22 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
                 ? `Assigned to you, due ${formatDue(mine.dueOn)}.`
                 : "Assigned to you."
             : "Not assigned to you, but you're welcome to practise it."}{" "}
-          {persona.personaName} speaks first. Reply by typing, then end the conversation to get your scorecard.
+          {persona.personaName} speaks first.{" "}
+          {voice
+            ? "Talk it through on a live voice call (up to 7 minutes; hanging up gets your scorecard), or reply by typing and end the conversation when you're done."
+            : "Reply by typing, then end the conversation to get your scorecard."}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <div>
-          <StartPracticeButton personaId={persona.id} label={unfinished ? "Continue practice" : "Start practice"} />
+        <div className="flex flex-wrap gap-2">
+          {voice ? (
+            <StartVoicePracticeButton personaId={persona.id} />
+          ) : null}
+          <StartPracticeButton
+            personaId={persona.id}
+            label={unfinishedText ? "Continue text practice" : voice ? "Practise by text" : "Start practice"}
+            variant={voice ? "outline" : "default"}
+          />
         </div>
         {attempts.length > 0 ? (
           <div className="grid gap-2">
@@ -158,6 +170,16 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
       </CardContent>
     </Card>
   );
+}
+
+/**
+ * A voice call that has connected is over once the relay has recorded its length, or 8
+ * minutes after it connected (calls last at most 7), even if it was never scored: one
+ * session is one call.
+ */
+function callIsOver(s: SessionSummary) {
+  if (s.mode !== "voice" || s.relayStartedAt === null) return false;
+  return s.voiceSeconds !== null || Date.now() - Date.parse(s.relayStartedAt) > 8 * 60_000;
 }
 
 /** Sessions with their date, status and score, each linking to its page. */
@@ -177,7 +199,9 @@ function AttemptList({ sessions, names }: { sessions: SessionSummary[]; names?: 
             <span className="shrink-0">
               {s.overallPct !== null ? (
                 <span className="font-medium tabular-nums">{s.overallPct}%</span>
-              ) : s.status === "active" ? (
+              ) : s.status === "active" && s.mode === "voice" && s.relayStartedAt === null ? (
+                <Badge variant="outline">Not started</Badge>
+              ) : s.status === "active" && !callIsOver(s) ? (
                 <Badge variant="outline">In progress</Badge>
               ) : (
                 <Badge variant="outline">Not scored</Badge>
@@ -221,7 +245,12 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
             <CardDescription>Everyone who has practised this persona, and their best score.</CardDescription>
           </div>
           {persona.archived ? null : (
-            <StartPracticeButton personaId={persona.id} label="Try it yourself" variant="outline" />
+            <div className="flex flex-wrap gap-2">
+              {voiceConfigured() ? (
+                <StartVoicePracticeButton personaId={persona.id} label="Try it by voice" variant="outline" />
+              ) : null}
+              <StartPracticeButton personaId={persona.id} label="Try it by text" variant="outline" />
+            </div>
           )}
         </CardHeader>
         <CardContent className="grid gap-6">

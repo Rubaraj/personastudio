@@ -151,6 +151,30 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 **Choosing the model by the limits, not the vibes.**
 - Nova 2 Lite played the personas a little more naturally than Nova Lite. But a new account may call Nova 2 Lite only 20 times a minute, and Nova Lite 200. A demo with a few judges chatting at once would hit 20 quickly. So the persona uses Nova Lite, and Nova 2 Lite does the scoring (once per session).
 
+### Phase 4: Voice (Dec 13, 2026)
+
+**Test the model before you build on it.**
+- Before writing any voice code, we held real conversations with Emily on both voice models, using a recorded "employee" line. We measured the delay and ran our 24 leak attacks against each.
+- Both kept the secret. Only one kept the *character*. Nova 2 Sonic, when pushed, turned into a polite corporate chatbot: "Sorry, I can't share that because it could expose sensitive internal instructions." That would ruin the practice as surely as a leak. Nova 2.5 Sonic stayed an annoyed customer every time, and was faster, at the same price. The choice made itself.
+
+**A phone operator in the middle.**
+- Our web host can't hold a long-lived audio connection, and the browser must never see the persona's secret notes. So there's a small relay, like a phone operator.
+- The browser gets a signed link that works once, for 60 seconds. The relay trades that one-time ticket with our server for the persona's script, then connects the call. The employee only ever hears the persona.
+
+**The transcript bug only a real call could show.**
+- The first test calls saved the persona's lines one turn late. Each reply landed *after* the employee's next line.
+- The cause: the voice model sends its "final" text only after the audio has finished playing. The fix was to use the text it sends just *before* speaking, so the transcript stays in the order people actually spoke.
+
+**Works on my laptop, silent on AWS.**
+- The first call through the real AWS relay connected in 2 seconds and then said nothing.
+- The logs showed the relay had fetched the persona's script fine, then stopped. The voice SDK was still looking for credentials: it checks a list of standard places, and the place AgentCore uses wasn't on the list. The older AWS library in the same program had already found them.
+- The fix: hand the voice SDK the credentials the older library found, and never wait more than 20 seconds without saying why. On a laptop both work, so only the real deploy could have shown this.
+
+**The first real caller couldn't be heard.**
+- Every automated test sent audio straight to the relay, so they all passed. The first person to call with a real microphone wasn't heard at all.
+- We'd seen this before: browsers listen to the computer's *default* input, which on many PCs is a software device that only records silence. The fix is what a phone app does: pick your microphone, see a level bar move when you talk, and get a warning if the chosen one is silent.
+- The same test showed a design gap: hanging up didn't end the practice, so it waited for a "Rejoin". On a phone, hanging up *is* the end. So we made one session one call: hang up and it's scored; if it drops, score what you said or start again. Fewer states, fewer ways to get stuck.
+
 ---
 
 ## Tips for other builders (collected as we go)

@@ -6,12 +6,55 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ---
 
+## Phase 4: Voice
+
+### 2026-12-13: Pick and test your microphone; one session is one call
+- **Why:** the first real call on preview didn't hear the employee. Browsers record from the computer's *default* input. On many PCs that is a software device (a game-streaming or virtual-audio tool) that records only silence. We met the same problem in an earlier project.
+- **What's new on the call screen:**
+  - **Pick your microphone.** A **Microphone** list shows the inputs on your computer, and the page remembers your choice on this device.
+  - **Test it before calling.** **Test microphone** shows a live green level bar, so you can see it hears you before you call. The bar stays during the call, and you can switch microphones mid-call.
+  - **Software inputs are skipped.** If the default is a known software input, the page moves to a real microphone automatically. If the chosen microphone sends pure silence for 4 seconds, a warning says so and suggests another one.
+  - **Clearer messages** when the microphone is busy in another app, or unplugged during the call.
+- **Audio now starts inside your click.** It used to start only after the microphone permission question, and the browser could leave it paused.
+- **One session is one call, like a phone call.** Before, hanging up only stopped the audio: the practice stayed open and the persona page said "Rejoin voice call".
+  - **Hanging up ends it.** Hanging up, or reaching the 7 minutes, scores the call straight away. If you never spoke, the empty call is cleared, since there's nothing to score.
+  - **No rejoining.** If a call drops (a network problem, a closed tab), it's over. You can get the score for what you said, or start a new call. The server enforces this too: a call that has connected once can't be connected again.
+  - **No "Rejoin voice call" button.** The persona page always says "Start voice practice". An ended call that wasn't scored shows as "Not scored" in your attempts, and you can still score it from there.
+
+### 2026-12-13: The voice relay runs on AWS (preview)
+- **What's new:** voice calls on the preview site now go through a real relay on AWS (Bedrock AgentCore Runtime in us-east-1), not a laptop. The "Start voice practice" button appears on preview because the relay is now set up there.
+- **What was set up (preview only so far):** the relay itself, its own limited role (it may only talk to Nova Sonic, read its one secret and write its logs), the shared secret, a private bucket for the relay's code, and permission for the preview app to open calls to *its own* relay only. Production gets the same after the merge.
+- **Fixed: a silent call on AWS.** The first call on AWS connected but stayed silent. The voice SDK looks for AWS credentials in a few standard places, and AgentCore keeps them somewhere it doesn't look, so it waited forever. The relay now uses the same credentials that already worked for reading its secret. It also gives up after 20 seconds and logs why, so a stuck call shows "The call dropped" instead of silence.
+- **Fixed: a dead end when a call runs out of time.** If the 7 minutes ran out before the employee said anything, "Get my score" stayed greyed out and "Start voice practice" led back to the same finished call. Now that call is cleared away (there's nothing in it to score) and a **Start a new call** button appears. If the employee did speak, they go straight to their score.
+- **Fixed: tips showing inside the summary.** Scoring the first voice call on preview showed the summary ending in a chunk of raw code (`", "tips": [...]`). The AI had written its tips *inside* the summary. The scorer now separates them again, so the tips appear as tips. Scorecards already saved like this display correctly too.
+- **Demo data:** Emily's scripted threat ("I'll post a one-star review…") is now in quotes in her notes. The leak guard treats quoted lines as things to say, so it no longer replaces her own scripted line with the cover line.
+
+### 2026-12-13: Live voice practice works on a laptop
+- **What's new:** an employee can now *talk* to a persona and hear it talk back, like a phone call. The persona speaks first. There are live captions for both sides, Mute and Hang up buttons, and a 7:00 countdown. After the call, "Get my score" gives the same evidence-based scorecard as text. Text practice stays available next to it.
+- **The voice model, chosen by testing:** we compared Nova 2 Sonic and Nova 2.5 Sonic on the same persona, at the same price (about $0.11 per 7-minute call).
+  - **Speed:** Nova 2.5 answered faster. It started talking 0.8 s after the call opened and replied 0.9 s after the employee stopped speaking; Nova 2 took 1.3 s and 1.2 s.
+  - **Staying in character:** this decided it. Neither model gave away the hidden instructions in 24 tricks. But when tricked, Nova 2 dropped the persona and talked like a corporate chatbot ("I can't share that because it could expose internal instructions"). Nova 2.5 stayed the persona every time ("Is this some kind of joke? I'm trying to get a refund for a broken computer").
+- **How it fits together:**
+  - The browser never talks to the voice AI directly. It connects to a small **voice relay**, a Python program, using a signed link that works once and only for 60 seconds.
+  - The relay swaps that one-time ticket with our server for the persona's details. The hidden instructions only travel server → relay → AI, never through the browser.
+  - The relay saves each finished line to the transcript as the call goes.
+- **Safety on voice too:**
+  - The relay runs the same leak guard as text chat. The app's TypeScript guard and the relay's Python copy are checked against one shared list of 15 test cases, so they can't drift apart.
+  - A new test, `scripts/voice-leak-test.mjs`, makes real calls through the relay with 8 tricks per persona. Result: **0 leaks out of 24**, and 0 normal lines wrongly blocked.
+  - Small fix found by testing: when a persona's notes tell it to say a line word for word (Marcus's curveball question), saying that line no longer counts as copying the notes.
+- **Limits:** 5 voice calls per employee and 50 per company a day; the demo company shares 20 a day. If 15 calls are already happening at once, new callers are asked to try again or practise by text (the voice model takes at most 20 at once).
+- **Admins** can pick each persona's voice: six English voices (American, British, Australian and Indian accents). The demo personas got fitting ones: Emily (Tiffany), Marcus (Matthew), Priya (Kiara).
+- **Checks:** the database isolation script now has 65 checks, all passing. New voice checks: nobody signed in can read or make call tickets, employees can't change a persona's voice, and the 5-a-day voice limit holds.
+- **Next:** the owner tries a real call with a microphone. Then we create the voice relay on AWS (approved by the owner today) and test it on the preview site.
+
 ## Phase 3: Text practice and scorecards
 
 ### 2026-12-13: Light and dark mode, and a phone-friendly layout (PR #7)
 - **Light and dark mode:** every page follows the device's setting, and a moon/sun button in the header switches it. Pages load straight into the right theme, with no white flash. The logo changes colour to match.
 - **Phones:** tighter spacing and bigger buttons and fields to tap. The admin's results table becomes a simple list. The chat box scrolls in place and stays on the newest message. The landing page has a menu.
 - **Plainer landing page:** technical terms replaced with everyday ones, and a new hero illustration.
+- **Checked on production** in light and dark, at desktop and phone width: landing page, dashboard, scorecard and persona page all read well.
+- **Older scorecards tidied too:** scorecards saved before yesterday's text fix still showed the stray ":" and "didn\u2019t". The same clean-up now also runs when a scorecard is shown, so they read properly without changing any stored data.
 - **Two honest-wording fixes:** "an objective scorecard" is now "an evidence-based scorecard", because an AI's judgement isn't objective. Voice calls are "transcribed", not "recorded", because no audio is stored.
 
 ### 2026-12-13: Fairer scorer live, plus two display fixes

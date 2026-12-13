@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
-import { endPractice, startPractice } from "@/app/practice-actions";
+import { endPractice, startPractice, startVoicePractice } from "@/app/practice-actions";
 import { Button } from "@/components/ui/button";
 
 function Submit({
@@ -35,6 +35,24 @@ export function StartPracticeButton({
 }) {
   return (
     <form action={startPractice}>
+      <input type="hidden" name="personaId" value={personaId} />
+      <Submit idle={label} busy="Starting…" variant={variant} />
+    </form>
+  );
+}
+
+/** Starts a new voice practice call with a persona (or opens one that hasn't connected yet). */
+export function StartVoicePracticeButton({
+  personaId,
+  label = "Start voice practice",
+  variant,
+}: {
+  personaId: string;
+  label?: string;
+  variant?: "default" | "outline" | "secondary";
+}) {
+  return (
+    <form action={startVoicePractice}>
       <input type="hidden" name="personaId" value={personaId} />
       <Submit idle={label} busy="Starting…" variant={variant} />
     </form>

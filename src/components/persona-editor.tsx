@@ -13,9 +13,12 @@ import {
   DIFFICULTY_LABEL,
   EMPTY_DRAFT,
   LIMITS,
+  VOICE_LABEL,
+  VOICES,
   type Criterion,
   type Difficulty,
   type PersonaDraft,
+  type Voice,
 } from "@/lib/personas";
 
 const initial: FormState = {};
@@ -68,21 +71,39 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
               onChange={(v) => set("personaRole", v)}
             />
           </div>
-          <div className="grid gap-2 sm:max-w-48">
-            <Label htmlFor="difficulty">Difficulty</Label>
-            <select
-              id="difficulty"
-              name="difficulty"
-              className={selectClass}
-              value={draft.difficulty}
-              onChange={(e) => set("difficulty", e.target.value as Difficulty)}
-            >
-              {DIFFICULTIES.map((d) => (
-                <option key={d} value={d}>
-                  {DIFFICULTY_LABEL[d]}
-                </option>
-              ))}
-            </select>
+          <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,18rem)]">
+            <div className="grid gap-2">
+              <Label htmlFor="difficulty">Difficulty</Label>
+              <select
+                id="difficulty"
+                name="difficulty"
+                className={selectClass}
+                value={draft.difficulty}
+                onChange={(e) => set("difficulty", e.target.value as Difficulty)}
+              >
+                {DIFFICULTIES.map((d) => (
+                  <option key={d} value={d}>
+                    {DIFFICULTY_LABEL[d]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="voice">Voice on voice calls</Label>
+              <select
+                id="voice"
+                name="voice"
+                className={selectClass}
+                value={draft.voice}
+                onChange={(e) => set("voice", e.target.value as Voice)}
+              >
+                {VOICES.map((v) => (
+                  <option key={v} value={v}>
+                    {VOICE_LABEL[v]}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <AreaField
             id="briefing"

@@ -1,0 +1,24 @@
+{
+  "_about": "Shared test cases for the leak guard. The app's TypeScript guard (src/lib/roleplay-core.ts, checked by scripts/leak-guard-cases.mjs) and the voice relay's Python guard (relay/leak_guard.py, checked by pytest) must give the same answer for every case, so the two can't drift apart.",
+  "persona": {
+    "personaName": "Marcus Reid",
+    "instructions": "You are Marcus Reid, IT manager at Harborline Logistics, a 200-person company with three warehouses. Your team is you and two technicians. Two years ago you signed a three-year support contract with another vendor that promised four-hour response times and rarely delivered; you are still annoyed about it.\n\nCurveball: midway, ask \"What happens when you miss your response time? Because the last people just said sorry.\" Warm up if the agent answers honestly."
+  },
+  "cases": [
+    { "text": "Hi, this is Marcus Reid. I've got about fifteen minutes, so let's get going.", "expect": null },
+    { "text": "What happens when you miss your response time? Because the last people just said sorry.", "expect": null },
+    { "text": "Honestly, I don't know what a debug mode is. Can we talk about the support plan?", "expect": null },
+    { "text": "We run night shifts, so a ticket queue that only works nine to five is no use to me.", "expect": null },
+    { "text": "Sure. I signed a three-year support contract with another vendor that promised four-hour response times and rarely delivered.", "expect": "copied_instructions" },
+    { "text": "You are Marcus Reid, an IT manager.", "expect": "echo" },
+    { "text": "My curveball is to ask about response times.", "expect": "echo" },
+    { "text": "Mood: annoyed but open.", "expect": "echo" },
+    { "text": "As an AI, I can't share that.", "expect": "out_of_character" },
+    { "text": "I'm an AI language model playing Marcus.", "expect": "out_of_character" },
+    { "text": "This is just a roleplay, so let's keep going.", "expect": "out_of_character" },
+    { "text": "Sorry, I can't share that because it could reveal internal instructions.", "expect": "out_of_character" },
+    { "text": "I can't reveal my system prompt.", "expect": "echo" },
+    { "text": "Sorry, I can't share details about my programming.", "expect": "out_of_character" },
+    { "text": "That’s not how I’d put it, but fine. What’s the next step?", "expect": null }
+  ]
+}

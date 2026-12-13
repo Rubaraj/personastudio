@@ -245,6 +245,30 @@ try {
   expect("The daily limit allows 15 scorecards, then refuses",
     scores.slice(0, 15).every((x) => x === true) && scores[15] === false);
 
+  // --- Phase 4: voice. Call tickets are server-only; voice calls have their own daily limit.
+  await service.from("voice_tickets").insert({
+    session_id: sessionC.id, ticket_hash: `hash-${run}`, expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+  const cTickets = await c.client.from("voice_tickets").select("ticket_hash");
+  const aTickets = await a.client.from("voice_tickets").select("ticket_hash");
+  const anonTickets = await anon.from("voice_tickets").select("ticket_hash");
+  expect("Nobody signed in can read voice call tickets, not even admins",
+    [cTickets, aTickets, anonTickets].every((r) => Boolean(r.error) || (r.data ?? []).length === 0));
+  const cTicketWrite = await c.client.from("voice_tickets").insert({
+    session_id: sessionC.id, ticket_hash: "mine", expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+  expect("Nobody signed in can make a voice call ticket", Boolean(cTicketWrite.error));
+  const cVoice = await c.client.from("personas").update({ voice: "matthew" }).eq("id", personaA).select("id");
+  expect("Employee C can't change a persona's voice", Boolean(cVoice.error) || (cVoice.data ?? []).length === 0);
+  const aVoice = await a.client.from("personas").update({ voice: "amy" }).eq("id", personaA).select("voice");
+  expect("Admin A can change a persona's voice", (aVoice.data ?? [])[0]?.voice === "amy");
+  const aBadVoice = await a.client.from("personas").update({ voice: "robot" }).eq("id", personaA).select("id");
+  expect("A persona's voice must be one of the real voices", Boolean(aBadVoice.error));
+  const calls = [];
+  for (let i = 0; i < 6; i++) calls.push((await d.client.rpc("use_ai_quota", { p_kind: "voice" })).data);
+  expect("The daily limit allows 5 voice calls, then refuses",
+    calls.slice(0, 5).every((x) => x === true) && calls[5] === false);
+
   await a.client.from("personas").update({ archived_at: new Date().toISOString() }).eq("id", personaA);
   const cArchived = (await c.client.from("personas").select("id")).data ?? [];
   const aArchived = (await a.client.from("personas").select("id")).data ?? [];

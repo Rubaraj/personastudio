@@ -2,8 +2,9 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
-import { toDraft, type Criterion, type Difficulty } from "./personas";
+import { isVoice, toDraft, type Criterion, type Difficulty, type Voice } from "./personas";
 import type { ChatMessage, CriterionScore, Scorecard, SessionStatus } from "./practice";
+import { cleanText, splitLeakedTips } from "./scoring-core";
 
 export type Role = "admin" | "employee";
 
@@ -108,6 +109,7 @@ export type PersonaSummary = {
 export type Persona = PersonaSummary & {
   briefing: string;
   rubric: Criterion[];
+  voice: Voice;
 };
 
 export type Assignment = {
@@ -162,12 +164,17 @@ export async function getPersona(user: CurrentUser, id: string): Promise<Persona
   if (!isUuid(id)) return null;
   const { data, error } = await clientAs(user)
     .from("personas")
-    .select(`${SUMMARY_COLUMNS}, briefing, rubric`)
+    .select(`${SUMMARY_COLUMNS}, briefing, rubric, voice`)
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not load persona: ${error.code ?? ""} ${error.message}`);
   if (!data) return null;
-  return { ...toSummary(data), briefing: data.briefing, rubric: toDraft({ rubric: data.rubric }).rubric };
+  return {
+    ...toSummary(data),
+    briefing: data.briefing,
+    rubric: toDraft({ rubric: data.rubric }).rubric,
+    voice: isVoice(data.voice) ? data.voice : "tiffany",
+  };
 }
 
 /** The hidden instructions. Row level security returns them to the company's admins only. */
@@ -242,6 +249,8 @@ export type PracticeSession = {
   replies: number;
   startedAt: string;
   endedAt: string | null;
+  relayStartedAt: string | null; // voice: when the call connected
+  voiceSeconds: number | null; // voice: recorded by the relay when the call ends
 };
 
 export type SessionSummary = PracticeSession & {
@@ -249,7 +258,8 @@ export type SessionSummary = PracticeSession & {
   personaTitle: string | null;
 };
 
-const SESSION_COLUMNS = "id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at";
+const SESSION_COLUMNS =
+  "id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at, voice_seconds";
 
 type SessionRow = {
   id: string;
@@ -261,6 +271,8 @@ type SessionRow = {
   replies: number;
   started_at: string;
   ended_at: string | null;
+  relay_started_at: string | null;
+  voice_seconds: number | null;
 };
 
 function toSession(s: SessionRow): PracticeSession {
@@ -274,6 +286,8 @@ function toSession(s: SessionRow): PracticeSession {
     replies: s.replies,
     startedAt: s.started_at,
     endedAt: s.ended_at,
+    relayStartedAt: s.relay_started_at,
+    voiceSeconds: s.voice_seconds,
   };
 }
 
@@ -309,11 +323,15 @@ export async function getScorecard(user: CurrentUser, sessionId: string): Promis
     .maybeSingle();
   if (error) throw new Error(`Could not load the scorecard: ${error.code ?? ""} ${error.message}`);
   if (!data) return null;
+  // Clean the text on the way out too, so scorecards saved before the clean-up on save
+  // (Dec 13, 2026) also read properly.
+  const criteria = (Array.isArray(data.criteria) ? data.criteria : []) as CriterionScore[];
   return {
     overallPct: data.overall_pct,
-    criteria: (Array.isArray(data.criteria) ? data.criteria : []) as CriterionScore[],
-    summary: data.summary,
-    tips: (Array.isArray(data.tips) ? data.tips : []) as string[],
+    criteria: criteria.map((c) => ({ ...c, feedback: cleanText(c.feedback ?? "") })),
+    summary: cleanText(data.summary),
+    tips: (Array.isArray(data.tips) && data.tips.length ? (data.tips as string[]) : splitLeakedTips(data.summary ?? "").tips)
+      .map(cleanText),
     createdAt: data.created_at,
   };
 }

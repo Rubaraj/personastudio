@@ -65,6 +65,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
     briefing: formData.get("briefing"),
     difficulty: formData.get("difficulty"),
     instructions: formData.get("instructions"),
+    voice: formData.get("voice"),
     rubric,
   });
   const problem = draftProblem(draft);
@@ -79,6 +80,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
     p_difficulty: draft.difficulty,
     p_rubric: draft.rubric,
     p_instructions: draft.instructions,
+    p_voice: draft.voice,
   });
   if (error || !savedId) return { error: "We couldn't save this persona. Please try again." };
   redirect(`/app/personas/${savedId}?notice=persona_saved`);

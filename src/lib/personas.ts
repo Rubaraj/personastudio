@@ -10,6 +10,21 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   hard: "Hard",
 };
 
+/** The voices a persona can speak with on a voice call (English Nova Sonic voices). */
+export const VOICES = ["tiffany", "matthew", "amy", "olivia", "kiara", "arjun"] as const;
+export type Voice = (typeof VOICES)[number];
+
+export const VOICE_LABEL: Record<Voice, string> = {
+  tiffany: "Tiffany: American, feminine",
+  matthew: "Matthew: American, masculine",
+  amy: "Amy: British, feminine",
+  olivia: "Olivia: Australian, feminine",
+  kiara: "Kiara: Indian, feminine",
+  arjun: "Arjun: Indian, masculine",
+};
+
+export const isVoice = (v: unknown): v is Voice => VOICES.includes(v as Voice);
+
 export const LIMITS = {
   title: 80,
   personaName: 60,
@@ -33,6 +48,7 @@ export type PersonaDraft = {
   difficulty: Difficulty;
   rubric: Criterion[];
   instructions: string;
+  voice: Voice;
 };
 
 export const EMPTY_DRAFT: PersonaDraft = {
@@ -43,6 +59,7 @@ export const EMPTY_DRAFT: PersonaDraft = {
   difficulty: "medium",
   rubric: [{ name: "", description: "" }],
   instructions: "",
+  voice: "tiffany",
 };
 
 function clean(value: unknown, max: number) {
@@ -73,6 +90,7 @@ export function toDraft(input: unknown): PersonaDraft {
     difficulty,
     rubric,
     instructions: clean(o.instructions, LIMITS.instructions),
+    voice: isVoice(o.voice) ? o.voice : "tiffany",
   };
 }
 

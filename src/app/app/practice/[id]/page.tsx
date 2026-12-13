@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
-import { EndPracticeButton, StartPracticeButton } from "@/components/practice-buttons";
+import { EndPracticeButton, StartPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { PracticeChat } from "@/components/practice-chat";
 import { ScorecardView } from "@/components/scorecard";
 import { Transcript } from "@/components/transcript";
+import { VoiceCall } from "@/components/voice-call";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +14,7 @@ import { noticeFor } from "@/lib/notices";
 import { roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
 import { loadPersonaForPractice } from "@/lib/practice-server";
+import { VOICE_CAP_SECONDS, secondsUsed, voiceConfigured } from "@/lib/voice";
 
 export const metadata = { title: "Practice · PersonaStudio" };
 
@@ -93,12 +95,23 @@ async function PracticeView({
               <p className="mt-2 whitespace-pre-line leading-relaxed text-muted-foreground">{persona.briefing}</p>
             </details>
           ) : null}
-          <PracticeChat
-            sessionId={session.id}
-            personaName={personaName}
-            initialMessages={messages}
-            initialReplies={session.replies}
-          />
+          {session.mode === "voice" ? (
+            <VoiceCall
+              sessionId={session.id}
+              personaId={session.personaId}
+              personaName={personaName}
+              initialMessages={messages}
+              initialSecondsLeft={Math.max(0, VOICE_CAP_SECONDS - secondsUsed(session.relayStartedAt))}
+              alreadyStarted={session.relayStartedAt !== null}
+            />
+          ) : (
+            <PracticeChat
+              sessionId={session.id}
+              personaName={personaName}
+              initialMessages={messages}
+              initialReplies={session.replies}
+            />
+          )}
         </>
       ) : null}
 
@@ -107,7 +120,18 @@ async function PracticeView({
           <ScorecardView card={card} />
           {isOwner ? (
             <div className="flex flex-wrap gap-2">
-              <StartPracticeButton personaId={session.personaId} label="Practice again" />
+              <StartPracticeButton
+                personaId={session.personaId}
+                label={session.mode === "voice" ? "Practise again by text" : "Practice again"}
+                variant={session.mode === "voice" ? "outline" : "default"}
+              />
+              {voiceConfigured() ? (
+                <StartVoicePracticeButton
+                  personaId={session.personaId}
+                  label={session.mode === "voice" ? "Call again" : "Try it by voice"}
+                  variant={session.mode === "voice" ? "default" : "outline"}
+                />
+              ) : null}
             </div>
           ) : null}
         </>

@@ -43,3 +43,9 @@ next-env.d.ts
 
 .secrets/
 /amplify.local.json
+
+# voice relay (Python)
+/relay/.venv/
+__pycache__/
+*.pyc
+/relay/.proof/
