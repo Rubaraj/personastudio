@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
 import { isVoice, toDraft, type Criterion, type Difficulty, type Voice } from "./personas";
 import type { ChatMessage, CriterionScore, Scorecard, SessionStatus } from "./practice";
-import { cleanText } from "./scoring-core";
+import { cleanText, splitLeakedTips } from "./scoring-core";
 
 export type Role = "admin" | "employee";
 
@@ -327,7 +327,8 @@ export async function getScorecard(user: CurrentUser, sessionId: string): Promis
     overallPct: data.overall_pct,
     criteria: criteria.map((c) => ({ ...c, feedback: cleanText(c.feedback ?? "") })),
     summary: cleanText(data.summary),
-    tips: ((Array.isArray(data.tips) ? data.tips : []) as string[]).map(cleanText),
+    tips: (Array.isArray(data.tips) && data.tips.length ? (data.tips as string[]) : splitLeakedTips(data.summary ?? "").tips)
+      .map(cleanText),
     createdAt: data.created_at,
   };
 }

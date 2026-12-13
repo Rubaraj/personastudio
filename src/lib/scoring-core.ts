@@ -108,10 +108,29 @@ function plain(text: string) {
  * ("didn\\u2019t") or starts with stray punctuation (": You asked...").
  */
 export function cleanText(value: string) {
-  return value
-    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+  return splitLeakedTips(value)
+    .text.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/^[\s:;,.\-–—]+/, "")
     .trim();
+}
+
+/**
+ * The model sometimes writes the rest of its JSON answer inside the summary text:
+ * 'Good start.", "tips": ["Ask...", "Explain..."]}'. Splits that back into the text and the tips.
+ */
+export function splitLeakedTips(value: string): { text: string; tips: string[] } {
+  const m = value.match(/^([\s\S]*?)["”]?\s*,\s*"tips"\s*:\s*(\[[\s\S]*\])\s*\}?\s*$/);
+  if (!m) return { text: value, tips: [] };
+  let tips: unknown = [];
+  try {
+    tips = JSON.parse(m[2]);
+  } catch {
+    tips = [];
+  }
+  return {
+    text: m[1].trim(),
+    tips: Array.isArray(tips) ? tips.filter((t): t is string => typeof t === "string") : [],
+  };
 }
 
 function str(value: unknown, max: number) {
@@ -184,7 +203,10 @@ export function checkScorecard(raw: unknown, rubric: Criterion[], transcript: Ch
     overallPct: Math.round((average / 5) * 100),
     criteria,
     summary: str(o.summary, 700) || "Scored.",
-    tips: list(o.tips).map((t) => str(t, 300)).filter(Boolean).slice(0, 3),
+    tips: (list(o.tips).length ? list(o.tips) : splitLeakedTips(typeof o.summary === "string" ? o.summary : "").tips)
+      .map((t) => str(t, 300))
+      .filter(Boolean)
+      .slice(0, 3),
   };
 }
 
