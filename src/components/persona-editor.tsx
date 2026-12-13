@@ -21,7 +21,7 @@ import {
 const initial: FormState = {};
 
 const selectClass =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30";
+  "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-8 md:text-sm dark:bg-input/30";
 
 /**
  * Create or edit a persona. Admins can start from an AI draft and change anything before
@@ -209,32 +209,35 @@ function RubricEditor({
       <ol className="grid gap-3">
         {rubric.map((c, i) => (
           <li key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[14rem_1fr_auto] sm:items-start">
-            <Input
-              aria-label={`Criterion ${i + 1} name`}
-              placeholder="Name, e.g. Empathy"
-              value={c.name}
-              maxLength={LIMITS.criterionName}
-              onChange={(e) => update(i, { name: e.target.value })}
-            />
+            <div className="flex items-center gap-2 sm:contents">
+              <Input
+                aria-label={`Criterion ${i + 1} name`}
+                placeholder="Name, e.g. Empathy"
+                value={c.name}
+                maxLength={LIMITS.criterionName}
+                onChange={(e) => update(i, { name: e.target.value })}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remove criterion ${i + 1}`}
+                disabled={rubric.length === 1}
+                className="shrink-0 sm:order-3"
+                onClick={() => onChange(rubric.filter((_, j) => j !== i))}
+              >
+                <X />
+              </Button>
+            </div>
             <Textarea
               aria-label={`Criterion ${i + 1} description`}
               placeholder="What good looks like"
-              className="min-h-0"
+              className="min-h-0 sm:order-2"
               rows={2}
               value={c.description}
               maxLength={LIMITS.criterionDescription}
               onChange={(e) => update(i, { description: e.target.value })}
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Remove criterion ${i + 1}`}
-              disabled={rubric.length === 1}
-              onClick={() => onChange(rubric.filter((_, j) => j !== i))}
-            >
-              <X />
-            </Button>
           </li>
         ))}
       </ol>

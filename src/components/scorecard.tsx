@@ -7,7 +7,7 @@ function ScoreBar({ score }: { score: number }) {
   return (
     <div className="flex gap-1" role="img" aria-label={`${score} out of 5`}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <span key={n} className={cn("h-2 w-7 rounded-full", n <= score ? "bg-primary" : "bg-muted")} />
+        <span key={n} className={cn("h-2 w-5 rounded-full sm:w-7", n <= score ? "bg-primary" : "bg-muted")} />
       ))}
     </div>
   );
@@ -18,7 +18,7 @@ export function ScorecardView({ card }: { card: Scorecard }) {
   return (
     <div className="grid gap-6">
       <Card>
-        <CardContent className="flex flex-wrap items-center gap-6 pt-6">
+        <CardContent className="flex flex-col items-center gap-4 pt-6 text-center sm:flex-row sm:gap-6 sm:text-left">
           <div className="text-center">
             <p className="text-5xl font-semibold tracking-tight tabular-nums">{card.overallPct}%</p>
             <p className="mt-1 text-sm font-medium text-muted-foreground">{scoreLabel(card.overallPct)}</p>

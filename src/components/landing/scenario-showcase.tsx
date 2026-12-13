@@ -185,9 +185,9 @@ const SCENARIOS: ScenarioData[] = [
 ];
 
 const DIFFICULTY_STYLES: Record<ScenarioData["difficulty"], string> = {
-  Hard: "border-[#D95D39]/30 bg-[#D95D39]/10 text-[#B44625]",
-  Medium: "border-amber-600/25 bg-amber-500/10 text-amber-800",
-  Easy: "border-[#0F766E]/25 bg-[#0F766E]/10 text-[#0F766E]",
+  Hard: "border-brand/30 bg-brand/10 text-brand-text",
+  Medium: "border-amber-600/25 bg-amber-500/10 text-amber-800 dark:border-amber-400/30 dark:text-amber-300",
+  Easy: "border-teal/25 bg-teal/10 text-teal",
 };
 
 export function ScenarioShowcase() {
@@ -197,9 +197,9 @@ export function ScenarioShowcase() {
   const scenario = SCENARIOS.find((s) => s.id === selectedId) ?? SCENARIOS[0];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-sm">
+    <div className="overflow-hidden rounded-2xl border border-border bg-canvas-elevated shadow-sm">
       {/* Scenario selector tabs */}
-      <div className="grid border-b border-stone-200/80 bg-[#FAF9F6] sm:grid-cols-3">
+      <div className="grid border-b border-border bg-canvas sm:grid-cols-3">
         {SCENARIOS.map((item) => {
           const active = item.id === scenario.id;
           const Icon =
@@ -214,15 +214,15 @@ export function ScenarioShowcase() {
               type="button"
               onClick={() => setSelectedId(item.id)}
               className={cn(
-                "flex flex-col items-start gap-1.5 border-b-2 px-5 py-4 text-left transition-colors sm:border-r sm:last:border-r-0",
+                "flex flex-col items-start gap-1.5 border-b border-border border-l-3 px-4 py-3.5 text-left transition-colors last:border-b-0 sm:border-b-2 sm:border-l-0 sm:border-r sm:border-r-border sm:px-5 sm:py-4 sm:last:border-b-2 sm:last:border-r-0",
                 active
-                  ? "border-b-[#D95D39] bg-white"
-                  : "border-b-transparent text-muted-foreground hover:bg-stone-100/70 hover:text-foreground",
+                  ? "border-l-brand bg-canvas-elevated sm:border-b-brand"
+                  : "border-l-transparent text-muted-foreground hover:bg-canvas-subtle hover:text-foreground sm:border-b-transparent",
               )}
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  <Icon className="size-3.5 text-[#D95D39]" />
+                  <Icon className="size-3.5 text-brand" />
                   {item.department}
                 </span>
                 <span
@@ -235,7 +235,7 @@ export function ScenarioShowcase() {
                 </span>
               </div>
               <span className="text-sm font-semibold text-foreground">{item.title}</span>
-              <span className="line-clamp-1 text-xs text-muted-foreground">
+              <span className="text-xs leading-snug text-muted-foreground sm:line-clamp-1">
                 {item.personaName} · {item.personaRole}
               </span>
             </button>
@@ -244,22 +244,27 @@ export function ScenarioShowcase() {
       </div>
 
       {/* Perspective switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/70 px-5 py-3.5 sm:px-7">
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Persona perspective">
+      <div className="flex flex-col gap-3 border-b border-border px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-7">
+        <div
+          className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2"
+          role="tablist"
+          aria-label="Persona perspective"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={viewTab === "employee"}
             onClick={() => setViewTab("employee")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3",
               viewTab === "employee"
-                ? "bg-[#18181B] text-white"
-                : "bg-stone-100 text-stone-700 hover:bg-stone-200/80",
+                ? "bg-primary text-primary-foreground"
+                : "bg-canvas-subtle text-muted-foreground hover:text-foreground",
             )}
           >
-            <Eye className="size-3.5" />
-            Employee Briefing
+            <Eye className="size-3.5 shrink-0" />
+            <span className="sm:hidden">Briefing</span>
+            <span className="hidden sm:inline">Employee Briefing</span>
           </button>
           <button
             type="button"
@@ -267,14 +272,15 @@ export function ScenarioShowcase() {
             aria-selected={viewTab === "hidden"}
             onClick={() => setViewTab("hidden")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3",
               viewTab === "hidden"
-                ? "bg-[#D95D39] text-white"
-                : "bg-stone-100 text-stone-700 hover:bg-stone-200/80",
+                ? "bg-brand text-white"
+                : "bg-canvas-subtle text-muted-foreground hover:text-foreground",
             )}
           >
-            <Lock className="size-3.5" />
-            Hidden AI Instructions (Admin Only)
+            <Lock className="size-3.5 shrink-0" />
+            <span className="sm:hidden">Hidden AI</span>
+            <span className="hidden sm:inline">Hidden AI Instructions (Admin Only)</span>
           </button>
           <button
             type="button"
@@ -282,45 +288,46 @@ export function ScenarioShowcase() {
             aria-selected={viewTab === "scorecard"}
             onClick={() => setViewTab("scorecard")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3",
               viewTab === "scorecard"
-                ? "bg-[#0F766E] text-white"
-                : "bg-stone-100 text-stone-700 hover:bg-stone-200/80",
+                ? "bg-teal text-white dark:text-[#0B1716]"
+                : "bg-canvas-subtle text-muted-foreground hover:text-foreground",
             )}
           >
-            <MessageSquareQuote className="size-3.5" />
-            Sample Scorecard
+            <MessageSquareQuote className="size-3.5 shrink-0" />
+            <span className="sm:hidden">Scorecard</span>
+            <span className="hidden sm:inline">Sample Scorecard</span>
           </button>
         </div>
 
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Sparkles className="size-3.5 text-[#D95D39]" />
+          <Sparkles className="size-3.5 shrink-0 text-brand" />
           Illustrative examples · Live demo keeps its own twists a surprise
         </span>
       </div>
 
       {/* Tab panel content */}
-      <div role="tabpanel" className="p-5 sm:p-7">
+      <div role="tabpanel" className="p-4 sm:p-7">
         {viewTab === "employee" ? (
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 What the employee reads before starting
               </p>
-              <div className="mt-3 rounded-xl border border-stone-200/90 bg-[#FAF9F6] p-4">
+              <div className="mt-3 rounded-xl border border-border bg-canvas p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">{scenario.personaName}</span>
-                  <Badge variant="outline" className="bg-white text-[11px]">
+                  <Badge variant="outline" className="bg-canvas-elevated text-[11px]">
                     Public brief
                   </Badge>
                 </div>
-                <p className="mt-2.5 text-sm leading-relaxed text-stone-700">
+                <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
                   {scenario.briefing}
                 </p>
               </div>
               <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <ShieldCheck className="size-3.5 text-[#0F766E]" />
-                Backstory, triggers, and curveballs stay locked on the server.
+                <ShieldCheck className="size-3.5 text-teal" />
+                Backstory, triggers, and curveballs stay hidden from employees.
               </p>
             </div>
             <div className="lg:col-span-7">
@@ -331,7 +338,7 @@ export function ScenarioShowcase() {
                 {scenario.rubric.map((item) => (
                   <div
                     key={item.name}
-                    className="rounded-xl border border-stone-200/80 bg-white p-3.5"
+                    className="rounded-xl border border-border bg-canvas p-3.5"
                   >
                     <p className="text-sm font-semibold text-foreground">{item.name}</p>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -345,46 +352,46 @@ export function ScenarioShowcase() {
         ) : null}
 
         {viewTab === "hidden" ? (
-          <div className="rounded-xl border border-[#D95D39]/25 bg-[#FFF8F5] p-5">
+          <div className="rounded-xl border border-brand/25 bg-brand-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex size-7 items-center justify-center rounded-lg bg-[#D95D39]/15 text-[#B44625]">
+                <span className="inline-flex size-7 items-center justify-center rounded-lg bg-brand/15 text-brand-text">
                   <Lock className="size-4" />
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-foreground">
-                    Stored in <code className="font-mono text-xs">public.persona_secrets</code>
+                    Locked backstage for admins only
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Postgres row-level security blocks employees from reading these rows — even via direct API calls or joins.
+                    Only company admins can view or edit these character directions — employees experience the persona naturally during practice.
                   </p>
                 </div>
               </div>
-              <Badge className="bg-[#D95D39] text-white hover:bg-[#D95D39]">Admin-only</Badge>
+              <Badge className="bg-brand text-white hover:bg-brand">Admin-only</Badge>
             </div>
 
             <div className="mt-5 grid gap-4 md:grid-cols-3">
-              <div className="rounded-xl border border-[#D95D39]/15 bg-white p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#B44625]">
+              <div className="rounded-xl border border-brand/20 bg-canvas-elevated p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-brand-text">
                   Starting mood
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-stone-700">
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {scenario.hiddenPreview.startingMood}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#D95D39]/15 bg-white p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#0F766E]">
+              <div className="rounded-xl border border-brand/20 bg-canvas-elevated p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-teal">
                   What shifts the mood
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-stone-700">
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {scenario.hiddenPreview.whatCalmsThem}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#D95D39]/15 bg-white p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+              <div className="rounded-xl border border-brand/20 bg-canvas-elevated p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-foreground">
                   Built-in curveball
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-stone-700">
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {scenario.hiddenPreview.curveball}
                 </p>
               </div>
@@ -394,20 +401,20 @@ export function ScenarioShowcase() {
 
         {viewTab === "scorecard" ? (
           <div className="grid gap-6 lg:grid-cols-12">
-            <div className="rounded-xl border border-[#0F766E]/25 bg-[#F2FAF8] p-5 lg:col-span-7">
+            <div className="rounded-xl border border-teal/25 bg-teal-surface p-5 lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#0F766E]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal">
                   <CheckCircle2 className="size-4" />
                   Spoken call quote · {scenario.scorecardSample.evidenceCriterion}
                 </span>
-                <span className="rounded-full bg-[#0F766E] px-2.5 py-0.5 font-mono text-xs font-semibold text-white">
+                <span className="rounded-full bg-teal px-2.5 py-0.5 font-mono text-xs font-semibold text-white dark:text-[#0B1716]">
                   {scenario.scorecardSample.overall}
                 </span>
               </div>
-              <blockquote className="mt-3 border-l-2 border-[#0F766E] pl-3.5 text-sm italic leading-relaxed text-stone-800">
+              <blockquote className="mt-3 border-l-2 border-teal pl-3.5 text-sm italic leading-relaxed text-foreground">
                 {scenario.scorecardSample.quote}
               </blockquote>
-              <div className="mt-4 rounded-lg bg-white/90 p-3 text-xs leading-relaxed text-stone-700">
+              <div className="mt-4 rounded-lg border border-border/60 bg-canvas-elevated/90 p-3 text-xs leading-relaxed text-muted-foreground">
                 <span className="font-semibold text-foreground">Coaching tip: </span>
                 {scenario.scorecardSample.tip}
               </div>
@@ -422,9 +429,9 @@ export function ScenarioShowcase() {
                     <span className="font-medium text-foreground">{item.name}</span>
                     <span className="font-mono text-muted-foreground">{item.score} / 5</span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-canvas-subtle">
                     <div
-                      className="h-full rounded-full bg-[#0F766E]"
+                      className="h-full rounded-full bg-teal"
                       style={{ width: `${(item.score / 5) * 100}%` }}
                     />
                   </div>
