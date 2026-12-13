@@ -1,0 +1,150 @@
+import "server-only";
+
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { Sha256 } from "@aws-crypto/sha256-js";
+import { defaultProvider } from "@aws-sdk/credential-provider-node";
+import { SignatureV4 } from "@smithy/signature-v4";
+import { serviceClient } from "@/lib/backend";
+
+// Voice calls. The browser never talks to the voice model directly: it opens a WebSocket to
+// our voice relay (AgentCore Runtime, us-east-1), using a link this server signs. The relay
+// trades a one-time ticket for the call's details (the persona's hidden instructions
+// included) by calling /api/relay/claim with the relay secret, so those details never pass
+// through the browser.
+
+/** The longest a call lasts. The relay asks the persona to wrap up 30 seconds before. */
+export const VOICE_CAP_SECONDS = 420;
+/** Calls at once across all companies before new calls are turned away (the model allows 20). */
+export const VOICE_BUSY_AT = 15;
+const TICKET_SECONDS = 60;
+const RELAY_REGION = "us-east-1";
+
+/** The header AgentCore passes through to the relay (custom headers need this prefix). */
+export const TICKET_HEADER = "X-Amzn-Bedrock-AgentCore-Runtime-Custom-Ticket";
+
+/** True when this deployment can make voice calls. */
+export function voiceConfigured() {
+  return Boolean(process.env.RELAY_LOCAL_URL || process.env.RELAY_RUNTIME_ARN) && Boolean(process.env.RELAY_SECRET);
+}
+
+function sha256(text: string) {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+/** A new one-time ticket for a voice session; replaces any earlier ticket for it. */
+async function createTicket(sessionId: string) {
+  const ticket = randomBytes(32).toString("base64url");
+  const { error } = await serviceClient()
+    .from("voice_tickets")
+    .upsert({
+      session_id: sessionId,
+      ticket_hash: sha256(ticket),
+      expires_at: new Date(Date.now() + TICKET_SECONDS * 1000).toISOString(),
+      used_at: null,
+    });
+  if (error) throw new Error(`Could not create the call ticket: ${error.code ?? ""}`);
+  return ticket;
+}
+
+/**
+ * A link the employee's browser opens to start (or rejoin) the call. On AWS it is a
+ * SigV4-presigned WebSocket URL to the relay runtime, valid 60 seconds; the ticket and
+ * session id are part of what's signed, so the browser can't change them. On a laptop
+ * (RELAY_LOCAL_URL) it points at the relay running locally.
+ */
+export async function voiceLink(sessionId: string) {
+  const ticket = await createTicket(sessionId);
+  const local = process.env.RELAY_LOCAL_URL;
+  if (local) {
+    const url = new URL(local);
+    url.searchParams.set(TICKET_HEADER, ticket);
+    url.searchParams.set("X-Amzn-Bedrock-AgentCore-Runtime-Session-Id", sessionId);
+    return url.toString();
+  }
+
+  const arn = process.env.RELAY_RUNTIME_ARN;
+  if (!arn) throw new Error("Voice relay not configured");
+  const hostname = `bedrock-agentcore.${RELAY_REGION}.amazonaws.com`;
+  const signer = new SignatureV4({
+    service: "bedrock-agentcore",
+    region: RELAY_REGION,
+    credentials: defaultProvider(),
+    sha256: Sha256,
+  });
+  const signed = await signer.presign(
+    {
+      method: "GET",
+      protocol: "https:",
+      hostname,
+      path: `/runtimes/${encodeURIComponent(arn)}/ws`,
+      query: {
+        "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": sessionId,
+        [TICKET_HEADER]: ticket,
+      },
+      headers: { host: hostname },
+    },
+    { expiresIn: TICKET_SECONDS },
+  );
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(signed.query ?? {})) {
+    for (const v of Array.isArray(value) ? value : [value]) if (v != null) query.append(key, v);
+  }
+  return `wss://${hostname}${signed.path}?${query.toString()}`;
+}
+
+/**
+ * Voice calls happening now, across all companies: connected in the last 8 minutes, or
+ * started in the last 2 minutes and still connecting.
+ */
+export async function liveVoiceCalls() {
+  const db = serviceClient();
+  const now = Date.now();
+  const [connected, connecting] = await Promise.all([
+    db
+      .from("practice_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("mode", "voice")
+      .eq("status", "active")
+      .gt("relay_started_at", new Date(now - 8 * 60_000).toISOString()),
+    db
+      .from("practice_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("mode", "voice")
+      .eq("status", "active")
+      .is("relay_started_at", null)
+      .gt("started_at", new Date(now - 2 * 60_000).toISOString()),
+  ]);
+  if (connected.error || connecting.error) throw new Error("Could not count live calls");
+  return (connected.count ?? 0) + (connecting.count ?? 0);
+}
+
+/** Seconds of the call already used (0 before the relay connects). */
+export function secondsUsed(relayStartedAt: string | null) {
+  if (!relayStartedAt) return 0;
+  return Math.max(0, Math.floor((Date.now() - new Date(relayStartedAt).getTime()) / 1000));
+}
+
+/** Whether a request came from our voice relay. Compared in constant time. */
+export function fromRelay(request: Request) {
+  const expected = process.env.RELAY_SECRET;
+  const given = request.headers.get("x-relay-secret");
+  if (!expected || !given) return false;
+  return timingSafeEqual(Buffer.from(sha256(given)), Buffer.from(sha256(expected)));
+}
+
+/**
+ * Uses a ticket: returns its session id if the ticket is valid, unused and not expired,
+ * and marks it used, so it works exactly once.
+ */
+export async function redeemTicket(ticket: string) {
+  if (!ticket || ticket.length > 100) return null;
+  const { data, error } = await serviceClient()
+    .from("voice_tickets")
+    .update({ used_at: new Date().toISOString() })
+    .eq("ticket_hash", sha256(ticket))
+    .is("used_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .select("session_id");
+  if (error) throw new Error(`Could not check the call ticket: ${error.code ?? ""}`);
+  return data?.[0]?.session_id ?? null;
+}

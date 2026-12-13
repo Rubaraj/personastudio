@@ -2,7 +2,7 @@ import "server-only";
 
 import { serviceClient } from "@/lib/backend";
 import type { PracticeSession } from "@/lib/data";
-import { toDraft, type Criterion } from "@/lib/personas";
+import { isVoice, toDraft, type Criterion, type Voice } from "@/lib/personas";
 import type { Speaker } from "@/lib/practice";
 
 // Server-side writes for practice. These use serviceClient(), which bypasses row level
@@ -11,6 +11,7 @@ import type { Speaker } from "@/lib/practice";
 
 export type PersonaForPractice = {
   title: string;
+  voice: Voice;
   personaName: string;
   personaRole: string;
   briefing: string;
@@ -27,7 +28,7 @@ export async function loadPersonaForPractice(
   const [persona, secret] = await Promise.all([
     db
       .from("personas")
-      .select("title, persona_name, persona_role, briefing, rubric")
+      .select("title, persona_name, persona_role, briefing, rubric, voice")
       .eq("id", personaId)
       .eq("company_id", companyId)
       .maybeSingle(),
@@ -42,6 +43,7 @@ export async function loadPersonaForPractice(
   if (!persona.data) return null;
   return {
     title: persona.data.title,
+    voice: isVoice(persona.data.voice) ? persona.data.voice : "tiffany",
     personaName: persona.data.persona_name,
     personaRole: persona.data.persona_role,
     briefing: persona.data.briefing,
@@ -51,10 +53,15 @@ export async function loadPersonaForPractice(
 }
 
 /** Starts a session for an employee whose access to the persona was already checked. */
-export async function createSession(companyId: string, personaId: string, employeeId: string) {
+export async function createSession(
+  companyId: string,
+  personaId: string,
+  employeeId: string,
+  mode: "text" | "voice" = "text",
+) {
   const { data, error } = await serviceClient()
     .from("practice_sessions")
-    .insert({ company_id: companyId, persona_id: personaId, employee_id: employeeId, mode: "text" })
+    .insert({ company_id: companyId, persona_id: personaId, employee_id: employeeId, mode })
     .select("id")
     .single();
   if (error || !data) throw new Error(`Could not start the session: ${error?.code ?? ""}`);
@@ -113,4 +120,41 @@ export async function moveStatus(
   const { data, error } = await query.select("id");
   if (error) throw new Error(`Could not update the session: ${error.code ?? ""}`);
   return (data ?? []).length > 0;
+}
+
+/**
+ * A session as the voice relay sees it: loaded with the service client, because the relay
+ * is not a signed-in user. Callers must first prove they are the relay (fromRelay).
+ */
+export async function loadSessionForRelay(sessionId: string): Promise<PracticeSession | null> {
+  const { data, error } = await serviceClient()
+    .from("practice_sessions")
+    .select("id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load the session: ${error.code ?? ""}`);
+  if (!data) return null;
+  return {
+    id: data.id,
+    companyId: data.company_id,
+    personaId: data.persona_id,
+    employeeId: data.employee_id,
+    mode: data.mode as PracticeSession["mode"],
+    status: data.status as PracticeSession["status"],
+    replies: data.replies,
+    startedAt: data.started_at,
+    endedAt: data.ended_at,
+    relayStartedAt: data.relay_started_at,
+  };
+}
+
+/** The transcript, read with the service client (for the relay). */
+export async function transcriptForRelay(sessionId: string) {
+  const { data, error } = await serviceClient()
+    .from("messages")
+    .select("seq, speaker, text")
+    .eq("session_id", sessionId)
+    .order("seq", { ascending: true });
+  if (error) throw new Error(`Could not load the transcript: ${error.code ?? ""}`);
+  return (data ?? []).map((m) => ({ seq: m.seq, speaker: m.speaker as Speaker, text: m.text }));
 }

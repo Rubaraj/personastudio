@@ -151,6 +151,20 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 **Choosing the model by the limits, not the vibes.**
 - Nova 2 Lite played the personas a little more naturally than Nova Lite. But a new account may call Nova 2 Lite only 20 times a minute, and Nova Lite 200. A demo with a few judges chatting at once would hit 20 quickly. So the persona uses Nova Lite, and Nova 2 Lite does the scoring (once per session).
 
+### Phase 4: Voice (Dec 13, 2026)
+
+**Test the model before you build on it.**
+- Before writing any voice code, we held real conversations with Emily on both voice models, using a recorded "employee" line. We measured the delay and ran our 24 leak attacks against each.
+- Both kept the secret. Only one kept the *character*. Nova 2 Sonic, when pushed, turned into a polite corporate chatbot: "Sorry, I can't share that because it could expose sensitive internal instructions." That would ruin the practice as surely as a leak. Nova 2.5 Sonic stayed an annoyed customer every time, and was faster, at the same price. The choice made itself.
+
+**A phone operator in the middle.**
+- Our web host can't hold a long-lived audio connection, and the browser must never see the persona's secret notes. So there's a small relay, like a phone operator.
+- The browser gets a signed link that works once, for 60 seconds. The relay trades that one-time ticket with our server for the persona's script, then connects the call. The employee only ever hears the persona.
+
+**The transcript bug only a real call could show.**
+- The first test calls saved the persona's lines one turn late. Each reply landed *after* the employee's next line.
+- The cause: the voice model sends its "final" text only after the audio has finished playing. The fix was to use the text it sends just *before* speaking, so the transcript stays in the order people actually spoke.
+
 ---
 
 ## Tips for other builders (collected as we go)

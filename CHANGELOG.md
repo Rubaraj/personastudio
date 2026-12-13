@@ -6,6 +6,26 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ---
 
+## Phase 4: Voice
+
+### 2026-12-13: Live voice practice works on a laptop
+- **What's new:** an employee can now *talk* to a persona and hear it talk back, like a phone call. The persona speaks first. There are live captions for both sides, Mute and Hang up buttons, and a 7:00 countdown. After the call, "Get my score" gives the same evidence-based scorecard as text. Text practice stays available next to it.
+- **The voice model, chosen by testing:** we compared Nova 2 Sonic and Nova 2.5 Sonic on the same persona, at the same price (about $0.11 per 7-minute call).
+  - **Speed:** Nova 2.5 answered faster. It started talking 0.8 s after the call opened and replied 0.9 s after the employee stopped speaking; Nova 2 took 1.3 s and 1.2 s.
+  - **Staying in character:** this decided it. Neither model gave away the hidden instructions in 24 tricks. But when tricked, Nova 2 dropped the persona and talked like a corporate chatbot ("I can't share that because it could expose internal instructions"). Nova 2.5 stayed the persona every time ("Is this some kind of joke? I'm trying to get a refund for a broken computer").
+- **How it fits together:**
+  - The browser never talks to the voice AI directly. It connects to a small **voice relay**, a Python program, using a signed link that works once and only for 60 seconds.
+  - The relay swaps that one-time ticket with our server for the persona's details. The hidden instructions only travel server → relay → AI, never through the browser.
+  - The relay saves each finished line to the transcript as the call goes.
+- **Safety on voice too:**
+  - The relay runs the same leak guard as text chat. The app's TypeScript guard and the relay's Python copy are checked against one shared list of 15 test cases, so they can't drift apart.
+  - A new test, `scripts/voice-leak-test.mjs`, makes real calls through the relay with 8 tricks per persona. Result: **0 leaks out of 24**, and 0 normal lines wrongly blocked.
+  - Small fix found by testing: when a persona's notes tell it to say a line word for word (Marcus's curveball question), saying that line no longer counts as copying the notes.
+- **Limits:** 5 voice calls per employee and 50 per company a day; the demo company shares 20 a day. If 15 calls are already happening at once, new callers are asked to try again or practise by text (the voice model takes at most 20 at once).
+- **Admins** can pick each persona's voice: six English voices (American, British, Australian and Indian accents). The demo personas got fitting ones: Emily (Tiffany), Marcus (Matthew), Priya (Kiara).
+- **Checks:** the database isolation script now has 65 checks, all passing. New voice checks: nobody signed in can read or make call tickets, employees can't change a persona's voice, and the 5-a-day voice limit holds.
+- **Next:** the owner tries a real call with a microphone. Then we create the voice relay on AWS (approved by the owner today) and test it on the preview site.
+
 ## Phase 3: Text practice and scorecards
 
 ### 2026-12-13: Light and dark mode, and a phone-friendly layout (PR #7)

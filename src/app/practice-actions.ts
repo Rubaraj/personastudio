@@ -12,6 +12,7 @@ import {
 } from "@/lib/practice-server";
 import { openingLine } from "@/lib/roleplay";
 import { scoreConversation } from "@/lib/scoring";
+import { VOICE_BUSY_AT, liveVoiceCalls, voiceConfigured } from "@/lib/voice";
 
 /**
  * Starts a text practice session with a persona, and the persona's opening line. If the
@@ -29,7 +30,7 @@ export async function startPractice(formData: FormData) {
   if (!membership || !persona || persona.archived) redirect("/app");
 
   const unfinished = (await listSessions(user, { personaId, employeeId: user.id, limit: 5 })).find(
-    (s) => s.status === "active",
+    (s) => s.status === "active" && s.mode === "text",
   );
   if (unfinished) redirect(`/app/practice/${unfinished.id}`);
 
@@ -49,6 +50,35 @@ export async function startPractice(formData: FormData) {
     // The chat still opens; the employee can speak first instead.
     console.error("opening line failed", e instanceof Error ? e.name : "unknown");
   }
+  redirect(`/app/practice/${sessionId}`);
+}
+
+/**
+ * Starts a voice practice call with a persona (or reopens the user's unfinished one). The
+ * page then asks for a call link; the persona speaks first once the call connects.
+ */
+export async function startVoicePractice(formData: FormData) {
+  const user = await readCurrentUser();
+  if (!user) redirect("/signin");
+  const personaId = String(formData.get("personaId") ?? "");
+  if (!isUuid(personaId)) redirect("/app");
+  const back = `/app/personas/${personaId}`;
+
+  const [membership, persona] = await Promise.all([getMembership(user), getPersona(user, personaId)]);
+  if (!membership || !persona || persona.archived) redirect("/app");
+  if (!voiceConfigured()) redirect(`${back}?notice=voice_unavailable`);
+
+  const unfinished = (await listSessions(user, { personaId, employeeId: user.id, limit: 5 })).find(
+    (s) => s.status === "active" && s.mode === "voice",
+  );
+  if (unfinished) redirect(`/app/practice/${unfinished.id}`);
+
+  // The voice model takes a limited number of calls at once, across every company.
+  if ((await liveVoiceCalls()) >= VOICE_BUSY_AT) redirect(`${back}?notice=voice_busy`);
+  const { data: allowed, error } = await clientAs(user).rpc("use_ai_quota", { p_kind: "voice" });
+  if (error || !allowed) redirect(`${back}?notice=voice_limit`);
+
+  const sessionId = await createSession(membership.companyId, personaId, user.id, "voice");
   redirect(`/app/practice/${sessionId}`);
 }
 

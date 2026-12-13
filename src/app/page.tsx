@@ -561,7 +561,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                       <div className="flex items-baseline justify-between rounded-xl border border-border bg-canvas-elevated px-4 py-3.5">
                         <div>
                           <p className="text-sm font-medium text-foreground">
-                            5-min live voice call + scorecard
+                            7-min live voice call + scorecard
                           </p>
                           <p className="text-xs text-muted-foreground">
                             Two-way spoken conversation with live transcript &amp; scoring

@@ -2,7 +2,7 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
-import { toDraft, type Criterion, type Difficulty } from "./personas";
+import { isVoice, toDraft, type Criterion, type Difficulty, type Voice } from "./personas";
 import type { ChatMessage, CriterionScore, Scorecard, SessionStatus } from "./practice";
 import { cleanText } from "./scoring-core";
 
@@ -109,6 +109,7 @@ export type PersonaSummary = {
 export type Persona = PersonaSummary & {
   briefing: string;
   rubric: Criterion[];
+  voice: Voice;
 };
 
 export type Assignment = {
@@ -163,12 +164,17 @@ export async function getPersona(user: CurrentUser, id: string): Promise<Persona
   if (!isUuid(id)) return null;
   const { data, error } = await clientAs(user)
     .from("personas")
-    .select(`${SUMMARY_COLUMNS}, briefing, rubric`)
+    .select(`${SUMMARY_COLUMNS}, briefing, rubric, voice`)
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not load persona: ${error.code ?? ""} ${error.message}`);
   if (!data) return null;
-  return { ...toSummary(data), briefing: data.briefing, rubric: toDraft({ rubric: data.rubric }).rubric };
+  return {
+    ...toSummary(data),
+    briefing: data.briefing,
+    rubric: toDraft({ rubric: data.rubric }).rubric,
+    voice: isVoice(data.voice) ? data.voice : "tiffany",
+  };
 }
 
 /** The hidden instructions. Row level security returns them to the company's admins only. */
@@ -243,6 +249,7 @@ export type PracticeSession = {
   replies: number;
   startedAt: string;
   endedAt: string | null;
+  relayStartedAt: string | null; // voice: when the call connected
 };
 
 export type SessionSummary = PracticeSession & {
@@ -250,7 +257,8 @@ export type SessionSummary = PracticeSession & {
   personaTitle: string | null;
 };
 
-const SESSION_COLUMNS = "id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at";
+const SESSION_COLUMNS =
+  "id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at";
 
 type SessionRow = {
   id: string;
@@ -262,6 +270,7 @@ type SessionRow = {
   replies: number;
   started_at: string;
   ended_at: string | null;
+  relay_started_at: string | null;
 };
 
 function toSession(s: SessionRow): PracticeSession {
@@ -275,6 +284,7 @@ function toSession(s: SessionRow): PracticeSession {
     replies: s.replies,
     startedAt: s.started_at,
     endedAt: s.ended_at,
+    relayStartedAt: s.relay_started_at,
   };
 }
 

@@ -279,6 +279,7 @@ export type Database = {
           rubric: Json
           title: string
           updated_at: string
+          voice: string
         }
         Insert: {
           archived_at?: string | null
@@ -293,6 +294,7 @@ export type Database = {
           rubric: Json
           title: string
           updated_at?: string
+          voice?: string
         }
         Update: {
           archived_at?: string | null
@@ -307,6 +309,7 @@ export type Database = {
           rubric?: Json
           title?: string
           updated_at?: string
+          voice?: string
         }
         Relationships: [
           {
@@ -326,9 +329,11 @@ export type Database = {
           id: string
           mode: string
           persona_id: string
+          relay_started_at: string | null
           replies: number
           started_at: string
           status: string
+          voice_seconds: number | null
         }
         Insert: {
           company_id: string
@@ -337,9 +342,11 @@ export type Database = {
           id?: string
           mode?: string
           persona_id: string
+          relay_started_at?: string | null
           replies?: number
           started_at?: string
           status?: string
+          voice_seconds?: number | null
         }
         Update: {
           company_id?: string
@@ -348,9 +355,11 @@ export type Database = {
           id?: string
           mode?: string
           persona_id?: string
+          relay_started_at?: string | null
           replies?: number
           started_at?: string
           status?: string
+          voice_seconds?: number | null
         }
         Relationships: [
           {
@@ -423,6 +432,35 @@ export type Database = {
           },
         ]
       }
+      voice_tickets: {
+        Row: {
+          expires_at: string
+          session_id: string
+          ticket_hash: string
+          used_at: string | null
+        }
+        Insert: {
+          expires_at: string
+          session_id: string
+          ticket_hash: string
+          used_at?: string | null
+        }
+        Update: {
+          expires_at?: string
+          session_id?: string
+          ticket_hash?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_tickets_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "practice_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -437,19 +475,34 @@ export type Database = {
           is_valid: boolean
         }[]
       }
-      save_persona: {
-        Args: {
-          p_briefing: string
-          p_difficulty: string
-          p_id: string
-          p_instructions: string
-          p_persona_name: string
-          p_persona_role: string
-          p_rubric: Json
-          p_title: string
-        }
-        Returns: string
-      }
+      save_persona:
+        | {
+            Args: {
+              p_briefing: string
+              p_difficulty: string
+              p_id: string
+              p_instructions: string
+              p_persona_name: string
+              p_persona_role: string
+              p_rubric: Json
+              p_title: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_briefing: string
+              p_difficulty: string
+              p_id: string
+              p_instructions: string
+              p_persona_name: string
+              p_persona_role: string
+              p_rubric: Json
+              p_title: string
+              p_voice: string
+            }
+            Returns: string
+          }
       use_ai_quota: { Args: { p_kind: string }; Returns: boolean }
     }
     Enums: {
