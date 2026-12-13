@@ -7,6 +7,7 @@ import type { FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VoiceWave } from "@/components/ui/loader";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DIFFICULTIES,
@@ -142,8 +143,17 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
           </p>
         ) : null}
         <div>
-          <Button type="submit" size="lg" disabled={saving}>
-            {saving ? "Saving…" : id ? "Save changes" : "Save persona"}
+          <Button type="submit" size="lg" disabled={saving} aria-busy={saving}>
+            {saving ? (
+              <>
+                <VoiceWave size="xs" />
+                Saving…
+              </>
+            ) : id ? (
+              "Save changes"
+            ) : (
+              "Save persona"
+            )}
           </Button>
         </div>
       </form>
@@ -191,8 +201,15 @@ function AiDraftPanel({ onDraft }: { onDraft: (d: PersonaDraft) => void }) {
         onChange={(e) => setBrief(e.target.value)}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={run} disabled={pending || brief.trim().length < 10}>
-          {pending ? "Drafting… (about 15 seconds)" : "Draft with AI"}
+        <Button type="button" onClick={run} disabled={pending || brief.trim().length < 10} aria-busy={pending}>
+          {pending ? (
+            <>
+              <VoiceWave size="xs" />
+              Drafting… (about 15 seconds)
+            </>
+          ) : (
+            "Draft with AI"
+          )}
         </Button>
         {done ? (
           <p role="status" className="text-sm text-muted-foreground">

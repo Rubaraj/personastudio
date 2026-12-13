@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VoiceWave } from "@/components/ui/loader";
 
 const initial: FormState = {};
 
@@ -76,8 +77,17 @@ export function SignUpForm({ invite }: { invite?: string }) {
         />
       )}
       <Message state={state} />
-      <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Creating your account…" : invite ? "Create account and join" : "Create account"}
+      <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
+        {pending ? (
+          <>
+            <VoiceWave size="xs" />
+            Creating your account…
+          </>
+        ) : invite ? (
+          "Create account and join"
+        ) : (
+          "Create account"
+        )}
       </Button>
     </form>
   );
@@ -102,8 +112,17 @@ export function SignInForm({ invite }: { invite?: string }) {
         <Input id="password" name="password" type="password" autoComplete="current-password" required />
       </div>
       <Message state={state} />
-      <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Signing in…" : invite ? "Sign in and join" : "Sign in"}
+      <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
+        {pending ? (
+          <>
+            <VoiceWave size="xs" />
+            Signing in…
+          </>
+        ) : invite ? (
+          "Sign in and join"
+        ) : (
+          "Sign in"
+        )}
       </Button>
     </form>
   );
@@ -123,8 +142,15 @@ export function ForgotPasswordForm() {
     <form action={action} className="grid gap-4">
       <Field id="email" label="Email" type="email" autoComplete="email" required />
       <Message state={state} />
-      <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Sending…" : "Email me a reset link"}
+      <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
+        {pending ? (
+          <>
+            <VoiceWave size="xs" />
+            Sending…
+          </>
+        ) : (
+          "Email me a reset link"
+        )}
       </Button>
     </form>
   );
@@ -153,8 +179,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
         minLength={8}
       />
       <Message state={state} />
-      <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Saving…" : "Save new password"}
+      <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
+        {pending ? (
+          <>
+            <VoiceWave size="xs" />
+            Saving…
+          </>
+        ) : (
+          "Save new password"
+        )}
       </Button>
     </form>
   );
@@ -173,8 +206,15 @@ export function CreateCompanyForm() {
         maxLength={80}
       />
       <Message state={state} />
-      <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Creating…" : "Create company"}
+      <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
+        {pending ? (
+          <>
+            <VoiceWave size="xs" />
+            Creating…
+          </>
+        ) : (
+          "Create company"
+        )}
       </Button>
     </form>
   );
@@ -186,8 +226,15 @@ export function JoinForm({ invite, companyName }: { invite: string; companyName:
     <form action={action} className="grid gap-4">
       <input type="hidden" name="invite" value={invite} />
       <Message state={state} />
-      <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Joining…" : `Join ${companyName}`}
+      <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
+        {pending ? (
+          <>
+            <VoiceWave size="xs" />
+            Joining…
+          </>
+        ) : (
+          `Join ${companyName}`
+        )}
       </Button>
     </form>
   );
@@ -197,8 +244,15 @@ export function NewInviteButton() {
   const [state, action, pending] = useActionState(createInvite, initial);
   return (
     <form action={action} className="grid gap-2">
-      <Button type="submit" variant="outline" disabled={pending}>
-        {pending ? "Creating…" : "Create invite link"}
+      <Button type="submit" variant="outline" disabled={pending} aria-busy={pending}>
+        {pending ? (
+          <>
+            <VoiceWave size="xs" />
+            Creating…
+          </>
+        ) : (
+          "Create invite link"
+        )}
       </Button>
       <Message state={state} />
     </form>

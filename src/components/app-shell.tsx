@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { signOut } from "@/app/actions";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
+import { BrandLoader } from "@/components/ui/loader";
 
 /** The signed-in frame: header with sign-out, a back link, and the page's content. */
 export function AppShell({ children, back = true }: { children: React.ReactNode; back?: boolean }) {
@@ -22,7 +23,7 @@ export function AppShell({ children, back = true }: { children: React.ReactNode;
           </Link>
         ) : null}
         <div className="mt-4">
-          <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>{children}</Suspense>
+          <Suspense fallback={<BrandLoader label="Loading workspace…" />}>{children}</Suspense>
         </div>
       </main>
     </>

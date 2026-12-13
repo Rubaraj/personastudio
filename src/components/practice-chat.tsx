@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { EndPracticeButton } from "@/components/practice-buttons";
 import { MessageBubble } from "@/components/transcript";
 import { Button } from "@/components/ui/button";
+import { VoiceWave } from "@/components/ui/loader";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_EMPLOYEE_CHARS, MAX_REPLIES, type ChatMessage, type TurnEvent } from "@/lib/practice";
 
@@ -168,8 +169,15 @@ export function PracticeChat({
               <span className="hidden sm:inline"> · Enter to send</span>
               {draft.length > MAX_EMPLOYEE_CHARS - 100 ? ` · ${MAX_EMPLOYEE_CHARS - draft.length} characters left` : ""}
             </span>
-            <Button type="submit" className="h-10 px-4 sm:h-8 sm:px-2.5" disabled={busy || !draft.trim()}>
-              {busy ? "Waiting…" : "Send"}
+            <Button type="submit" className="h-10 px-4 sm:h-8 sm:px-2.5" disabled={busy || !draft.trim()} aria-busy={busy}>
+              {busy ? (
+                <>
+                  <VoiceWave size="xs" />
+                  Waiting…
+                </>
+              ) : (
+                "Send"
+              )}
             </Button>
           </div>
         </form>

@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardSkeleton } from "@/components/ui/loader";
 import {
   getMembership,
   listActiveInvites,
@@ -37,7 +38,7 @@ export default function AppPage({ searchParams }: PageProps<"/app">) {
         </form>
       </SiteHeader>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
-        <Suspense fallback={<p className="text-muted-foreground">Loading your dashboard…</p>}>
+        <Suspense fallback={<DashboardSkeleton />}>
           <Dashboard searchParams={searchParams} />
         </Suspense>
       </main>

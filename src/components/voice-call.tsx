@@ -6,6 +6,7 @@ import { endPractice } from "@/app/practice-actions";
 import { EndPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { MessageBubble } from "@/components/transcript";
 import { Button } from "@/components/ui/button";
+import { VoiceWave } from "@/components/ui/loader";
 import {
   type Microphone,
   isSoftwareInput,
@@ -438,18 +439,22 @@ export function VoiceCall({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
         <div className="flex items-center gap-3">
-          <span
-            className={
-              live
-                ? "relative flex size-3 rounded-full bg-emerald-500"
-                : "relative flex size-3 rounded-full bg-muted-foreground/40"
-            }
-            aria-hidden
-          >
-            {live && personaTalking ? (
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            ) : null}
-          </span>
+          {phase === "connecting" || (phase === "ended" && (finishing || spoke)) ? (
+            <VoiceWave size="md" tone="brand" />
+          ) : (
+            <span
+              className={
+                live
+                  ? "relative flex size-3 rounded-full bg-emerald-500"
+                  : "relative flex size-3 rounded-full bg-muted-foreground/40"
+              }
+              aria-hidden
+            >
+              {live && personaTalking ? (
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              ) : null}
+            </span>
+          )}
           <div>
             <p className="font-medium">
               {phase === "idle" && (callOver ? "Call ended" : `Ready to call ${personaName}`)}

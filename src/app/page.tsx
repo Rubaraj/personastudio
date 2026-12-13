@@ -18,11 +18,12 @@ import {
   Users,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { DemoSubmitButton } from "@/components/landing/demo-button";
 import { MobileNav } from "@/components/landing/mobile-nav";
 import { ScenarioShowcase } from "@/components/landing/scenario-showcase";
 import { OAuthLanding } from "@/components/oauth-landing";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
 const STEPS = [
@@ -257,12 +258,11 @@ export default function Home({ searchParams }: PageProps<"/">) {
                         team members.
                       </p>
                     </div>
-                    <form action="/api/demo/admin" method="post" className="mt-3.5">
-                      <Button type="submit" className="h-10 w-full rounded-lg sm:h-9">
-                        Try as Admin
-                        <ArrowRight className="ml-1 size-3.5" />
-                      </Button>
-                    </form>
+                    <DemoSubmitButton
+                      action="/api/demo/admin"
+                      label="Try as Admin"
+                      busyLabel="Opening Admin demo…"
+                    />
                   </div>
 
                   <div className="flex flex-col justify-between rounded-xl border border-border bg-canvas-elevated p-4">
@@ -273,16 +273,13 @@ export default function Home({ searchParams }: PageProps<"/">) {
                         the practice library.
                       </p>
                     </div>
-                    <form action="/api/demo/employee" method="post" className="mt-3.5">
-                      <Button
-                        type="submit"
-                        variant="outline"
-                        className="h-10 w-full rounded-lg bg-canvas hover:bg-canvas-subtle sm:h-9"
-                      >
-                        Try as Employee
-                        <ArrowRight className="ml-1 size-3.5" />
-                      </Button>
-                    </form>
+                    <DemoSubmitButton
+                      action="/api/demo/employee"
+                      label="Try as Employee"
+                      busyLabel="Opening Employee demo…"
+                      variant="outline"
+                      className="bg-canvas hover:bg-canvas-subtle"
+                    />
                   </div>
                 </div>
               </div>

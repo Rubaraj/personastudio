@@ -6,6 +6,7 @@ import type { FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VoiceWave } from "@/components/ui/loader";
 
 const initial: FormState = {};
 
@@ -49,8 +50,15 @@ export function AssignForm({ personaId, people }: { personaId: string; people: A
         </p>
       ) : null}
       <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Assigning…" : "Assign"}
+        <Button type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? (
+            <>
+              <VoiceWave size="xs" />
+              Assigning…
+            </>
+          ) : (
+            "Assign"
+          )}
         </Button>
       </div>
     </form>
