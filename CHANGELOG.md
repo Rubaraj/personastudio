@@ -8,6 +8,10 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 3: Text practice and scorecards
 
+### 2026-12-13: Fairer scorer live, plus two display fixes
+- **Checked on production:** a short chat with Marcus (one discovery question, then a pitch) scored Discovery 3/5 and quoted the question. That's the fix from PR #8 working on the live site.
+- **Fixed:** that same scorecard's summary started with a stray ":", and showed "didn\u2019t" instead of "didn't". The AI sometimes sends special characters as codes; scorecard text is now cleaned up before it's saved.
+
 ### 2026-12-12: Fairer, more accurate scorecards
 - **The problem:** on preview, Marcus's scorecard said the employee "jumped straight into a pitch without asking any open questions". But their first line was an open question. Three of the four scores also came with no quotes at all.
 - **The fix:** the coach now works like a real one. For each skill it first finds the employee's lines that matter, then writes feedback about those lines, and only then gives the score. It may not say something didn't happen when a line shows it did. Doing something once, when the skill needs it throughout, earns a 3, not a 5. The employee's lines are numbered so none get skipped.
