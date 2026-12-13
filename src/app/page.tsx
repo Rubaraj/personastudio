@@ -46,7 +46,7 @@ const STEPS = [
     number: "03",
     title: "Coach with quotes, not gut feel.",
     description:
-      "Every session ends with an objective scorecard tied directly to your rubric. Employees see exact lines they spoke as evidence plus concrete next-step tips, while managers track readiness across the team.",
+      "Every session ends with an evidence-based scorecard tied directly to your rubric. Employees see exact lines they spoke as evidence plus concrete next-step tips, while managers track readiness across the team.",
     tag: "Evidence Scorecards",
     icon: MessageSquareQuote,
   },
@@ -444,7 +444,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal" />
                     <span>
                       <strong className="font-semibold text-foreground">Consistent, auditable coaching:</strong>{" "}
-                      both live voice calls and text practice sessions are recorded and graded
+                      both live voice calls and text practice sessions are transcribed and graded
                       against the same standard, giving managers a clear view of team readiness.
                     </span>
                   </li>

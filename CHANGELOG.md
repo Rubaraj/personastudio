@@ -8,6 +8,12 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 3: Text practice and scorecards
 
+### 2026-12-13: Light and dark mode, and a phone-friendly layout (PR #7)
+- **Light and dark mode:** every page follows the device's setting, and a moon/sun button in the header switches it. Pages load straight into the right theme, with no white flash. The logo changes colour to match.
+- **Phones:** tighter spacing and bigger buttons and fields to tap. The admin's results table becomes a simple list. The chat box scrolls in place and stays on the newest message. The landing page has a menu.
+- **Plainer landing page:** technical terms replaced with everyday ones, and a new hero illustration.
+- **Two honest-wording fixes:** "an objective scorecard" is now "an evidence-based scorecard", because an AI's judgement isn't objective. Voice calls are "transcribed", not "recorded", because no audio is stored.
+
 ### 2026-12-13: Fairer scorer live, plus two display fixes
 - **Checked on production:** a short chat with Marcus (one discovery question, then a pitch) scored Discovery 3/5 and quoted the question. That's the fix from PR #8 working on the live site.
 - **Fixed:** that same scorecard's summary started with a stray ":", and showed "didn\u2019t" instead of "didn't". The AI sometimes sends special characters as codes; scorecard text is now cleaned up before it's saved.
