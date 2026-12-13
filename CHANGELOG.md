@@ -12,6 +12,8 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 - **Light and dark mode:** every page follows the device's setting, and a moon/sun button in the header switches it. Pages load straight into the right theme, with no white flash. The logo changes colour to match.
 - **Phones:** tighter spacing and bigger buttons and fields to tap. The admin's results table becomes a simple list. The chat box scrolls in place and stays on the newest message. The landing page has a menu.
 - **Plainer landing page:** technical terms replaced with everyday ones, and a new hero illustration.
+- **Checked on production** in light and dark, at desktop and phone width: landing page, dashboard, scorecard and persona page all read well.
+- **Older scorecards tidied too:** scorecards saved before yesterday's text fix still showed the stray ":" and "didn\u2019t". The same clean-up now also runs when a scorecard is shown, so they read properly without changing any stored data.
 - **Two honest-wording fixes:** "an objective scorecard" is now "an evidence-based scorecard", because an AI's judgement isn't objective. Voice calls are "transcribed", not "recorded", because no audio is stored.
 
 ### 2026-12-13: Fairer scorer live, plus two display fixes

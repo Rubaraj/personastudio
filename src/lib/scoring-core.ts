@@ -107,13 +107,16 @@ function plain(text: string) {
  * Text from the model, tidied for display. It sometimes sends characters as escape codes
  * ("didn\\u2019t") or starts with stray punctuation (": You asked...").
  */
-function str(value: unknown, max: number) {
-  if (typeof value !== "string") return "";
+export function cleanText(value: string) {
   return value
     .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/^[\s:;,.\-–—]+/, "")
-    .trim()
-    .slice(0, max);
+    .trim();
+}
+
+function str(value: unknown, max: number) {
+  if (typeof value !== "string") return "";
+  return cleanText(value).slice(0, max);
 }
 
 export function scoringPrompt(input: ScoringInput) {

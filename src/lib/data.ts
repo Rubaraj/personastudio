@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
 import { toDraft, type Criterion, type Difficulty } from "./personas";
 import type { ChatMessage, CriterionScore, Scorecard, SessionStatus } from "./practice";
+import { cleanText } from "./scoring-core";
 
 export type Role = "admin" | "employee";
 
@@ -309,11 +310,14 @@ export async function getScorecard(user: CurrentUser, sessionId: string): Promis
     .maybeSingle();
   if (error) throw new Error(`Could not load the scorecard: ${error.code ?? ""} ${error.message}`);
   if (!data) return null;
+  // Clean the text on the way out too, so scorecards saved before the clean-up on save
+  // (Dec 13, 2026) also read properly.
+  const criteria = (Array.isArray(data.criteria) ? data.criteria : []) as CriterionScore[];
   return {
     overallPct: data.overall_pct,
-    criteria: (Array.isArray(data.criteria) ? data.criteria : []) as CriterionScore[],
-    summary: data.summary,
-    tips: (Array.isArray(data.tips) ? data.tips : []) as string[],
+    criteria: criteria.map((c) => ({ ...c, feedback: cleanText(c.feedback ?? "") })),
+    summary: cleanText(data.summary),
+    tips: ((Array.isArray(data.tips) ? data.tips : []) as string[]).map(cleanText),
     createdAt: data.created_at,
   };
 }
