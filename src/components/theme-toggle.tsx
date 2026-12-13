@@ -17,7 +17,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       onClick={toggleTheme}
       aria-label="Toggle light and dark theme"
       title="Toggle light and dark theme"
-      className={cn("text-muted-foreground hover:text-foreground", className)}
+      className={cn("size-9 text-muted-foreground hover:text-foreground sm:size-7", className)}
     >
       <Moon className="size-4 dark:hidden" aria-hidden="true" />
       <Sun className="hidden size-4 dark:block" aria-hidden="true" />

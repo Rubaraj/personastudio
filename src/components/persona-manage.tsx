@@ -27,11 +27,11 @@ export function AssignForm({ personaId, people }: { personaId: string; people: A
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">People</legend>
         {people.map((p) => (
-          <label key={p.userId} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="employeeId" value={p.userId} className="size-4 accent-primary" />
-            <span className="truncate">{p.label}</span>
-            {p.role === "admin" ? <span className="text-xs text-muted-foreground">(admin)</span> : null}
-            {p.assigned ? <span className="text-xs text-muted-foreground">· already assigned</span> : null}
+          <label key={p.userId} className="flex min-h-10 items-center gap-2.5 py-1 text-sm sm:min-h-0">
+            <input type="checkbox" name="employeeId" value={p.userId} className="size-4 shrink-0 accent-primary" />
+            <span className="min-w-0 truncate">{p.label}</span>
+            {p.role === "admin" ? <span className="shrink-0 text-xs text-muted-foreground">(admin)</span> : null}
+            {p.assigned ? <span className="shrink-0 text-xs text-muted-foreground">· assigned</span> : null}
           </label>
         ))}
       </fieldset>

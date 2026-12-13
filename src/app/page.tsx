@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { MobileNav } from "@/components/landing/mobile-nav";
 import { ScenarioShowcase } from "@/components/landing/scenario-showcase";
 import { OAuthLanding } from "@/components/oauth-landing";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -79,9 +80,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
       {/* Sticky commercial navigation */}
       <header className="sticky top-0 z-40 border-b border-border bg-canvas/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
-            <BrandMark />
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/" className="inline-flex shrink-0 items-center gap-2 font-semibold tracking-tight sm:gap-2.5">
+            <BrandMark className="size-7 sm:size-8" />
             <span className="text-[15px]">PersonaStudio</span>
           </Link>
 
@@ -103,13 +104,13 @@ export default function Home({ searchParams }: PageProps<"/">) {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle />
             <Link
               href="/signin"
               className={cn(
                 buttonVariants({ variant: "ghost", size: "sm" }),
-                "text-muted-foreground hover:text-foreground",
+                "hidden text-muted-foreground hover:text-foreground sm:inline-flex",
               )}
             >
               Sign in
@@ -118,11 +119,12 @@ export default function Home({ searchParams }: PageProps<"/">) {
               href="/signup"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "px-3.5",
+                "hidden px-3.5 sm:inline-flex",
               )}
             >
               Create company
             </Link>
+            <MobileNav />
           </div>
         </div>
       </header>
@@ -135,32 +137,32 @@ export default function Home({ searchParams }: PageProps<"/">) {
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(217,93,57,0.08),transparent_42%),radial-gradient(circle_at_88%_20%,rgba(15,118,110,0.07),transparent_38%)] dark:bg-[radial-gradient(circle_at_15%_15%,rgba(226,106,70,0.14),transparent_44%),radial-gradient(circle_at_88%_20%,rgba(45,212,191,0.10),transparent_40%)]"
           />
 
-          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-24">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-24">
             <div className="lg:col-span-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-border bg-canvas-elevated/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs">
-                <span className="size-2 rounded-full bg-brand" />
+                <span className="size-2 shrink-0 rounded-full bg-brand" />
                 Live Voice-to-Voice &amp; Text Roleplay for Teams
               </div>
 
-              <h1 className="mt-6 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[3.1rem] lg:leading-[1.08]">
+              <h1 className="mt-5 text-[2.15rem] leading-[1.08] font-semibold tracking-tight text-foreground sm:mt-6 sm:text-5xl lg:text-[3.1rem]">
                 Rehearse the hard talks.
                 <br />
                 <span className="text-brand">Own the real ones.</span>
               </h1>
 
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg">
                 Make every employee&apos;s first high-stakes call feel like their fiftieth. Describe
                 a workplace scenario and PersonaStudio drafts a lifelike AI persona in 15 seconds —
                 employees speak aloud and the AI talks back in real time (or practice by text),
                 ending every call with a quote-backed scorecard.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center">
                 <Link
                   href="/signup"
                   className={cn(
                     buttonVariants({ size: "lg" }),
-                    "h-11 rounded-xl px-5 text-sm font-medium shadow-sm",
+                    "h-11 w-full rounded-xl px-5 text-sm font-medium shadow-sm sm:w-auto",
                   )}
                 >
                   Create your company
@@ -170,29 +172,29 @@ export default function Home({ searchParams }: PageProps<"/">) {
                   href="#demo"
                   className={cn(
                     buttonVariants({ variant: "outline", size: "lg" }),
-                    "h-11 rounded-xl bg-canvas-elevated px-5 text-sm font-medium text-foreground hover:bg-canvas-subtle",
+                    "h-11 w-full rounded-xl bg-canvas-elevated px-5 text-sm font-medium text-foreground hover:bg-canvas-subtle sm:w-auto",
                   )}
                 >
                   Try the live demo
                 </a>
               </div>
 
-              <dl className="mt-9 grid max-w-lg grid-cols-3 gap-4 border-t border-border pt-6">
+              <dl className="mt-8 grid max-w-lg grid-cols-2 gap-x-5 gap-y-4 border-t border-border pt-6 sm:mt-9 sm:grid-cols-3 sm:gap-4">
                 <div>
                   <dt className="text-xs text-muted-foreground">Persona setup</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-foreground">
+                  <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-foreground">
                     ~15 sec
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Text / Voice cost</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-foreground">
+                  <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-foreground">
                     $0.01 / $0.07
                   </dd>
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <dt className="text-xs text-muted-foreground">Workspace privacy</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-teal">
+                  <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-teal">
                     Private per team
                   </dd>
                 </div>
@@ -205,7 +207,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                 <div className="relative bg-[#FAF9F6] p-2 sm:p-3 dark:bg-[#EFECE4]">
                   <Image
                     src="/illustrations/hero-roleplay.jpg"
-                    alt="Editorial illustration of an employee wearing a headset practicing a live conversation across voice waveforms with an expressive AI roleplay persona"
+                    alt="Editorial illustration of an employee wearing a headset on a rehearsal stage speaking across flowing voice waves to three illuminated geometric-mesh AI workplace personas"
                     width={1344}
                     height={756}
                     priority
@@ -228,9 +230,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* Zero-friction live demo band */}
-        <section id="demo" className="scroll-mt-20 border-b border-border bg-canvas-elevated py-14">
-          <div className="mx-auto max-w-6xl px-6">
-            <div className="rounded-2xl border border-border bg-canvas p-6 sm:p-8">
+        <section id="demo" className="scroll-mt-20 border-b border-border bg-canvas-elevated py-12 sm:py-14">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="rounded-2xl border border-border bg-canvas p-5 sm:p-8">
               <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                 <div className="max-w-xl">
                   <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-text">
@@ -256,7 +258,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                       </p>
                     </div>
                     <form action="/api/demo/admin" method="post" className="mt-3.5">
-                      <Button type="submit" className="h-9 w-full rounded-lg">
+                      <Button type="submit" className="h-10 w-full rounded-lg sm:h-9">
                         Try as Admin
                         <ArrowRight className="ml-1 size-3.5" />
                       </Button>
@@ -275,7 +277,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                       <Button
                         type="submit"
                         variant="outline"
-                        className="h-9 w-full rounded-lg bg-canvas hover:bg-canvas-subtle"
+                        className="h-10 w-full rounded-lg bg-canvas hover:bg-canvas-subtle sm:h-9"
                       >
                         Try as Employee
                         <ArrowRight className="ml-1 size-3.5" />
@@ -293,8 +295,8 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* How it works: 3-step core loop */}
-        <section id="how-it-works" className="scroll-mt-20 border-b border-border py-20">
-          <div className="mx-auto max-w-6xl px-6">
+        <section id="how-it-works" className="scroll-mt-20 border-b border-border py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-wider text-brand-text">
                 How PersonaStudio works
@@ -344,8 +346,8 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* Feature deep-dives with bespoke editorial illustrations */}
-        <section className="border-b border-border bg-canvas-elevated py-20">
-          <div className="mx-auto max-w-6xl space-y-24 px-6">
+        <section className="border-b border-border bg-canvas-elevated py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl space-y-16 px-4 sm:space-y-24 sm:px-6">
             {/* Deep-Dive 1: Two-sided personas */}
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="lg:col-span-6">
@@ -466,8 +468,8 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* Interactive scenario showcase */}
-        <section id="scenarios" className="scroll-mt-20 border-b border-border py-20">
-          <div className="mx-auto max-w-6xl px-6">
+        <section id="scenarios" className="scroll-mt-20 border-b border-border py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-wider text-brand-text">
                 Interactive preview
@@ -490,8 +492,8 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* Commercial scale: Who it's for + Unit economics */}
-        <section id="economics" className="scroll-mt-20 border-b border-border bg-canvas-elevated py-20">
-          <div className="mx-auto max-w-6xl px-6">
+        <section id="economics" className="scroll-mt-20 border-b border-border bg-canvas-elevated py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="grid gap-12 lg:grid-cols-12">
               {/* Teams */}
               <div className="lg:col-span-7">
@@ -597,7 +599,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
       {/* Footer */}
       <footer className="bg-canvas">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-6 py-10 sm:flex-row sm:items-center">
+        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6">
           <div>
             <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
               <BrandMark className="size-7" />
@@ -608,18 +610,18 @@ export default function Home({ searchParams }: PageProps<"/">) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-muted-foreground">
-            <Link href="/signin" className="hover:text-foreground">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-medium text-muted-foreground">
+            <Link href="/signin" className="py-2 hover:text-foreground">
               Sign in
             </Link>
-            <Link href="/signup" className="hover:text-foreground">
+            <Link href="/signup" className="py-2 hover:text-foreground">
               Get started
             </Link>
             <a
               href="https://github.com/Rubaraj/personastudio"
               target="_blank"
               rel="noreferrer"
-              className="hover:text-foreground"
+              className="py-2 hover:text-foreground"
             >
               GitHub (MIT)
             </a>

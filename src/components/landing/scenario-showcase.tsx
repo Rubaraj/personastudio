@@ -214,10 +214,10 @@ export function ScenarioShowcase() {
               type="button"
               onClick={() => setSelectedId(item.id)}
               className={cn(
-                "flex flex-col items-start gap-1.5 border-b-2 px-5 py-4 text-left transition-colors sm:border-r sm:border-r-border sm:last:border-r-0",
+                "flex flex-col items-start gap-1.5 border-b border-border border-l-3 px-4 py-3.5 text-left transition-colors last:border-b-0 sm:border-b-2 sm:border-l-0 sm:border-r sm:border-r-border sm:px-5 sm:py-4 sm:last:border-b-2 sm:last:border-r-0",
                 active
-                  ? "border-b-brand bg-canvas-elevated"
-                  : "border-b-transparent text-muted-foreground hover:bg-canvas-subtle hover:text-foreground",
+                  ? "border-l-brand bg-canvas-elevated sm:border-b-brand"
+                  : "border-l-transparent text-muted-foreground hover:bg-canvas-subtle hover:text-foreground sm:border-b-transparent",
               )}
             >
               <div className="flex w-full items-center justify-between gap-2">
@@ -235,7 +235,7 @@ export function ScenarioShowcase() {
                 </span>
               </div>
               <span className="text-sm font-semibold text-foreground">{item.title}</span>
-              <span className="line-clamp-1 text-xs text-muted-foreground">
+              <span className="text-xs leading-snug text-muted-foreground sm:line-clamp-1">
                 {item.personaName} · {item.personaRole}
               </span>
             </button>
@@ -244,22 +244,27 @@ export function ScenarioShowcase() {
       </div>
 
       {/* Perspective switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5 sm:px-7">
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Persona perspective">
+      <div className="flex flex-col gap-3 border-b border-border px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-7">
+        <div
+          className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2"
+          role="tablist"
+          aria-label="Persona perspective"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={viewTab === "employee"}
             onClick={() => setViewTab("employee")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3",
               viewTab === "employee"
                 ? "bg-primary text-primary-foreground"
                 : "bg-canvas-subtle text-muted-foreground hover:text-foreground",
             )}
           >
-            <Eye className="size-3.5" />
-            Employee Briefing
+            <Eye className="size-3.5 shrink-0" />
+            <span className="sm:hidden">Briefing</span>
+            <span className="hidden sm:inline">Employee Briefing</span>
           </button>
           <button
             type="button"
@@ -267,14 +272,15 @@ export function ScenarioShowcase() {
             aria-selected={viewTab === "hidden"}
             onClick={() => setViewTab("hidden")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3",
               viewTab === "hidden"
                 ? "bg-brand text-white"
                 : "bg-canvas-subtle text-muted-foreground hover:text-foreground",
             )}
           >
-            <Lock className="size-3.5" />
-            Hidden AI Instructions (Admin Only)
+            <Lock className="size-3.5 shrink-0" />
+            <span className="sm:hidden">Hidden AI</span>
+            <span className="hidden sm:inline">Hidden AI Instructions (Admin Only)</span>
           </button>
           <button
             type="button"
@@ -282,25 +288,26 @@ export function ScenarioShowcase() {
             aria-selected={viewTab === "scorecard"}
             onClick={() => setViewTab("scorecard")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3",
               viewTab === "scorecard"
                 ? "bg-teal text-white dark:text-[#0B1716]"
                 : "bg-canvas-subtle text-muted-foreground hover:text-foreground",
             )}
           >
-            <MessageSquareQuote className="size-3.5" />
-            Sample Scorecard
+            <MessageSquareQuote className="size-3.5 shrink-0" />
+            <span className="sm:hidden">Scorecard</span>
+            <span className="hidden sm:inline">Sample Scorecard</span>
           </button>
         </div>
 
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Sparkles className="size-3.5 text-brand" />
+          <Sparkles className="size-3.5 shrink-0 text-brand" />
           Illustrative examples · Live demo keeps its own twists a surprise
         </span>
       </div>
 
       {/* Tab panel content */}
-      <div role="tabpanel" className="p-5 sm:p-7">
+      <div role="tabpanel" className="p-4 sm:p-7">
         {viewTab === "employee" ? (
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-5">
