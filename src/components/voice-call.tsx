@@ -1,14 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Mic, MicOff, PhoneOff } from "lucide-react";
+import { endPractice } from "@/app/practice-actions";
 import { EndPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { MessageBubble } from "@/components/transcript";
 import { Button } from "@/components/ui/button";
+import {
+  type Microphone,
+  isSoftwareInput,
+  listMicrophones,
+  microphoneFor,
+  microphoneProblem,
+  openMicrophone,
+  rememberMicrophone,
+  savedMicrophone,
+} from "@/lib/microphones";
 import type { ChatMessage } from "@/lib/practice";
 
 type Line = { speaker: ChatMessage["speaker"]; text: string };
 type Phase = "idle" | "connecting" | "live" | "ended" | "failed";
+type MicChunk = { pcm: ArrayBuffer; level: number };
 
 type RelayEvent =
   | { type: "ready"; secondsLeft: number }
@@ -16,6 +28,12 @@ type RelayEvent =
   | { type: "clear" }
   | { type: "ended"; reason: "time" | "hangup" | "error" }
   | { type: "error"; message: string };
+
+const selectClass =
+  "h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 sm:h-8 sm:max-w-sm md:text-sm dark:bg-input/30";
+
+/** Below this, a microphone is sending pure silence: almost always a software input. */
+const DEAD_SILENCE = 0.0005;
 
 function clock(seconds: number) {
   const s = Math.max(0, Math.round(seconds));
@@ -31,10 +49,33 @@ function addCaption(lines: Line[], speaker: Line["speaker"], text: string): Line
   return [...lines, { speaker, text: t }];
 }
 
+/** How loud the microphone is, so the employee can see it hears them. */
+function LevelMeter({ level }: { level: number }) {
+  // Square root, so normal speech fills a good part of the bar.
+  const pct = Math.min(100, Math.round(Math.sqrt(level) * 100));
+  return (
+    <div
+      className="h-2 w-full overflow-hidden rounded-full bg-muted sm:max-w-sm"
+      role="meter"
+      aria-label="Microphone level"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+    >
+      <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-100" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
 /**
  * The live voice call with a persona. The microphone goes to our voice relay as 16 kHz
  * audio; the persona's voice comes back as 24 kHz audio and plays from a queue. Captions
  * show both sides. The persona's hidden instructions never reach this page.
+ *
+ * The employee picks and tests the microphone first: the system default is often a
+ * software input that records only silence. One session is one call: hanging up (or the
+ * time running out) scores it, or clears it away if nothing was said. A dropped call can't
+ * be rejoined; the employee gets the score for what they said, or starts a new call.
  */
 export function VoiceCall({
   sessionId,
@@ -42,12 +83,15 @@ export function VoiceCall({
   personaName,
   initialMessages,
   initialSecondsLeft,
+  alreadyStarted,
 }: {
   sessionId: string;
   personaId: string;
   personaName: string;
   initialMessages: ChatMessage[];
   initialSecondsLeft: number;
+  /** The call already connected once (on an earlier visit): it's over. */
+  alreadyStarted: boolean;
 }) {
   const [phase, setPhaseState] = useState<Phase>("idle");
   const phaseRef = useRef<Phase>("idle");
@@ -60,13 +104,24 @@ export function VoiceCall({
   const [muted, setMuted] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [personaTalking, setPersonaTalking] = useState(false);
+  const [mics, setMics] = useState<Microphone[]>([]);
+  const [micId, setMicId] = useState<string | null>(null);
+  const [level, setLevel] = useState(0);
+  const [silent, setSilent] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [finishing, startFinishing] = useTransition();
+  // Set once the call has connected: from then on it can only end, never be joined again.
+  const [callOver, setCallOver] = useState(alreadyStarted);
 
   const ws = useRef<WebSocket | null>(null);
   const audio = useRef<AudioContext | null>(null);
+  const worklet = useRef<AudioWorkletNode | null>(null);
+  const source = useRef<MediaStreamAudioSourceNode | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const playing = useRef<Set<AudioBufferSourceNode>>(new Set());
   const playAt = useRef(0);
   const mutedRef = useRef(false);
+  const quietSince = useRef<number | null>(null);
   const deadline = useRef(0);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -79,6 +134,15 @@ export function VoiceCall({
     const timer = setInterval(() => setSecondsLeft(Math.max(0, (deadline.current - Date.now()) / 1000)), 500);
     return () => clearInterval(timer);
   }, [phase]);
+
+  // Keep the list up to date when a headset is plugged in or out.
+  useEffect(() => {
+    const devices = navigator.mediaDevices;
+    if (!devices?.addEventListener) return;
+    const refresh = () => void listMicrophones().then(setMics).catch(() => {});
+    devices.addEventListener("devicechange", refresh);
+    return () => devices.removeEventListener("devicechange", refresh);
+  }, []);
 
   // Hang up if the employee leaves the page mid-call.
   useEffect(() => {
@@ -110,10 +174,132 @@ export function VoiceCall({
     stopPlayback();
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
+    source.current = null;
+    worklet.current = null;
     if (ws.current && ws.current.readyState <= WebSocket.OPEN) ws.current.close();
     ws.current = null;
     void audio.current?.close().catch(() => {});
     audio.current = null;
+    quietSince.current = null;
+    setLevel(0);
+    setSilent(false);
+    setTesting(false);
+  }
+
+  /** Every 100 ms of microphone audio: send it to the call (if one is open) and update the meter. */
+  function onMicChunk({ pcm, level: peak }: MicChunk) {
+    const socket = ws.current;
+    // Muted: keep sending silence, so the call stays open and the persona waits.
+    if (socket?.readyState === WebSocket.OPEN) socket.send(mutedRef.current ? new ArrayBuffer(pcm.byteLength) : pcm);
+    setLevel(mutedRef.current ? 0 : peak);
+    const now = Date.now();
+    if (peak > DEAD_SILENCE) {
+      quietSince.current = null;
+      setSilent(false);
+    } else if (quietSince.current === null) {
+      quietSince.current = now;
+    } else if (now - quietSince.current > 4000) {
+      setSilent(true);
+    }
+  }
+
+  /**
+   * Sets up the page's audio. Must start inside a click: browsers only let audio play when
+   * it was started by the person, so the context is created before anything is awaited.
+   */
+  async function ensureAudio(): Promise<boolean> {
+    if (audio.current && worklet.current) return true;
+    const ctx = new AudioContext();
+    audio.current = ctx;
+    try {
+      await ctx.audioWorklet.addModule("/mic-worklet.js");
+    } catch {
+      setProblem("This browser can't run voice calls. Try the latest Chrome, Edge or Safari, or practise by text.");
+      return false;
+    }
+    await ctx.resume().catch(() => {});
+    const node = new AudioWorkletNode(ctx, "mic-processor");
+    // The browser only runs audio steps that lead to the speakers. Silenced, so you don't hear yourself.
+    const silence = ctx.createGain();
+    silence.gain.value = 0;
+    node.connect(silence).connect(ctx.destination);
+    node.port.onmessage = (m: MessageEvent<MicChunk>) => onMicChunk(m.data);
+    worklet.current = node;
+    return true;
+  }
+
+  /**
+   * Opens a microphone and connects it, replacing the one in use (this works mid-call).
+   * With no choice made, it starts from the system default and then moves to the
+   * microphone picked before on this device, or off a software input onto a real one.
+   */
+  async function connectMicrophone(wanted: string | null): Promise<boolean> {
+    const ctx = audio.current;
+    const node = worklet.current;
+    if (!ctx || !node) return false;
+
+    let mic: MediaStream;
+    try {
+      mic = await openMicrophone(wanted);
+    } catch (e) {
+      setProblem(microphoneProblem(e));
+      return false;
+    }
+    // Names are only available once the microphone is allowed.
+    const list = await listMicrophones().catch(() => [] as Microphone[]);
+    if (!wanted) {
+      const current = mic.getAudioTracks()[0];
+      const better =
+        savedMicrophone(list) ??
+        (isSoftwareInput(current?.label ?? "") ? list.find((m) => !isSoftwareInput(m.label)) : undefined);
+      if (better && better.id !== microphoneFor(list, current)?.id) {
+        mic.getTracks().forEach((t) => t.stop());
+        try {
+          mic = await openMicrophone(better.id);
+        } catch (e) {
+          setProblem(microphoneProblem(e));
+          return false;
+        }
+      }
+    }
+
+    source.current?.disconnect();
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = mic;
+    source.current = ctx.createMediaStreamSource(mic);
+    source.current.connect(node);
+
+    const track = mic.getAudioTracks()[0];
+    track?.addEventListener("ended", () =>
+      setProblem("Your microphone was disconnected. Plug it back in, or pick another one above."),
+    );
+    setMics(list);
+    setMicId(microphoneFor(list, track)?.id ?? null);
+    quietSince.current = null;
+    setSilent(false);
+    setProblem(null);
+    return true;
+  }
+
+  /** Before the call: open the microphone and show its level, without calling anyone. */
+  async function testMicrophone() {
+    setProblem(null);
+    if (!(await ensureAudio()) || !(await connectMicrophone(micId))) {
+      stopEverything();
+      return;
+    }
+    setTesting(true);
+  }
+
+  async function pickMicrophone(id: string) {
+    const mic = mics.find((m) => m.id === id);
+    if (mic) rememberMicrophone(mic);
+    setMicId(id);
+    setProblem(null);
+    if (!(await ensureAudio())) return;
+    if (await connectMicrophone(id)) {
+      if (phaseRef.current !== "live" && phaseRef.current !== "connecting") setTesting(true);
+    }
   }
 
   function play(pcm: ArrayBuffer) {
@@ -137,8 +323,18 @@ export function VoiceCall({
     };
   }
 
+  /** The call is over: score it (or clear it away if nothing was said). */
+  function finish() {
+    const form = new FormData();
+    form.set("sessionId", sessionId);
+    startFinishing(async () => {
+      await endPractice(form);
+    });
+  }
+
   function onRelay(event: RelayEvent) {
     if (event.type === "ready") {
+      setCallOver(true);
       deadline.current = Date.now() + event.secondsLeft * 1000;
       setSecondsLeft(event.secondsLeft);
       setPhase("live");
@@ -149,10 +345,18 @@ export function VoiceCall({
     } else if (event.type === "ended") {
       // Let the persona's last words finish playing, then hang up.
       const wait = audio.current ? Math.max(0, playAt.current - audio.current.currentTime) * 1000 : 0;
-      setTimeout(() => stopEverything(), wait + 300);
-      if (event.reason === "time") setProblem("That's the 7 minutes. Get your score below.");
-      if (event.reason === "error") setProblem("The call dropped. You can rejoin, or get your score for what you said.");
-      setPhase(event.reason === "error" ? "failed" : "ended");
+      if (event.reason === "error") {
+        setTimeout(() => stopEverything(), wait + 300);
+        setProblem("The call dropped.");
+        setPhase("failed");
+        return;
+      }
+      setPhase("ended");
+      // Give the relay a moment to save the last line, then score.
+      setTimeout(() => {
+        stopEverything();
+        finish();
+      }, Math.max(wait + 300, 1500));
     } else if (event.type === "error") {
       setProblem(event.message);
       setPhase("failed");
@@ -164,44 +368,20 @@ export function VoiceCall({
     setProblem(null);
     setPhase("connecting");
 
-    // 1. The microphone, with the browser's echo cancelling so the persona doesn't hear itself.
-    let mic: MediaStream;
-    try {
-      mic = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-      });
-    } catch (e) {
-      const blocked = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
-      setProblem(
-        blocked
-          ? "Your browser blocked the microphone. Click the microphone or lock icon in the address bar, allow the microphone for this site, then try again."
-          : "We couldn't find a microphone. Plug one in (or check your headset), then try again.",
-      );
-      setPhase("failed");
-      return;
-    }
-    stream.current = mic;
-
-    // 2. Audio: the microphone goes through our worklet; the persona plays from a queue.
-    const ctx = new AudioContext();
-    audio.current = ctx;
-    try {
-      await ctx.audioWorklet.addModule("/mic-worklet.js");
-    } catch {
-      setProblem("This browser can't run voice calls. Try the latest Chrome, Edge or Safari, or practise by text.");
+    // 1. Audio and the microphone (already open if it was tested).
+    if (!(await ensureAudio()) || (!stream.current && !(await connectMicrophone(micId)))) {
       setPhase("failed");
       stopEverything();
       return;
     }
-    const source = ctx.createMediaStreamSource(mic);
-    const worklet = new AudioWorkletNode(ctx, "mic-processor");
-    source.connect(worklet);
+    setTesting(false);
 
-    // 3. A one-time link to the relay (valid for 60 seconds).
+    // 2. A one-time link to the relay (valid for 60 seconds).
     let url: string;
     try {
       const r = await fetch(`/api/practice/${sessionId}/voice-link`, { method: "POST" });
       const body = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (r.status === 409) setCallOver(true);
       if (!r.ok || !body.url) throw new Error(body.error ?? "We couldn't connect the call. Please try again.");
       url = body.url;
     } catch (e) {
@@ -211,6 +391,7 @@ export function VoiceCall({
       return;
     }
 
+    // 3. The call. Microphone audio flows to it from onMicChunk once it's open.
     const socket = new WebSocket(url);
     socket.binaryType = "arraybuffer";
     ws.current = socket;
@@ -226,18 +407,9 @@ export function VoiceCall({
     socket.onclose = () => {
       const p = phaseRef.current;
       if (p !== "connecting" && p !== "live") return;
-      setProblem(
-        p === "connecting"
-          ? "We couldn't connect the call. Please try again in a moment."
-          : "The call dropped. You can rejoin, or get your score for what you said.",
-      );
+      setProblem(p === "connecting" ? "We couldn't connect the call. Please try again in a moment." : "The call dropped.");
       setPhase("failed");
       stopEverything();
-    };
-    worklet.port.onmessage = (m: MessageEvent<ArrayBuffer>) => {
-      if (socket.readyState !== WebSocket.OPEN) return;
-      // Muted: keep sending silence, so the call stays open and the persona waits.
-      socket.send(mutedRef.current ? new ArrayBuffer(m.data.byteLength) : m.data);
     };
   }
 
@@ -246,6 +418,7 @@ export function VoiceCall({
     else {
       stopEverything();
       setPhase("ended");
+      finish();
     }
   }
 
@@ -257,6 +430,9 @@ export function VoiceCall({
   const spoke = lines.some((l) => l.speaker === "employee");
   const live = phase === "live";
   const timeLeft = live ? secondsLeft : initialSecondsLeft;
+  const canCall = (phase === "idle" || phase === "failed") && !callOver && timeLeft > 5;
+  const over = callOver && (phase === "idle" || phase === "failed");
+  const micOpen = testing || live || phase === "connecting";
 
   return (
     <div className="grid gap-4">
@@ -276,22 +452,24 @@ export function VoiceCall({
           </span>
           <div>
             <p className="font-medium">
-              {phase === "idle" && `Ready to call ${personaName}`}
+              {phase === "idle" && (callOver ? "Call ended" : `Ready to call ${personaName}`)}
               {phase === "connecting" && "Getting ready… (this can take a few seconds)"}
               {live && (personaTalking ? `${personaName} is talking` : muted ? "You're muted" : "Listening…")}
-              {phase === "ended" && "Call ended"}
-              {phase === "failed" && "Not connected"}
+              {phase === "ended" && (finishing || spoke ? "Call ended. Scoring your call…" : "Call ended")}
+              {phase === "failed" && (callOver ? "Call dropped" : "Not connected")}
             </p>
-            <p className="text-sm text-muted-foreground" aria-live="off">
-              {clock(timeLeft)} left of 7:00
-            </p>
+            {over || phase === "ended" ? null : (
+              <p className="text-sm text-muted-foreground" aria-live="off">
+                {clock(timeLeft)} left of 7:00
+              </p>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {(phase === "idle" || phase === "failed") && timeLeft > 5 ? (
+          {canCall ? (
             <Button onClick={() => void start()} size="lg">
               <Mic data-icon="inline-start" />
-              {phase === "idle" && lines.length === 0 ? "Start the call" : "Join the call"}
+              {phase === "failed" ? "Try again" : "Start the call"}
             </Button>
           ) : null}
           {live ? (
@@ -309,11 +487,55 @@ export function VoiceCall({
         </div>
       </div>
 
+      {canCall || micOpen ? (
+        <div className="grid gap-2.5 rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <label htmlFor="microphone" className="text-sm font-medium">
+              Microphone
+            </label>
+            {mics.length > 0 ? (
+              <select
+                id="microphone"
+                className={selectClass}
+                value={micId ?? ""}
+                onChange={(e) => void pickMicrophone(e.target.value)}
+                disabled={phase === "connecting"}
+              >
+                {micId ? null : <option value="">Choose a microphone</option>}
+                {mics.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-sm text-muted-foreground">Your computer&apos;s default</span>
+            )}
+            {canCall && !testing ? (
+              <Button variant="outline" size="sm" onClick={() => void testMicrophone()}>
+                Test microphone
+              </Button>
+            ) : null}
+          </div>
+          {micOpen ? <LevelMeter level={level} /> : null}
+          {micOpen && silent ? (
+            <p role="alert" className="text-sm text-destructive">
+              This microphone is sending no sound at all, so {personaName} can&apos;t hear you. It may be a software
+              device: pick another microphone from the list.
+            </p>
+          ) : testing ? (
+            <p className="text-sm text-muted-foreground">
+              Say something: the green bar should move. If it doesn&apos;t, pick another microphone.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {phase === "idle" && lines.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Use headphones if you can. When you start, your browser asks for the microphone. {personaName} speaks first;
-          talk naturally, and you can interrupt. Captions appear below. Your words are transcribed for the scorecard;
-          no audio is kept.
+          Use headphones if you can, and test your microphone first. {personaName} speaks first; talk naturally, and you
+          can interrupt. Captions appear below. Hanging up ends the practice and scores it. Your words are transcribed
+          for the scorecard; no audio is kept.
         </p>
       ) : null}
 
@@ -336,26 +558,25 @@ export function VoiceCall({
         </ol>
       ) : null}
 
-      {!live && phase !== "connecting" && timeLeft <= 5 && !spoke ? (
+      {over ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <p className="text-sm text-muted-foreground">
-            This call ran out of time before you said anything, so there&apos;s nothing to score.
+            {spoke
+              ? "This call has ended. Get your score for what you said, or start a new call."
+              : "This call ended before you said anything, so there's nothing to score."}
           </p>
-          <StartVoicePracticeButton personaId={personaId} label="Start a new call" />
+          <div className="flex flex-wrap gap-2">
+            {spoke ? <EndPracticeButton sessionId={sessionId} label="Get my score" /> : null}
+            <StartVoicePracticeButton
+              personaId={personaId}
+              label="Start a new call"
+              variant={spoke ? "outline" : "default"}
+            />
+          </div>
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <p className="text-sm text-muted-foreground">
-            {live ? "Hang up first, then get your score." : "Done? Get your score for this call."}
-          </p>
-          <EndPracticeButton
-            sessionId={sessionId}
-            label="Get my score"
-            variant={phase === "ended" ? "default" : "outline"}
-            disabled={live || phase === "connecting" || !spoke}
-          />
-        </div>
-      )}
+      ) : live ? (
+        <p className="border-t pt-4 text-sm text-muted-foreground">Hanging up ends the call and gets your score.</p>
+      ) : null}
     </div>
   );
 }

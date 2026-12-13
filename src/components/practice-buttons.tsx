@@ -41,7 +41,7 @@ export function StartPracticeButton({
   );
 }
 
-/** Starts (or rejoins) a voice practice call with a persona. */
+/** Starts a new voice practice call with a persona (or opens one that hasn't connected yet). */
 export function StartVoicePracticeButton({
   personaId,
   label = "Start voice practice",

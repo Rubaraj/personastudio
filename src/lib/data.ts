@@ -250,6 +250,7 @@ export type PracticeSession = {
   startedAt: string;
   endedAt: string | null;
   relayStartedAt: string | null; // voice: when the call connected
+  voiceSeconds: number | null; // voice: recorded by the relay when the call ends
 };
 
 export type SessionSummary = PracticeSession & {
@@ -258,7 +259,7 @@ export type SessionSummary = PracticeSession & {
 };
 
 const SESSION_COLUMNS =
-  "id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at";
+  "id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at, voice_seconds";
 
 type SessionRow = {
   id: string;
@@ -271,6 +272,7 @@ type SessionRow = {
   started_at: string;
   ended_at: string | null;
   relay_started_at: string | null;
+  voice_seconds: number | null;
 };
 
 function toSession(s: SessionRow): PracticeSession {
@@ -285,6 +287,7 @@ function toSession(s: SessionRow): PracticeSession {
     startedAt: s.started_at,
     endedAt: s.ended_at,
     relayStartedAt: s.relay_started_at,
+    voiceSeconds: s.voice_seconds,
   };
 }
 

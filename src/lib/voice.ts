@@ -47,7 +47,7 @@ async function createTicket(sessionId: string) {
 }
 
 /**
- * A link the employee's browser opens to start (or rejoin) the call. On AWS it is a
+ * A link the employee's browser opens to start the call. On AWS it is a
  * SigV4-presigned WebSocket URL to the relay runtime, valid 60 seconds; the ticket and
  * session id are part of what's signed, so the browser can't change them. On a laptop
  * (RELAY_LOCAL_URL) it points at the relay running locally.

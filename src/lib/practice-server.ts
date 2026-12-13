@@ -129,7 +129,7 @@ export async function moveStatus(
 export async function loadSessionForRelay(sessionId: string): Promise<PracticeSession | null> {
   const { data, error } = await serviceClient()
     .from("practice_sessions")
-    .select("id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at")
+    .select("id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at, voice_seconds")
     .eq("id", sessionId)
     .maybeSingle();
   if (error) throw new Error(`Could not load the session: ${error.code ?? ""}`);
@@ -145,6 +145,7 @@ export async function loadSessionForRelay(sessionId: string): Promise<PracticeSe
     startedAt: data.started_at,
     endedAt: data.ended_at,
     relayStartedAt: data.relay_started_at,
+    voiceSeconds: data.voice_seconds,
   };
 }
 

@@ -8,6 +8,19 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 4: Voice
 
+### 2026-12-13: Pick and test your microphone; one session is one call
+- **Why:** the first real call on preview didn't hear the employee. Browsers record from the computer's *default* input. On many PCs that is a software device (a game-streaming or virtual-audio tool) that records only silence. We met the same problem in an earlier project.
+- **What's new on the call screen:**
+  - **Pick your microphone.** A **Microphone** list shows the inputs on your computer, and the page remembers your choice on this device.
+  - **Test it before calling.** **Test microphone** shows a live green level bar, so you can see it hears you before you call. The bar stays during the call, and you can switch microphones mid-call.
+  - **Software inputs are skipped.** If the default is a known software input, the page moves to a real microphone automatically. If the chosen microphone sends pure silence for 4 seconds, a warning says so and suggests another one.
+  - **Clearer messages** when the microphone is busy in another app, or unplugged during the call.
+- **Audio now starts inside your click.** It used to start only after the microphone permission question, and the browser could leave it paused.
+- **One session is one call, like a phone call.** Before, hanging up only stopped the audio: the practice stayed open and the persona page said "Rejoin voice call".
+  - **Hanging up ends it.** Hanging up, or reaching the 7 minutes, scores the call straight away. If you never spoke, the empty call is cleared, since there's nothing to score.
+  - **No rejoining.** If a call drops (a network problem, a closed tab), it's over. You can get the score for what you said, or start a new call. The server enforces this too: a call that has connected once can't be connected again.
+  - **No "Rejoin voice call" button.** The persona page always says "Start voice practice". An ended call that wasn't scored shows as "Not scored" in your attempts, and you can still score it from there.
+
 ### 2026-12-13: The voice relay runs on AWS (preview)
 - **What's new:** voice calls on the preview site now go through a real relay on AWS (Bedrock AgentCore Runtime in us-east-1), not a laptop. The "Start voice practice" button appears on preview because the relay is now set up there.
 - **What was set up (preview only so far):** the relay itself, its own limited role (it may only talk to Nova Sonic, read its one secret and write its logs), the shared secret, a private bucket for the relay's code, and permission for the preview app to open calls to *its own* relay only. Production gets the same after the merge.

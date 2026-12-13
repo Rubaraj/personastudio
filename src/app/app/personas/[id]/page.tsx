@@ -131,7 +131,6 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
   ]);
   const mine = assignments.find((a) => a.personaId === persona.id);
   const unfinishedText = attempts.some((s) => s.status === "active" && s.mode === "text");
-  const unfinishedVoice = attempts.some((s) => s.status === "active" && s.mode === "voice");
   const voice = voiceConfigured();
   return (
     <Card>
@@ -147,17 +146,14 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
             : "Not assigned to you, but you're welcome to practise it."}{" "}
           {persona.personaName} speaks first.{" "}
           {voice
-            ? "Talk it through on a live voice call (up to 7 minutes), or reply by typing. Then end the conversation to get your scorecard."
+            ? "Talk it through on a live voice call (up to 7 minutes; hanging up gets your scorecard), or reply by typing and end the conversation when you're done."
             : "Reply by typing, then end the conversation to get your scorecard."}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
         <div className="flex flex-wrap gap-2">
           {voice ? (
-            <StartVoicePracticeButton
-              personaId={persona.id}
-              label={unfinishedVoice ? "Rejoin voice call" : "Start voice practice"}
-            />
+            <StartVoicePracticeButton personaId={persona.id} />
           ) : null}
           <StartPracticeButton
             personaId={persona.id}
@@ -174,6 +170,16 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
       </CardContent>
     </Card>
   );
+}
+
+/**
+ * A voice call that has connected is over once the relay has recorded its length, or 8
+ * minutes after it connected (calls last at most 7), even if it was never scored: one
+ * session is one call.
+ */
+function callIsOver(s: SessionSummary) {
+  if (s.mode !== "voice" || s.relayStartedAt === null) return false;
+  return s.voiceSeconds !== null || Date.now() - Date.parse(s.relayStartedAt) > 8 * 60_000;
 }
 
 /** Sessions with their date, status and score, each linking to its page. */
@@ -193,7 +199,9 @@ function AttemptList({ sessions, names }: { sessions: SessionSummary[]; names?: 
             <span className="shrink-0">
               {s.overallPct !== null ? (
                 <span className="font-medium tabular-nums">{s.overallPct}%</span>
-              ) : s.status === "active" ? (
+              ) : s.status === "active" && s.mode === "voice" && s.relayStartedAt === null ? (
+                <Badge variant="outline">Not started</Badge>
+              ) : s.status === "active" && !callIsOver(s) ? (
                 <Badge variant="outline">In progress</Badge>
               ) : (
                 <Badge variant="outline">Not scored</Badge>

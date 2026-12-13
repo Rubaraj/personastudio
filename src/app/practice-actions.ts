@@ -12,7 +12,7 @@ import {
 } from "@/lib/practice-server";
 import { openingLine } from "@/lib/roleplay";
 import { scoreConversation } from "@/lib/scoring";
-import { VOICE_BUSY_AT, VOICE_CAP_SECONDS, liveVoiceCalls, secondsUsed, voiceConfigured } from "@/lib/voice";
+import { VOICE_BUSY_AT, liveVoiceCalls, voiceConfigured } from "@/lib/voice";
 
 /**
  * Starts a text practice session with a persona, and the persona's opening line. If the
@@ -68,19 +68,22 @@ export async function startVoicePractice(formData: FormData) {
   if (!membership || !persona || persona.archived) redirect("/app");
   if (!voiceConfigured()) redirect(`${back}?notice=voice_unavailable`);
 
-  const unfinished = (await listSessions(user, { personaId, employeeId: user.id, limit: 5 })).find(
+  const mine = (await listSessions(user, { personaId, employeeId: user.id, limit: 10 })).filter(
     (s) => s.status === "active" && s.mode === "voice",
   );
-  if (unfinished) {
-    // Still has time: rejoin it. Out of time but the employee spoke: it's ready to score.
-    if (secondsUsed(unfinished.relayStartedAt) < VOICE_CAP_SECONDS - 5) redirect(`/app/practice/${unfinished.id}`);
-    const messages = await listMessages(user, unfinished.id);
-    if (messages.some((m) => m.speaker === "employee")) redirect(`/app/practice/${unfinished.id}`);
-    // Out of time with nothing to score: clear it away so a new call can start.
+  // A call that never connected (the page was closed, say) is still unused: use it.
+  const unused = mine.find((s) => !s.relayStartedAt);
+  if (unused) redirect(`/app/practice/${unused.id}`);
+  // One session is one call, so a call that connected and was never scored is over. If the
+  // employee said nothing, there's nothing to score: clear it away. Otherwise it stays in
+  // their attempts, where they can still get its score.
+  for (const old of mine) {
+    const messages = await listMessages(user, old.id);
+    if (messages.some((m) => m.speaker === "employee")) continue;
     await serviceClient()
       .from("practice_sessions")
       .delete()
-      .eq("id", unfinished.id)
+      .eq("id", old.id)
       .eq("employee_id", user.id)
       .eq("mode", "voice")
       .eq("status", "active");

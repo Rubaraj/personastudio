@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const seconds = typeof body.seconds === "number" && Number.isFinite(body.seconds) ? body.seconds : -1;
   if (!sessionId || seconds < 0) return Response.json({ error: "sessionId and seconds are needed" }, { status: 400 });
 
-  // A rejoined call adds to the time already recorded.
+  // Adds to any time already recorded (kept from when calls could be rejoined).
   const db = serviceClient();
   const { data } = await db.from("practice_sessions").select("voice_seconds").eq("id", sessionId).maybeSingle();
   const total = Math.min(600, Math.round((data?.voice_seconds ?? 0) + seconds));

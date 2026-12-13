@@ -102,6 +102,7 @@ async function PracticeView({
               personaName={personaName}
               initialMessages={messages}
               initialSecondsLeft={Math.max(0, VOICE_CAP_SECONDS - secondsUsed(session.relayStartedAt))}
+              alreadyStarted={session.relayStartedAt !== null}
             />
           ) : (
             <PracticeChat

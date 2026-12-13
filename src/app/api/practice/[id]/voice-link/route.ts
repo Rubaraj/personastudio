@@ -1,9 +1,10 @@
 import { readCurrentUser } from "@/lib/backend";
 import { getPracticeSession } from "@/lib/data";
-import { VOICE_CAP_SECONDS, secondsUsed, voiceConfigured, voiceLink } from "@/lib/voice";
+import { voiceConfigured, voiceLink } from "@/lib/voice";
 
 // POST /api/practice/<session id>/voice-link: a fresh link (valid 60 seconds, usable once)
-// for the employee's browser to start or rejoin their voice call.
+// for the employee's browser to start their voice call. One session is one call: once the
+// call has connected, it can't be joined again (a dropped call is scored or replaced).
 
 function refuse(status: number, error: string) {
   return Response.json({ error }, { status });
@@ -18,9 +19,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/practice/[
   const session = await getPracticeSession(user, id);
   if (!session || session.employeeId !== user.id) return refuse(404, "This practice session wasn't found.");
   if (session.mode !== "voice" || session.status !== "active") return refuse(409, "This call has ended.");
-  if (secondsUsed(session.relayStartedAt) >= VOICE_CAP_SECONDS) {
-    return refuse(410, "This call has used its 7 minutes. End it to get your score.");
-  }
+  if (session.relayStartedAt) return refuse(409, "This call has already ended. Get your score, or start a new call.");
   if (!voiceConfigured()) return refuse(503, "Voice practice isn't available right now. Try text practice instead.");
   try {
     return Response.json({ url: await voiceLink(session.id) });

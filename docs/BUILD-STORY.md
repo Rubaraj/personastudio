@@ -170,6 +170,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The logs showed the relay had fetched the persona's script fine, then stopped. The voice SDK was still looking for credentials: it checks a list of standard places, and the place AgentCore uses wasn't on the list. The older AWS library in the same program had already found them.
 - The fix: hand the voice SDK the credentials the older library found, and never wait more than 20 seconds without saying why. On a laptop both work, so only the real deploy could have shown this.
 
+**The first real caller couldn't be heard.**
+- Every automated test sent audio straight to the relay, so they all passed. The first person to call with a real microphone wasn't heard at all.
+- We'd seen this before: browsers listen to the computer's *default* input, which on many PCs is a software device that only records silence. The fix is what a phone app does: pick your microphone, see a level bar move when you talk, and get a warning if the chosen one is silent.
+- The same test showed a design gap: hanging up didn't end the practice, so it waited for a "Rejoin". On a phone, hanging up *is* the end. So we made one session one call: hang up and it's scored; if it drops, score what you said or start again. Fewer states, fewer ways to get stuck.
+
 ---
 
 ## Tips for other builders (collected as we go)
