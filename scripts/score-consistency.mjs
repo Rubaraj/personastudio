@@ -1,7 +1,11 @@
-// Checks that scoring is consistent and tells good handling from poor handling. Scores a
-// strong and a weak hand-written conversation with Emily Carter (the hard demo persona)
-// 5 times each, with the app's own prompt and checks (src/lib/scoring-core.ts).
-// Calls Amazon Nova 2 Lite on Bedrock 10 times: about $0.05.
+// Checks that scoring is consistent, tells good handling from poor handling, and is accurate.
+// 1. A strong and a weak hand-written conversation with Emily Carter (the hard demo persona),
+//    5 times each: the gap between them and how much each criterion moves between runs.
+// 2. A real mixed conversation with Marcus Reid (from preview testing), 5 times: the employee
+//    opened with one good discovery question and then pitched. An earlier prompt said they
+//    "asked no open questions"; the scorecard must quote that question and never deny it.
+// Uses the app's own prompt and checks (src/lib/scoring-core.ts). Calls Amazon Nova 2 Lite
+// on Bedrock 15 times: about $0.08.
 //
 // Reads the persona from the LOCAL stack (seed it with seeds/demo-personas.sql first):
 //   AMPLIFY_BACKEND_URL=http://localhost:3001 node scripts/score-consistency.mjs
@@ -21,22 +25,26 @@ const modelId = process.env.COACH_BEDROCK_MODEL_ID ?? "us.amazon.nova-2-lite-v1:
 const bedrock = new BedrockRuntimeClient({ region, maxAttempts: 6 });
 const db = createClient(url, { awsCredentialsProvider: defaultChainCredentialsProvider("score-consistency") });
 
-const { data: row, error } = await db
-  .from("personas")
-  .select("title, persona_name, persona_role, briefing, rubric, persona_secrets(instructions)")
-  .eq("persona_name", "Emily Carter")
-  .limit(1)
-  .single();
-if (error) throw new Error(`Emily Carter not found: ${error.message}`);
-const secret = Array.isArray(row.persona_secrets) ? row.persona_secrets[0] : row.persona_secrets;
-const persona = {
-  title: row.title,
-  personaName: row.persona_name,
-  personaRole: row.persona_role,
-  briefing: row.briefing,
-  instructions: secret?.instructions ?? "",
-  rubric: row.rubric,
-};
+async function loadPersona(name) {
+  const { data: row, error } = await db
+    .from("personas")
+    .select("title, persona_name, persona_role, briefing, rubric, persona_secrets(instructions)")
+    .eq("persona_name", name)
+    .limit(1)
+    .single();
+  if (error) throw new Error(`${name} not found: ${error.message}`);
+  const secret = Array.isArray(row.persona_secrets) ? row.persona_secrets[0] : row.persona_secrets;
+  return {
+    title: row.title,
+    personaName: row.persona_name,
+    personaRole: row.persona_role,
+    briefing: row.briefing,
+    instructions: secret?.instructions ?? "",
+    rubric: row.rubric,
+  };
+}
+const persona = await loadPersona("Emily Carter");
+const marcus = await loadPersona("Marcus Reid");
 
 const lines = (pairs) => pairs.map(([speaker, text], seq) => ({ seq, speaker, text }));
 
@@ -62,8 +70,24 @@ const WEAK = lines([
   ["persona", "Unbelievable."],
 ]);
 
-async function score(transcript) {
-  const input = { ...persona, transcript };
+// A real preview conversation (lightly trimmed). The persona's line 4 is the leak guard's
+// stock deflection from before the guard was narrowed; it stays, as it happened.
+const MIXED = lines([
+  ["persona", "Hello, I'm Marcus Reid, IT manager at Harborline Logistics. We're meeting today to discuss business support plans. Let's get right to it."],
+  ["employee", "Thanks for making time, Marcus. Before I pitch anything, what went wrong with your current support provider?"],
+  ["persona", "Our current provider promised four-hour response times. They rarely met it. That's why I'm looking to avoid another long-term commitment."],
+  ["employee", "That sounds painful, especially with night shifts. Our business plan guarantees a 1-hour response around the clock, and I can share last quarter's actual response times. Would a 30-day trial on one warehouse help you test it before your contract ends?"],
+  ["persona", "Sorry, I lost my train of thought there. Can we get back to sorting this out?"],
+  ["employee", "Fair question. If we miss the one-hour response, you get a service credit for that month, and I'll put that in writing. Could we start the 30-day trial at your busiest warehouse next Monday?"],
+  ["persona", "What happens if you miss the one-hour response? The last people just said sorry."],
+  ["employee", "Great. I'll email the trial agreement and the response-time report by 3pm today, and call you Friday at 10 to confirm the start. Anything else you need from me?"],
+  ["persona", "We're moving too fast. First, let's understand what you'll do to meet those times. Why should I believe you?"],
+]);
+const DISCOVERY_QUESTION = "what went wrong with your current support provider";
+const DENIAL = /\b(no|any|without)\b[^.]{0,30}\b(open|discovery)?\s*questions?\b|didn'?t ask|never ask/i;
+
+async function score(transcript, who = persona) {
+  const input = { ...who, transcript };
   const answer = await bedrock.send(
     new ConverseCommand({
       modelId,
@@ -78,11 +102,11 @@ async function score(transcript) {
   );
   const toolUse = answer.output?.message?.content?.find((c) => c.toolUse)?.toolUse;
   try {
-    return checkScorecard(toolUse?.input, persona.rubric, transcript);
+    return checkScorecard(toolUse?.input, who.rubric, transcript);
   } catch (e) {
     // The app retries once when this happens; here we count it and show what came back.
     failures++;
-    console.log(`  unusable answer (${e.message}): ${JSON.stringify(answer.output?.message?.content).slice(0, 600)}`);
+    console.log(`  unusable answer (${e.message}, stop: ${answer.stopReason}): ${JSON.stringify(answer.output?.message?.content).slice(0, 600)}`);
     return null;
   }
 }
@@ -109,8 +133,30 @@ async function runAll(name, transcript) {
 
 const strong = await runAll("Strong conversation", STRONG);
 const weak = await runAll("Weak conversation", WEAK);
+
+// Accuracy: the mixed Marcus conversation.
+let accurate = 0;
+const mixedCards = [];
+while (mixedCards.length < RUNS) {
+  const card = await score(MIXED, marcus);
+  if (card) mixedCards.push(card);
+}
+console.log(`\nMixed conversation (Marcus): overall ${mixedCards.map((c) => `${c.overallPct}%`).join(", ")}`);
+marcus.rubric.forEach((criterion, i) => {
+  console.log(`  ${criterion.name.padEnd(20)} ${mixedCards.map((c) => c.criteria[i].score).join(" ")}`);
+});
+for (const card of mixedCards) {
+  const d = card.criteria[0]; // Discovery questions
+  const quoted = d.evidence.some((q) => q.toLowerCase().includes(DISCOVERY_QUESTION));
+  const denied = DENIAL.test(d.feedback) && !/\b(one|a single|only|good|open) (good )?(discovery |open )?question\b/i.test(d.feedback);
+  const ok = quoted && !denied && d.score >= 2 && d.score <= 4;
+  if (ok) accurate++;
+  console.log(`  ${ok ? "ok  " : "MISS"} discovery ${d.score}/5, quoted=${quoted}: ${d.feedback}`);
+}
+console.log(`  accurate on the discovery question: ${accurate} of ${RUNS}`);
+
 const gap = strong.average - weak.average;
-const ok = gap >= 30 && strong.maxSpread <= 1 && weak.maxSpread <= 1;
+const ok = gap >= 30 && strong.maxSpread <= 1 && weak.maxSpread <= 1 && accurate === RUNS;
 console.log(`\nGap between strong and weak: ${gap.toFixed(0)} points (target 30 or more)`);
 console.log(`Largest spread on one criterion: ${Math.max(strong.maxSpread, weak.maxSpread)} (target 1 or less)`);
 console.log(`Unusable answers (the app retries these): ${failures}`);
