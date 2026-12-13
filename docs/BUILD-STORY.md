@@ -165,6 +165,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The first test calls saved the persona's lines one turn late. Each reply landed *after* the employee's next line.
 - The cause: the voice model sends its "final" text only after the audio has finished playing. The fix was to use the text it sends just *before* speaking, so the transcript stays in the order people actually spoke.
 
+**Works on my laptop, silent on AWS.**
+- The first call through the real AWS relay connected in 2 seconds and then said nothing.
+- The logs showed the relay had fetched the persona's script fine, then stopped. The voice SDK was still looking for credentials: it checks a list of standard places, and the place AgentCore uses wasn't on the list. The older AWS library in the same program had already found them.
+- The fix: hand the voice SDK the credentials the older library found, and never wait more than 20 seconds without saying why. On a laptop both work, so only the real deploy could have shown this.
+
 ---
 
 ## Tips for other builders (collected as we go)

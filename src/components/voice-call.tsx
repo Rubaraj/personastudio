@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, PhoneOff } from "lucide-react";
-import { EndPracticeButton } from "@/components/practice-buttons";
+import { EndPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { MessageBubble } from "@/components/transcript";
 import { Button } from "@/components/ui/button";
 import type { ChatMessage } from "@/lib/practice";
@@ -38,11 +38,13 @@ function addCaption(lines: Line[], speaker: Line["speaker"], text: string): Line
  */
 export function VoiceCall({
   sessionId,
+  personaId,
   personaName,
   initialMessages,
   initialSecondsLeft,
 }: {
   sessionId: string;
+  personaId: string;
   personaName: string;
   initialMessages: ChatMessage[];
   initialSecondsLeft: number;
@@ -286,7 +288,7 @@ export function VoiceCall({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {phase === "idle" || (phase === "failed" && timeLeft > 5) ? (
+          {(phase === "idle" || phase === "failed") && timeLeft > 5 ? (
             <Button onClick={() => void start()} size="lg">
               <Mic data-icon="inline-start" />
               {phase === "idle" && lines.length === 0 ? "Start the call" : "Join the call"}
@@ -334,17 +336,26 @@ export function VoiceCall({
         </ol>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <p className="text-sm text-muted-foreground">
-          {live ? "Hang up first, then get your score." : "Done? Get your score for this call."}
-        </p>
-        <EndPracticeButton
-          sessionId={sessionId}
-          label="Get my score"
-          variant={phase === "ended" ? "default" : "outline"}
-          disabled={live || phase === "connecting" || !spoke}
-        />
-      </div>
+      {!live && phase !== "connecting" && timeLeft <= 5 && !spoke ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <p className="text-sm text-muted-foreground">
+            This call ran out of time before you said anything, so there&apos;s nothing to score.
+          </p>
+          <StartVoicePracticeButton personaId={personaId} label="Start a new call" />
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <p className="text-sm text-muted-foreground">
+            {live ? "Hang up first, then get your score." : "Done? Get your score for this call."}
+          </p>
+          <EndPracticeButton
+            sessionId={sessionId}
+            label="Get my score"
+            variant={phase === "ended" ? "default" : "outline"}
+            disabled={live || phase === "connecting" || !spoke}
+          />
+        </div>
+      )}
     </div>
   );
 }

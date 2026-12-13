@@ -47,6 +47,7 @@ from aws_sdk_bedrock_runtime.models import (  # noqa: E402
     InvokeModelWithBidirectionalStreamOperationInput,
 )
 from smithy_http.aio.crt import AWSCRTHTTPClient  # noqa: E402
+from smithy_aws_core.identity.components import AWSCredentialsIdentity  # noqa: E402
 
 log = logging.getLogger("relay")
 logging.basicConfig(level=logging.INFO)
@@ -77,6 +78,33 @@ def relay_secret() -> str:
         sm = boto3.client("secretsmanager", region_name=REGION)
         _secret_cache[arn] = sm.get_secret_value(SecretId=arn)["SecretString"]
     return _secret_cache[arn]
+
+
+class BotoCredentials:
+    """Hands boto3's credentials to the Sonic SDK. boto3 finds the AgentCore execution role
+    (and refreshes it); the newer SDK's default chain can't, and would wait forever."""
+
+    def __init__(self):
+        import boto3
+
+        self._creds = boto3.Session().get_credentials()
+
+    async def get_identity(self, *, properties=None) -> AWSCredentialsIdentity:
+        if self._creds is None:
+            raise RuntimeError("no AWS credentials found")
+        c = await asyncio.to_thread(self._creds.get_frozen_credentials)
+        return AWSCredentialsIdentity(access_key_id=c.access_key, secret_access_key=c.secret_key,
+                                      session_token=c.token)
+
+
+_boto_credentials: BotoCredentials | None = None
+
+
+def boto_credentials() -> BotoCredentials:
+    global _boto_credentials
+    if _boto_credentials is None:
+        _boto_credentials = BotoCredentials()
+    return _boto_credentials
 
 
 def _ev(body: dict) -> InvokeModelWithBidirectionalStreamInputChunk:
@@ -139,7 +167,8 @@ class Call:
         await self.send({"contentEnd": {"promptName": self.prompt, "contentName": name}})
 
     async def open_sonic(self):
-        cfg = AsyncBedrockRuntimeConfig.resolve(region=REGION, transport=AWSCRTHTTPClient())
+        cfg = AsyncBedrockRuntimeConfig.resolve(region=REGION, transport=AWSCRTHTTPClient(),
+                                                aws_credentials_identity_resolver=boto_credentials())
         if asyncio.iscoroutine(cfg):
             cfg = await cfg
         client = AsyncBedrockRuntimeClient(config=cfg)
@@ -320,7 +349,8 @@ class Call:
                 self.closed.set()
 
     async def run(self):
-        await self.open_sonic()
+        await asyncio.wait_for(self.open_sonic(), 20)
+        log.info("sonic stream open")
         saver = asyncio.create_task(self.saver())
         tasks = [asyncio.create_task(self.from_sonic()), asyncio.create_task(self.from_browser()),
                  asyncio.create_task(self.clock())]
@@ -383,7 +413,7 @@ async def handler(websocket: WebSocket, context):
         try:
             await call.run()
         except Exception as e:
-            log.warning("call failed: %s", type(e).__name__)
+            log.warning("call failed: %s: %s", type(e).__name__, str(e)[:300])
             await call.to_browser({"type": "error", "message": "The call dropped. Please try again."})
         if websocket.client_state == WebSocketState.CONNECTED:
             await websocket.close()

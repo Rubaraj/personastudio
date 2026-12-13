@@ -8,6 +8,13 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 4: Voice
 
+### 2026-12-13: The voice relay runs on AWS (preview)
+- **What's new:** voice calls on the preview site now go through a real relay on AWS (Bedrock AgentCore Runtime in us-east-1), not a laptop. The "Start voice practice" button appears on preview because the relay is now set up there.
+- **What was set up (preview only so far):** the relay itself, its own limited role (it may only talk to Nova Sonic, read its one secret and write its logs), the shared secret, a private bucket for the relay's code, and permission for the preview app to open calls to *its own* relay only. Production gets the same after the merge.
+- **Fixed: a silent call on AWS.** The first call on AWS connected but stayed silent. The voice SDK looks for AWS credentials in a few standard places, and AgentCore keeps them somewhere it doesn't look, so it waited forever. The relay now uses the same credentials that already worked for reading its secret. It also gives up after 20 seconds and logs why, so a stuck call shows "The call dropped" instead of silence.
+- **Fixed: a dead end when a call runs out of time.** If the 7 minutes ran out before the employee said anything, "Get my score" stayed greyed out and "Start voice practice" led back to the same finished call. Now that call is cleared away (there's nothing in it to score) and a **Start a new call** button appears. If the employee did speak, they go straight to their score.
+- **Demo data:** Emily's scripted threat ("I'll post a one-star review…") is now in quotes in her notes. The leak guard treats quoted lines as things to say, so it no longer replaces her own scripted line with the cover line.
+
 ### 2026-12-13: Live voice practice works on a laptop
 - **What's new:** an employee can now *talk* to a persona and hear it talk back, like a phone call. The persona speaks first. There are live captions for both sides, Mute and Hang up buttons, and a 7:00 countdown. After the call, "Get my score" gives the same evidence-based scorecard as text. Text practice stays available next to it.
 - **The voice model, chosen by testing:** we compared Nova 2 Sonic and Nova 2.5 Sonic on the same persona, at the same price (about $0.11 per 7-minute call).

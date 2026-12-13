@@ -12,7 +12,7 @@ import {
 } from "@/lib/practice-server";
 import { openingLine } from "@/lib/roleplay";
 import { scoreConversation } from "@/lib/scoring";
-import { VOICE_BUSY_AT, liveVoiceCalls, voiceConfigured } from "@/lib/voice";
+import { VOICE_BUSY_AT, VOICE_CAP_SECONDS, liveVoiceCalls, secondsUsed, voiceConfigured } from "@/lib/voice";
 
 /**
  * Starts a text practice session with a persona, and the persona's opening line. If the
@@ -71,7 +71,20 @@ export async function startVoicePractice(formData: FormData) {
   const unfinished = (await listSessions(user, { personaId, employeeId: user.id, limit: 5 })).find(
     (s) => s.status === "active" && s.mode === "voice",
   );
-  if (unfinished) redirect(`/app/practice/${unfinished.id}`);
+  if (unfinished) {
+    // Still has time: rejoin it. Out of time but the employee spoke: it's ready to score.
+    if (secondsUsed(unfinished.relayStartedAt) < VOICE_CAP_SECONDS - 5) redirect(`/app/practice/${unfinished.id}`);
+    const messages = await listMessages(user, unfinished.id);
+    if (messages.some((m) => m.speaker === "employee")) redirect(`/app/practice/${unfinished.id}`);
+    // Out of time with nothing to score: clear it away so a new call can start.
+    await serviceClient()
+      .from("practice_sessions")
+      .delete()
+      .eq("id", unfinished.id)
+      .eq("employee_id", user.id)
+      .eq("mode", "voice")
+      .eq("status", "active");
+  }
 
   // The voice model takes a limited number of calls at once, across every company.
   if ((await liveVoiceCalls()) >= VOICE_BUSY_AT) redirect(`${back}?notice=voice_busy`);

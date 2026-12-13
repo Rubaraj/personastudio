@@ -98,6 +98,7 @@ async function PracticeView({
           {session.mode === "voice" ? (
             <VoiceCall
               sessionId={session.id}
+              personaId={session.personaId}
               personaName={personaName}
               initialMessages={messages}
               initialSecondsLeft={Math.max(0, VOICE_CAP_SECONDS - secondsUsed(session.relayStartedAt))}
