@@ -15,8 +15,9 @@ Browser (mic + speaker)  ⇄  voice relay (AgentCore)  ⇄  Nova 2.5 Sonic
 2. The relay reads the ticket and calls `/api/relay/claim`, which returns the persona's prompt (hidden instructions included), voice, opening cue and time left. The ticket then can't be used again. The hidden instructions never pass through the browser.
 3. The relay opens a Nova Sonic stream. The persona speaks first, and from then on the relay passes audio both ways: 16 kHz from the microphone, 24 kHz from the persona. It sends captions to the browser and saves each finished line through `/api/relay/turn`.
 4. **Leak guard:** the same checks as text chat (`leak_guard.py`, a port of `leakChecker()` in `src/lib/roleplay-core.ts`) run on each persona sentence *before* its audio plays. If a sentence fails, the relay drops its audio and shows and saves a stand-in line instead. Both guards are tested against `src/lib/leak-cases.json`.
-5. At 6:30 the persona is asked to wrap up naturally, and at 7:00 the call ends. `/api/relay/end` records the length.
-6. **One session is one call.** When the employee hangs up or time runs out, the app scores the call straight away (or clears it if the employee never spoke). A session can't be reconnected: `/api/relay/claim` only works while `relay_started_at` is empty, and the link endpoint refuses a call that has started. A new call is a new session.
+5. At 6:30 the persona is asked to wrap up naturally, and at 7:00 the call ends.
+6. **The server scores every call.** However a call ends (hang-up, time, or a dropped connection), the relay first tells the browser, then reports to `/api/relay/end`, which records the length and scores the call there and then (or clears it if the employee never spoke). The relay waits up to 45 seconds for that answer, so a call is scored even when the browser is gone.
+7. **One session is one call.** A session can't be reconnected: `/api/relay/claim` only works while `relay_started_at` is empty, and the link endpoint refuses a call that has started. A new call is a new session.
 
 ## Run it on a laptop
 

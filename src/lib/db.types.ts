@@ -504,6 +504,10 @@ export type Database = {
             Returns: string
           }
       use_ai_quota: { Args: { p_kind: string }; Returns: boolean }
+      use_ai_quota_for: {
+        Args: { p_kind: string; p_user: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

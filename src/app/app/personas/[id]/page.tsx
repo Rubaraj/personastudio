@@ -25,6 +25,7 @@ import { DIFFICULTY_LABEL, formatDue, roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
 import { voiceConfigured } from "@/lib/voice";
 import { PendingButton } from "@/components/pending-button";
+import { SessionBadge } from "@/components/session-badge";
 
 export const metadata = { title: "Persona · PersonaStudio" };
 
@@ -176,16 +177,6 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
   );
 }
 
-/**
- * A voice call that has connected is over once the relay has recorded its length, or 8
- * minutes after it connected (calls last at most 7), even if it was never scored: one
- * session is one call.
- */
-function callIsOver(s: SessionSummary) {
-  if (s.mode !== "voice" || s.relayStartedAt === null) return false;
-  return s.voiceSeconds !== null || Date.now() - Date.parse(s.relayStartedAt) > 8 * 60_000;
-}
-
 /** Sessions with their date, status and score, each linking to its page. */
 function AttemptList({ sessions, names }: { sessions: SessionSummary[]; names?: Map<string, string> }) {
   return (
@@ -201,15 +192,7 @@ function AttemptList({ sessions, names }: { sessions: SessionSummary[]; names?: 
               {formatWhen(s.startedAt)}
             </span>
             <span className="shrink-0">
-              {s.overallPct !== null ? (
-                <span className="font-medium tabular-nums">{s.overallPct}%</span>
-              ) : s.status === "active" && s.mode === "voice" && s.relayStartedAt === null ? (
-                <Badge variant="outline">Not started</Badge>
-              ) : s.status === "active" && !callIsOver(s) ? (
-                <Badge variant="outline">In progress</Badge>
-              ) : (
-                <Badge variant="outline">Not scored</Badge>
-              )}
+              <SessionBadge session={s} />
             </span>
           </Link>
         </li>

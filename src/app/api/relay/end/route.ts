@@ -1,8 +1,13 @@
 import { serviceClient } from "@/lib/backend";
+import { loadSessionForRelay, transcriptForRelay } from "@/lib/practice-server";
+import { scoreSession } from "@/lib/score-session";
 import { fromRelay } from "@/lib/voice";
 
-// POST /api/relay/end with {"sessionId", "seconds"}, from the voice relay only: records how
-// long the call lasted. Scoring starts when the employee ends the session in the app.
+// POST /api/relay/end with {"sessionId", "seconds"}, from the voice relay only, once a call has
+// ended for any reason (hang-up, time, or a dropped connection). Records how long the call
+// lasted, then scores it here on the server, so a call is scored even when the employee's
+// browser is gone. A call where the employee said nothing is cleared instead.
+// Scoring takes 5-15 seconds; the relay waits up to 45 seconds for this answer.
 
 export async function POST(request: Request) {
   if (!fromRelay(request)) return Response.json({ error: "not the relay" }, { status: 401 });
@@ -11,11 +16,24 @@ export async function POST(request: Request) {
   const seconds = typeof body.seconds === "number" && Number.isFinite(body.seconds) ? body.seconds : -1;
   if (!sessionId || seconds < 0) return Response.json({ error: "sessionId and seconds are needed" }, { status: 400 });
 
-  // Adds to any time already recorded (kept from when calls could be rejoined).
   const db = serviceClient();
-  const { data } = await db.from("practice_sessions").select("voice_seconds").eq("id", sessionId).maybeSingle();
-  const total = Math.min(600, Math.round((data?.voice_seconds ?? 0) + seconds));
-  const { error } = await db.from("practice_sessions").update({ voice_seconds: total }).eq("id", sessionId).eq("mode", "voice");
+  const { error } = await db
+    .from("practice_sessions")
+    .update({ voice_seconds: Math.min(600, Math.round(seconds)) })
+    .eq("id", sessionId)
+    .eq("mode", "voice");
   if (error) return Response.json({ error: "could not save" }, { status: 500 });
-  return Response.json({ ok: true });
+
+  const session = await loadSessionForRelay(sessionId);
+  if (!session || session.mode !== "voice") return Response.json({ ok: true, outcome: "gone" });
+  const transcript = await transcriptForRelay(sessionId);
+  const outcome = await scoreSession(session, transcript, async () => {
+    // No signed-in user here: charge the employee's own daily limit, server-side only.
+    const { data, error: quotaError } = await db.rpc("use_ai_quota_for", {
+      p_user: session.employeeId,
+      p_kind: "score",
+    });
+    return !quotaError && data === true;
+  });
+  return Response.json({ ok: true, outcome });
 }

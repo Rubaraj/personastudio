@@ -374,12 +374,18 @@ class Call:
         self.lines.put_nowait((None, None))
         await saver
         seconds = round(time.monotonic() - self.started)
-        try:
-            await self.http.post(f"{APP_URL}/api/relay/end", json={"sessionId": self.session_id, "seconds": seconds})
-        except Exception as e:
-            log.warning("end not saved: %s", type(e).__name__)
+        # Every line is saved by now. Tell the browser first, so its screen moves on at once,
+        # then report the end: the app scores the call there and then (5-15 seconds), even if
+        # the browser has already gone.
         await self.to_browser({"type": "ended", "reason": self.end_reason})
         log.info("call ended: %s after %ss", self.end_reason, seconds)
+        try:
+            answer = await self.http.post(
+                f"{APP_URL}/api/relay/end", json={"sessionId": self.session_id, "seconds": seconds}, timeout=45
+            )
+            log.info("end reported: %s", (answer.json() or {}).get("outcome", answer.status_code))
+        except Exception as e:
+            log.warning("end not saved: %s", type(e).__name__)
 
 
 def _ticket(ws: WebSocket, context) -> str:

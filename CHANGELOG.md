@@ -8,6 +8,27 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 4: Voice
 
+### 2026-12-14: Every voice call gets scored, and short practices can't score high
+- **Why (dropped calls):** a voice call was only scored when the employee's own browser asked: by hanging up, running out of time, or pressing "Get my score". If the call dropped, or the tab closed first, nobody asked, and the practice sat as "In progress" on the admin dashboard forever.
+- **What changed:**
+  - **The server starts the scoring now.** The voice relay already reports the end of every call, dropped ones included, and the server now scores the call right then, browser or no browser. A call where the employee said nothing is cleared, as before. The scoring itself was always on the server; only who starts it changed.
+  - **The "Scoring your conversation…" screen checks again by itself** every few seconds, so the scorecard just appears.
+  - **The dashboard and the persona page show the same labels:** "Scoring…", "Not started", "In progress" or "Not scored". A call that ended without a score no longer says "In progress".
+  - **The daily AI limit still applies.** A server-only version of the limit check charges the employee's own allowance, and the security checks prove no user can call it.
+- **Why (generous scores):** one good sentence was getting 5 out of 5 for skills like ownership and empathy (85% "Strong" from a single line). The scoring instructions asked for low scores on short chats, but the AI didn't reliably follow them.
+- **What changed:** two rules the app now applies itself, after the AI answers:
+  - **no real quote, no high score:** a skill with no quote from the employee scores at most 2 out of 5;
+  - **short practice, capped scores:** with fewer than 3 employee replies, each skill scores at most 3 out of 5, and the scorecard says so ("Short practice… try at least 3 replies for a full score").
+- **Checked:**
+  - **Automated:** type check, lint, build; 68/68 security checks; a new no-AI test for the scoring rules (also on GitHub).
+  - **A dropped-call test** that cuts two calls mid-way: one with conversation must be scored by the server, one with nothing said must be cleared.
+- **Where:**
+  - the shared scoring function: `src/lib/score-session.ts`;
+  - the relay's end-of-call report: `src/app/api/relay/end/route.ts`;
+  - the caps: `src/lib/scoring-core.ts`;
+  - the database change: `migrations/20261214041601_server_side_scoring.sql`;
+  - the tests: `scripts/scorecard-rules.mjs` and `scripts/voice-dropped-call.mjs`.
+
 ### 2026-12-13: The security checks run on GitHub for every change
 - **Why:** the 65 security checks (one company can never see or change another's data) only ran on my laptop when I remembered. Now GitHub runs them on every pull request and every push to `dev` and `main`.
 - **How:** GitHub's test machine starts its own throwaway copy of the app's database and sign-in (the same local stack we use on the laptop), runs the checks against it, then throws it away. It uses no AWS access and touches no real data.

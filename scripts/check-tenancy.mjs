@@ -245,6 +245,14 @@ try {
   expect("The daily limit allows 15 scorecards, then refuses",
     scores.slice(0, 15).every((x) => x === true) && scores[15] === false);
 
+  // Server-side scoring charges a named user's limit; only the server may do that.
+  const userCharges = await a.client.rpc("use_ai_quota_for", { p_user: d.id, p_kind: "score" });
+  expect("A user can't charge someone else's AI limit", Boolean(userCharges.error));
+  const anonCharges = await anon.rpc("use_ai_quota_for", { p_user: d.id, p_kind: "score" });
+  expect("A signed-out visitor can't charge anyone's AI limit", Boolean(anonCharges.error));
+  const serverCharges = await service.rpc("use_ai_quota_for", { p_user: d.id, p_kind: "score" });
+  expect("The server's charge counts against the same daily limit", serverCharges.data === false);
+
   // --- Phase 4: voice. Call tickets are server-only; voice calls have their own daily limit.
   await service.from("voice_tickets").insert({
     session_id: sessionC.id, ticket_hash: `hash-${run}`, expires_at: new Date(Date.now() + 60_000).toISOString(),

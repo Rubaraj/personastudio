@@ -180,6 +180,14 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - So every wait now uses one small idea taken from the product itself: a voice wave. Three bars in a busy button, five bars under the breathing logo on a page load, a skeleton on the dashboard.
 - It started as a written handoff: a design spec plus an inventory of all 34 places in the app that wait. That inventory turned "add some spinners" into a checklist that could be finished and checked.
 
+**"But it's already on the server."**
+- A dropped voice call sat as "In progress" forever. My first answer was "move scoring to the server", and the reply was: isn't it already there? It was. The scoring always ran on the server; the browser only pressed the start button. When the browser vanished, nobody pressed it.
+- The fix was to let the piece that always knows when a call ends (the voice relay) press the button instead. Same scoring code, a different trigger, plus a lock so a call is never scored twice.
+
+**Don't let the AI grade its own homework on the rules.**
+- The scoring prompt said "if the conversation was too short to show a skill, score it 2 or lower". The AI still gave 5 out of 5 for one polite sentence.
+- Rules that must hold now live in code, after the AI answers: no quote means at most 2; under 3 replies means at most 3, and the scorecard says so. A tiny test proves it on every change.
+
 ---
 
 ## Tips for other builders (collected as we go)

@@ -1,6 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { scoreLabel, type Scorecard } from "@/lib/practice";
+import { SHORT_PRACTICE_MAX, SHORT_PRACTICE_REPLIES } from "@/lib/scoring-core";
 
 /** Five small blocks, filled up to the score. */
 function ScoreBar({ score }: { score: number }) {
@@ -14,7 +15,9 @@ function ScoreBar({ score }: { score: number }) {
 }
 
 /** The result of a practice session: overall score, then each criterion with evidence. */
-export function ScorecardView({ card }: { card: Scorecard }) {
+export function ScorecardView({ card, short = false }: { card: Scorecard; short?: boolean }) {
+  // Older scorecards were made before the caps: only say "capped" when the scores show it.
+  const capped = short && card.criteria.every((c) => c.score <= SHORT_PRACTICE_MAX);
   return (
     <div className="grid gap-6">
       <Card>
@@ -23,7 +26,15 @@ export function ScorecardView({ card }: { card: Scorecard }) {
             <p className="text-5xl font-semibold tracking-tight tabular-nums">{card.overallPct}%</p>
             <p className="mt-1 text-sm font-medium text-muted-foreground">{scoreLabel(card.overallPct)}</p>
           </div>
-          <p className="min-w-0 flex-1 text-sm leading-relaxed">{card.summary}</p>
+          <div className="grid min-w-0 flex-1 gap-2">
+            <p className="text-sm leading-relaxed">{card.summary}</p>
+            {capped ? (
+              <p className="text-sm text-muted-foreground">
+                Short practice: each skill is capped at {SHORT_PRACTICE_MAX} out of 5. Try at least{" "}
+                {SHORT_PRACTICE_REPLIES} replies for a full score.
+              </p>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 

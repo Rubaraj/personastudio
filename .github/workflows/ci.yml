@@ -24,6 +24,8 @@ jobs:
       - run: npm run build
       - name: Leak guard (app) against the shared cases
         run: node scripts/leak-guard-cases.mjs
+      - name: Scoring caps (short practices, scores without evidence)
+        run: node scripts/scorecard-rules.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
