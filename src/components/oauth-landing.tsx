@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { BrandLoader } from "@/components/ui/loader";
 import { githubAuthClient } from "@/lib/browser-auth";
 
 const LANDING = ["amplifygen3_resume", "amplifygen3_code"];
@@ -33,11 +34,12 @@ export function OAuthLanding() {
 
   if (!finishing) return null;
   return (
-    <div
-      role="status"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 text-sm text-muted-foreground"
-    >
-      Finishing GitHub sign-in…
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/90 px-4 backdrop-blur-sm">
+      <BrandLoader
+        label="Finishing GitHub sign-in…"
+        hint="Verifying your session securely."
+        className="w-full max-w-sm bg-card shadow-lg"
+      />
     </div>
   );
 }

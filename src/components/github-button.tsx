@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { VoiceWave } from "@/components/ui/loader";
 import { githubAuthClient } from "@/lib/browser-auth";
 import { githubFinishUrl } from "@/lib/github-auth";
 
@@ -47,8 +48,8 @@ export function GitHubButton({ next = "/app", label = "Continue with GitHub" }: 
 
   return (
     <div className="grid gap-3">
-      <Button type="button" variant="outline" onClick={start} disabled={busy}>
-        <GitHubMark />
+      <Button type="button" variant="outline" onClick={start} disabled={busy} aria-busy={busy}>
+        {busy ? <VoiceWave size="xs" /> : <GitHubMark />}
         {busy ? "Opening GitHub…" : label}
       </Button>
       {error ? (

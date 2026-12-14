@@ -1,3 +1,4 @@
+import { VoiceWave } from "@/components/ui/loader";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/lib/practice";
 
@@ -21,10 +22,11 @@ export function MessageBubble({
         className={cn(
           "max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed sm:max-w-[85%]",
           mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-muted",
-          pending && "animate-pulse text-muted-foreground",
+          pending && "inline-flex items-center gap-2 text-muted-foreground",
         )}
       >
-        {text}
+        {pending ? <VoiceWave size="xs" tone="brand" /> : null}
+        <span>{text}</span>
       </p>
     </li>
   );

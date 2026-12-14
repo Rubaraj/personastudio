@@ -24,6 +24,7 @@ import { noticeFor } from "@/lib/notices";
 import { DIFFICULTY_LABEL, formatDue, roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
 import { voiceConfigured } from "@/lib/voice";
+import { PendingButton } from "@/components/pending-button";
 
 export const metadata = { title: "Persona · PersonaStudio" };
 
@@ -76,9 +77,12 @@ async function PersonaView({
             <form action={setPersonaArchived}>
               <input type="hidden" name="id" value={persona.id} />
               <input type="hidden" name="archived" value={persona.archived ? "false" : "true"} />
-              <Button type="submit" variant="ghost" size="sm">
-                {persona.archived ? "Restore" : "Archive"}
-              </Button>
+              <PendingButton
+                variant="ghost"
+                size="sm"
+                idle={persona.archived ? "Restore" : "Archive"}
+                busy={persona.archived ? "Restoring…" : "Archiving…"}
+              />
             </form>
             <DeletePersonaButton id={persona.id} />
           </div>
@@ -378,9 +382,7 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
                       </div>
                       <form action={unassign}>
                         <input type="hidden" name="id" value={a.id} />
-                        <Button type="submit" variant="ghost" size="xs">
-                          Remove
-                        </Button>
+                        <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
                       </form>
                     </li>
                   );

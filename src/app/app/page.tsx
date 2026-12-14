@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardSkeleton } from "@/components/ui/loader";
 import {
   getMembership,
   listActiveInvites,
@@ -23,6 +24,7 @@ import { DIFFICULTY_LABEL, formatDue } from "@/lib/personas";
 import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
 import { formatWhen } from "@/lib/practice";
+import { PendingButton } from "@/components/pending-button";
 
 export const metadata = { title: "Dashboard · PersonaStudio" };
 
@@ -31,13 +33,11 @@ export default function AppPage({ searchParams }: PageProps<"/app">) {
     <>
       <SiteHeader>
         <form action={signOut}>
-          <Button type="submit" variant="ghost" size="sm">
-            Sign out
-          </Button>
+          <PendingButton variant="ghost" size="sm" idle="Sign out" busy="Signing out…" />
         </form>
       </SiteHeader>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
-        <Suspense fallback={<p className="text-muted-foreground">Loading your dashboard…</p>}>
+        <Suspense fallback={<DashboardSkeleton />}>
           <Dashboard searchParams={searchParams} />
         </Suspense>
       </main>
@@ -135,9 +135,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                     {m.role === "employee" ? (
                       <form action={removeMember}>
                         <input type="hidden" name="userId" value={m.userId} />
-                        <Button type="submit" variant="ghost" size="xs">
-                          Remove
-                        </Button>
+                        <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
                       </form>
                     ) : null}
                   </div>
@@ -173,9 +171,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                       <CopyLinkButton path={`/join/${i.token}`} />
                       <form action={revokeInvite}>
                         <input type="hidden" name="id" value={i.id} />
-                        <Button type="submit" variant="ghost" size="xs">
-                          Turn off
-                        </Button>
+                        <PendingButton variant="ghost" size="xs" idle="Turn off" busy="Turning off…" />
                       </form>
                     </div>
                   </li>

@@ -8,6 +8,43 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 4: Voice
 
+### 2026-12-13: The security checks run on GitHub for every change
+- **Why:** the 65 security checks (one company can never see or change another's data) only ran on my laptop when I remembered. Now GitHub runs them on every pull request and every push to `dev` and `main`.
+- **How:** GitHub's test machine starts its own throwaway copy of the app's database and sign-in (the same local stack we use on the laptop), runs the checks against it, then throws it away. It uses no AWS access and touches no real data.
+- **Also added:** the leak-guard rules. The text chat and the voice relay must block exactly the same "secret leak" phrases; both are now checked against the shared list on every change.
+- **Not moved (yet):** the AI tests (trying to trick personas, scoring consistency) need a small AWS role for GitHub, so they wait for a separate decision. Browser checks stay manual for now.
+- **Also:** the relay README now describes one call per session and the simpler AWS sign-in.
+- **Where:** `.github/workflows/ci.yml`.
+
+### 2026-12-13: One loading style everywhere, built from the voice wave
+- **Why:** waiting is part of the product: an AI draft takes about 15 seconds, scoring 5–10 seconds, and a voice call a few seconds to connect. Plain grey "Loading…" text made those moments feel broken. Now every wait looks like PersonaStudio.
+- **What you'll see:**
+  - **A small three-bar voice wave** inside every busy button, with clear wording:
+    - "Drafting… (about 15 seconds)";
+    - "Scoring your conversation…";
+    - "Signing in…";
+    - "Opening Admin demo…", and so on.
+  - **In text chat,** "Emily Carter is typing…" with the wave, instead of a blinking bubble.
+  - **On voice calls,** the wave shows while the call connects and while it's being scored.
+  - **Page loads** show the PersonaStudio logo gently "breathing" over a five-bar wave.
+  - **The dashboard** shows a skeleton of its cards, so nothing jumps around when the data arrives.
+  - **Sign-in with GitHub** finishes behind a soft overlay with the same logo.
+- **Quick buttons, too:**
+  - on sign out, remove member, turn off an invite link, archive or restore, unassign and delete, the button shows the wave while it works and can't be pressed twice;
+  - "Test microphone" says "Opening mic…" while the browser asks for permission.
+- **Kind to everyone:**
+  - **No new code libraries:** it's pure CSS.
+  - **Every theme:** it works in light and dark mode.
+  - **Reduced motion:** for people who turned on "reduce motion" on their computer, the waves and skeletons hold still.
+  - **Screen readers** hear the status ("Loading your workspace…") but skip the decorative bars.
+- **Checked:**
+  - **Automated:** type check, lint and build pass; the home page and dashboard still load their fixed parts instantly (partial prerender); 65/65 security checks.
+  - **In the browser:** the AI draft, text chat, scoring and the demo buttons in light and dark mode, and no sideways scrolling at phone width (375 px) on seven pages.
+- **Where:**
+  - the design: `docs/LOADER-HANDOFF.md`;
+  - the loaders: `src/components/ui/loader.tsx`;
+  - the quick buttons: `src/components/pending-button.tsx`.
+
 ### 2026-12-13: Pick and test your microphone; one session is one call
 - **Why:** the first real call on preview didn't hear the employee. Browsers record from the computer's *default* input. On many PCs that is a software device (a game-streaming or virtual-audio tool) that records only silence. We met the same problem in an earlier project.
 - **What's new on the call screen:**

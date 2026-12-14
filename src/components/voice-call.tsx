@@ -6,6 +6,7 @@ import { endPractice } from "@/app/practice-actions";
 import { EndPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { MessageBubble } from "@/components/transcript";
 import { Button } from "@/components/ui/button";
+import { VoiceWave } from "@/components/ui/loader";
 import {
   type Microphone,
   isSoftwareInput,
@@ -109,6 +110,7 @@ export function VoiceCall({
   const [level, setLevel] = useState(0);
   const [silent, setSilent] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [openingMic, setOpeningMic] = useState(false);
   const [finishing, startFinishing] = useTransition();
   // Set once the call has connected: from then on it can only end, never be joined again.
   const [callOver, setCallOver] = useState(alreadyStarted);
@@ -284,11 +286,16 @@ export function VoiceCall({
   /** Before the call: open the microphone and show its level, without calling anyone. */
   async function testMicrophone() {
     setProblem(null);
-    if (!(await ensureAudio()) || !(await connectMicrophone(micId))) {
-      stopEverything();
-      return;
+    setOpeningMic(true);
+    try {
+      if (!(await ensureAudio()) || !(await connectMicrophone(micId))) {
+        stopEverything();
+        return;
+      }
+      setTesting(true);
+    } finally {
+      setOpeningMic(false);
     }
-    setTesting(true);
   }
 
   async function pickMicrophone(id: string) {
@@ -438,18 +445,22 @@ export function VoiceCall({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
         <div className="flex items-center gap-3">
-          <span
-            className={
-              live
-                ? "relative flex size-3 rounded-full bg-emerald-500"
-                : "relative flex size-3 rounded-full bg-muted-foreground/40"
-            }
-            aria-hidden
-          >
-            {live && personaTalking ? (
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            ) : null}
-          </span>
+          {phase === "connecting" || (phase === "ended" && (finishing || spoke)) ? (
+            <VoiceWave size="md" tone="brand" />
+          ) : (
+            <span
+              className={
+                live
+                  ? "relative flex size-3 rounded-full bg-emerald-500"
+                  : "relative flex size-3 rounded-full bg-muted-foreground/40"
+              }
+              aria-hidden
+            >
+              {live && personaTalking ? (
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              ) : null}
+            </span>
+          )}
           <div>
             <p className="font-medium">
               {phase === "idle" && (callOver ? "Call ended" : `Ready to call ${personaName}`)}
@@ -512,8 +523,21 @@ export function VoiceCall({
               <span className="text-sm text-muted-foreground">Your computer&apos;s default</span>
             )}
             {canCall && !testing ? (
-              <Button variant="outline" size="sm" onClick={() => void testMicrophone()}>
-                Test microphone
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void testMicrophone()}
+                disabled={openingMic}
+                aria-busy={openingMic}
+              >
+                {openingMic ? (
+                  <>
+                    <VoiceWave size="xs" />
+                    Opening mic…
+                  </>
+                ) : (
+                  "Test microphone"
+                )}
               </Button>
             ) : null}
           </div>
