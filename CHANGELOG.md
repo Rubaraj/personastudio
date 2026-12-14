@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-14: The nightly demo repair is scheduled
+- **What:** an Amazon EventBridge schedule now calls the preview site's demo repair every night at 3 AM Pacific. Production's schedule is added when this reaches `main`.
+- **The pieces:**
+  - **one connection** that holds the secret key, shared by both environments (about $0.40 a month);
+  - **one destination per environment;**
+  - **the nightly rule,** with at most 2 retries;
+  - **a role** that can only call those destinations.
+
+  The key was generated and stored directly in AWS and Amplify; nobody has seen it.
+- **Where:** the table in `docs/ARCHITECTURE.md`, "Scheduled jobs".
+
 ### 2026-12-14: Old PR databases are cleaned up automatically
 - **Why:** every pull request gets its own test copy of the preview database, and Amplify never removes it, even after the PR is merged. Seven old copies filled the account's limit, so PR #16's test build failed (`BRANCH_LIMIT_EXCEEDED`). Idle copies also keep using the free plan's monthly database allowance.
 - **What changed:**

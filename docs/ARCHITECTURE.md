@@ -191,7 +191,16 @@ sequenceDiagram
   N-->>EB: 200 in milliseconds
 ```
 
-Amplify has no built-in scheduler, so an EventBridge rule calls the app through an API destination. The key lives in the EventBridge connection (stored in Secrets Manager) and as an Amplify secret. The repair is safe to repeat, because EventBridge retries a failed call.
+Amplify has no built-in scheduler, so an EventBridge rule calls the app through an API destination.
+
+| Piece (us-east-2) | Name | Notes |
+|---|---|---|
+| Connection | `personastudio-jobs` | API key auth: sends the `x-jobs-secret` header. Its key is stored in Secrets Manager (about $0.40 a month), shared by both environments |
+| API destinations | `personastudio-demo-repair-preview`, `personastudio-demo-repair-production` | POST to each environment's `/api/jobs/demo-repair`, at most 1 call a second |
+| Rules | `personastudio-demo-repair-preview` (production's is added at release) | `cron(0 11 * * ? *)`, 3 AM Pacific; at most 2 retries within an hour |
+| IAM role | `personastudio-eventbridge-jobs` | Trusted by EventBridge in this account only; may only call those two destinations |
+| App secret | `JOBS_SECRET` (Amplify secret, preview and production) | The same key the connection sends |
+ The key lives in the EventBridge connection (stored in Secrets Manager) and as an Amplify secret. The repair is safe to repeat, because EventBridge retries a failed call.
 
 The demo is protected rather than reset: the three demo personas, the demo admin and employee, and the employee's demo assignments are marked `protected`. A database trigger refuses any change or delete of a protected row by a user, and only the server can mark rows protected. The nightly repair puts that content back exactly as seeded (from the private `demo_seed` table) and clears voice sessions that never connected. Nothing a visitor created is changed or deleted.
 
