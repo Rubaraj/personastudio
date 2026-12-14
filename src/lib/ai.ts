@@ -1,4 +1,5 @@
 import "server-only";
+import { logAIUsage } from "@/lib/ai-usage";
 
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
 import { LIMITS, toDraft, type PersonaDraft } from "@/lib/personas";
@@ -108,6 +109,7 @@ export async function draftPersonaWithAI(brief: string, companyName: string): Pr
     { abortSignal: AbortSignal.timeout(45_000) },
   );
 
+  logAIUsage("draft", modelId, answer.usage);
   const toolUse = answer.output?.message?.content?.find((c) => c.toolUse)?.toolUse;
   if (!toolUse?.input) throw new Error("The model did not return a draft");
   return toDraft(toolUse.input);

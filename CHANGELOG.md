@@ -8,6 +8,23 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-14: Running costs measured, not estimated
+- **Why:** the hackathon article must state real running costs, and the pricing page needs them. Until now we only had estimates.
+- **What we measured:**
+  - **The exact token counts AWS returned** for a real AI draft, a 6-reply text practice, a 5-minute voice call and both scorecards. The app and the voice relay now log these on every AI call: token counts only, never the conversation.
+  - **The prices AWS actually charged,** from Cost Explorer.
+- **Results:**
+  - **A text practice with its scorecard costs $0.0025.**
+  - **A 5-minute voice practice with its scorecard costs $0.061,** and 70% of that is the persona's speech.
+  - **An AI draft costs $0.0017.**
+  - **Fixed costs are about $1.20 a month,** for three stored secrets.
+  - **December so far:** $0.83 of usage, all covered by credits and mostly from testing.
+- **The bigger finding:** on Amplify's free plan the risk isn't the bill, it's the allowances. When one runs out, that part of the app pauses until the next month. The database used about 9 of its 100 monthly hours in four days of building. Build CPU shares a 5-hour monthly allowance, which the CLI can't show. Moving to the $20 Pro plan for January and judging is an open decision.
+- **Where:**
+  - the write-up: `docs/COSTS.md`;
+  - the logging: `src/lib/ai-usage.ts` and the relay's `voice usage` line;
+  - a daily report from the app's own counters: `scripts/usage-report.mjs`.
+
 ### 2026-12-14: The nightly demo repair is scheduled
 - **What:** an Amazon EventBridge schedule now calls the preview site's demo repair every night at 3 AM Pacific. Production's schedule is added when this reaches `main`.
 - **The pieces:**

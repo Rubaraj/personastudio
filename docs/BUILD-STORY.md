@@ -199,6 +199,12 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The fix was a small GitHub workflow: when a PR closes, delete its copy. It signs in to AWS with a short-lived token, and the role can delete only preview copies, never the real data.
 - The first run failed: GitHub now names a repository with its ID numbers in the sign-in token, and the role expected the old format. Reading the repository's actual token settings found it in one step.
 
+
+**Measure, don't estimate.**
+- Our planning estimate for a text practice was one cent. Logging the token counts AWS actually returns showed a quarter of a cent: the conversation is cheap, and the scorecard is most of the cost.
+- Voice was the opposite surprise. Its cost is mostly the persona *talking*: 70% of a call is speech output. Shorter persona replies are the biggest cost lever, more than any model choice.
+- The real risk on a free plan isn't the bill. It's the allowance: run out, and that part of the app pauses until next month. Twenty-five builds a day while developing quietly ate into it.
+- Two small habits make the numbers checkable later: a one-line token log per AI call (no conversation text), and a report script that multiplies the app's own counters by the measured costs.
 ---
 
 ## Tips for other builders (collected as we go)
