@@ -194,6 +194,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The nightly job became a repair instead of a reset: put back anything of ours that's missing, touch nothing else. It's safe to run twice, which matters because the scheduler retries.
 - Amplify has no cron, so Amazon EventBridge calls the app with a key, for about $0.40 a month. That's almost all the cost of storing the key.
 
+**Clean up after yourself, automatically.**
+- A PR build suddenly failed with "maximum number of branches". Every PR had quietly left behind its own test copy of the database, and nothing ever deleted them.
+- The fix was a small GitHub workflow: when a PR closes, delete its copy. It signs in to AWS with a short-lived token, and the role can delete only preview copies, never the real data.
+- The first run failed: GitHub now names a repository with its ID numbers in the sign-in token, and the role expected the old format. Reading the repository's actual token settings found it in one step.
+
 ---
 
 ## Tips for other builders (collected as we go)
