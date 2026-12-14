@@ -8,6 +8,14 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 4: Voice
 
+### 2026-12-13: The security checks run on GitHub for every change
+- **Why:** the 65 security checks (one company can never see or change another's data) only ran on my laptop when I remembered. Now GitHub runs them on every pull request and every push to `dev` and `main`.
+- **How:** GitHub's test machine starts its own throwaway copy of the app's database and sign-in (the same local stack we use on the laptop), runs the checks against it, then throws it away. It uses no AWS access and touches no real data.
+- **Also added:** the leak-guard rules. The text chat and the voice relay must block exactly the same "secret leak" phrases; both are now checked against the shared list on every change.
+- **Not moved (yet):** the AI tests (trying to trick personas, scoring consistency) need a small AWS role for GitHub, so they wait for a separate decision. Browser checks stay manual for now.
+- **Also:** the relay README now describes one call per session and the simpler AWS sign-in.
+- **Where:** `.github/workflows/ci.yml`.
+
 ### 2026-12-13: One loading style everywhere, built from the voice wave
 - **Why:** waiting is part of the product: an AI draft takes about 15 seconds, scoring 5–10 seconds, and a voice call a few seconds to connect. Plain grey "Loading…" text made those moments feel broken. Now every wait looks like PersonaStudio.
 - **What you'll see:**
