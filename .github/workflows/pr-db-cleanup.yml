@@ -1,0 +1,55 @@
+# When a pull request is merged or closed, delete the preview database copy Amplify made for
+# its branch. Amplify keeps one copy per git branch and never removes it by itself, and each
+# copy counts against the account's limit (a full account stops new PR builds).
+#
+# AWS access: short-lived, through GitHub's sign-in (OIDC). The role can only list and delete
+# this app's preview database copies, and it is refused the real preview data ("dev").
+# The role's ARN lives in the AWS_PR_CLEANUP_ROLE_ARN repository secret, not in this file.
+name: PR database cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  id-token: write # to sign in to AWS with GitHub's short-lived token
+  contents: read
+
+jobs:
+  cleanup:
+    # Not for the long-lived branches, and not for PRs from forks (they get no AWS access).
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref != 'dev' && github.head_ref != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_REGION: us-east-2
+      AWS_AMPLIFY_TELEMETRY: "0"
+      CI: "true"
+      GIT_BRANCH: ${{ github.head_ref }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_PR_CLEANUP_ROLE_ARN }}
+          aws-region: us-east-2
+          role-session-name: pr-${{ github.event.pull_request.number }}-cleanup
+
+      - name: Install the latest AWS CLI (includes amplifygen3)
+        run: |
+          curl -sSfo awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+          unzip -q awscliv2.zip && sudo ./aws/install --update
+
+      - name: Delete this branch's preview database copy
+        run: |
+          name=$(aws amplifygen3 branch list --app personastudio --env preview --output json \
+            | jq -r --arg git "$GIT_BRANCH" '(.branches // .Branches // .)[] | select(.GitBranchName == $git) | .BranchName' | head -n1)
+          if [ -z "$name" ]; then
+            echo "No preview database copy for '$GIT_BRANCH'. Nothing to delete."
+            exit 0
+          fi
+          if [ "$name" = "dev" ] || [ "$name" = "source-upload" ]; then
+            echo "Refusing to delete '$name'." && exit 1
+          fi
+          echo "Deleting the preview database copy '$name' (git branch '$GIT_BRANCH')."
+          aws amplifygen3 branch delete --app personastudio --env preview --name "$name" --yes
