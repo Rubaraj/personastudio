@@ -25,6 +25,7 @@ import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
 import { formatWhen } from "@/lib/practice";
 import { PendingButton } from "@/components/pending-button";
+import { SessionBadge } from "@/components/session-badge";
 
 export const metadata = { title: "Dashboard · PersonaStudio" };
 
@@ -232,7 +233,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                         {s.personaTitle ?? "Deleted persona"} · {formatWhen(s.startedAt)}
                       </p>
                     </div>
-                    <ScoreBadge pct={s.overallPct} status={s.status} />
+                    <SessionBadge session={s} />
                   </Link>
                 </li>
               ))}
@@ -242,11 +243,6 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
       </Card>
     </>
   );
-}
-
-function ScoreBadge({ pct, status }: { pct: number | null; status: string }) {
-  if (pct !== null) return <span className="shrink-0 font-medium tabular-nums">{pct}%</span>;
-  return <Badge variant="outline">{status === "active" ? "In progress" : "Not scored"}</Badge>;
 }
 
 async function EmployeeHome({ user, membership }: { user: CurrentUser; membership: Membership }) {

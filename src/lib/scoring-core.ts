@@ -2,7 +2,7 @@
 // framework imports, so scripts can load this file directly (node scripts/score-consistency.mjs)
 // and test exactly what the app runs.
 import type { Criterion } from "./personas";
-import type { ChatMessage, CriterionScore } from "./practice";
+import type { ChatMessage, CriterionScore, Speaker } from "./practice";
 
 export type ScoringInput = {
   title: string;
@@ -21,6 +21,19 @@ export type ScoreResult = {
   tips: string[];
   model: string;
 };
+
+/**
+ * Scoring caps the app applies after the AI answers, because the AI doesn't reliably follow
+ * them on its own. One good sentence can't show a habit, and a score needs evidence.
+ */
+export const SHORT_PRACTICE_REPLIES = 3; // fewer employee replies than this is a short practice
+export const SHORT_PRACTICE_MAX = 3; // the most any criterion can score in a short practice
+export const NO_EVIDENCE_MAX = 2; // the most a criterion can score with no real quote
+
+/** True when the employee replied fewer than SHORT_PRACTICE_REPLIES times. */
+export function isShortPractice(transcript: { speaker: Speaker }[]) {
+  return transcript.filter((m) => m.speaker === "employee").length < SHORT_PRACTICE_REPLIES;
+}
 
 export const SCORE_SYSTEM = `You are a strict, fair communication coach. You score how well an EMPLOYEE
 handled a practice conversation with a PERSONA, who was played by an AI. Judge it the way a good
@@ -167,8 +180,9 @@ ${lines}
 
 /**
  * Turns the model's answer into a scorecard we trust: one score per rubric criterion, in
- * order, each a whole number from 1 to 5; only quotes the employee really said; and an
- * overall percentage we compute ourselves. Throws if the answer can't be used.
+ * order, each a whole number from 1 to 5; only quotes the employee really said; the app's
+ * caps (at most NO_EVIDENCE_MAX with no real quote, at most SHORT_PRACTICE_MAX in a short
+ * practice); and an overall percentage we compute ourselves. Throws if the answer can't be used.
  */
 export function checkScorecard(raw: unknown, rubric: Criterion[], transcript: ChatMessage[]) {
   const o = asObject(raw);
@@ -180,6 +194,7 @@ export function checkScorecard(raw: unknown, rubric: Criterion[], transcript: Ch
     (c) => (c && typeof c === "object" ? c : {}) as Record<string, unknown>,
   );
   const said = plain(transcript.filter((m) => m.speaker === "employee").map((m) => m.text).join(" \n "));
+  const short = isShortPractice(transcript);
 
   const criteria: CriterionScore[] = rubric.map((criterion, i) => {
     const match =
@@ -190,9 +205,13 @@ export function checkScorecard(raw: unknown, rubric: Criterion[], transcript: Ch
       .map((q) => str(q, 300).replace(/^E\d+:\s*/i, "").replace(/^["“']|["”']$/g, ""))
       .filter((q) => plain(q).length >= 3 && said.includes(plain(q)))
       .slice(0, 2);
+    // The app's own caps: no real quote, no high score; a short practice can't show a habit.
+    let capped = Math.min(5, Math.max(1, score));
+    if (evidence.length === 0) capped = Math.min(capped, NO_EVIDENCE_MAX);
+    if (short) capped = Math.min(capped, SHORT_PRACTICE_MAX);
     return {
       name: criterion.name,
-      score: Math.min(5, Math.max(1, score)),
+      score: capped,
       evidence,
       feedback: str(match.feedback, 500),
     };

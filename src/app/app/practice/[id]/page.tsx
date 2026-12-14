@@ -10,10 +10,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BrandLoader } from "@/components/ui/loader";
+import { RefreshWhileScoring } from "@/components/refresh-while-scoring";
 import { getPracticeSession, getScorecard, listMembers, listMessages, requireUser } from "@/lib/data";
 import { noticeFor } from "@/lib/notices";
 import { roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
+import { isShortPractice } from "@/lib/scoring-core";
 import { loadPersonaForPractice } from "@/lib/practice-server";
 import { VOICE_CAP_SECONDS, secondsUsed, voiceConfigured } from "@/lib/voice";
 
@@ -118,7 +120,7 @@ async function PracticeView({
 
       {session.status === "scored" && card ? (
         <>
-          <ScorecardView card={card} />
+          <ScorecardView card={card} short={isShortPractice(messages)} />
           {isOwner ? (
             <div className="flex flex-wrap gap-2">
               <StartPracticeButton
@@ -143,9 +145,10 @@ async function PracticeView({
           <CardContent className="grid gap-4 pt-6">
             <BrandLoader
               label="Scoring your conversation…"
-              hint="Reviewing your transcript against each skill in the rubric. Refresh in a moment if it doesn't update automatically."
+              hint="Reviewing your transcript against each skill in the rubric. Your scorecard appears here in a few seconds."
               className="border-0 bg-transparent py-6"
             />
+            <RefreshWhileScoring />
             {isOwner ? (
               <div className="flex justify-center">
                 <EndPracticeButton sessionId={session.id} label="Check again" variant="outline" />

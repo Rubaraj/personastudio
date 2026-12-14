@@ -48,3 +48,13 @@ export function scoreLabel(pct: number) {
 export function formatWhen(iso: string) {
   return new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 }
+
+/**
+ * A voice call that has connected is over once the relay has recorded its length, or 8
+ * minutes after it connected (calls last at most 7), even if it was never scored: one
+ * session is one call.
+ */
+export function callIsOver(s: { mode: string; relayStartedAt: string | null; voiceSeconds: number | null }) {
+  if (s.mode !== "voice" || s.relayStartedAt === null) return false;
+  return s.voiceSeconds !== null || Date.now() - Date.parse(s.relayStartedAt) > 8 * 60_000;
+}

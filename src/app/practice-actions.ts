@@ -3,15 +3,9 @@
 import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, serviceClient } from "@/lib/backend";
 import { getMembership, getPersona, getPracticeSession, isUuid, listMessages, listSessions } from "@/lib/data";
-import {
-  addMessage,
-  createSession,
-  loadPersonaForPractice,
-  moveStatus,
-  updateReplies,
-} from "@/lib/practice-server";
+import { addMessage, createSession, loadPersonaForPractice, updateReplies } from "@/lib/practice-server";
 import { openingLine } from "@/lib/roleplay";
-import { scoreConversation } from "@/lib/scoring";
+import { scoreSession } from "@/lib/score-session";
 import { VOICE_BUSY_AT, liveVoiceCalls, voiceConfigured } from "@/lib/voice";
 
 /**
@@ -107,63 +101,21 @@ export async function endPractice(formData: FormData) {
   if (!user) redirect("/signin");
   const sessionId = String(formData.get("sessionId") ?? "");
   const session = await getPracticeSession(user, sessionId);
-  if (!session || session.employeeId !== user.id) redirect("/app");
+  if (!session || session.employeeId !== user.id) {
+    // A voice call where nothing was said is cleared by the server when the call ends, so the
+    // call page may arrive to find it gone: say so on the persona page.
+    const personaId = String(formData.get("personaId") ?? "");
+    redirect(isUuid(personaId) ? `/app/personas/${personaId}?notice=practice_empty` : "/app");
+  }
   const page = `/app/practice/${session.id}`;
-  if (session.status === "scored") redirect(page);
 
   const transcript = await listMessages(user, session.id);
-  if (!transcript.some((m) => m.speaker === "employee")) {
-    // Nothing to score: drop the empty session rather than give a meaningless score.
-    if (await moveStatus(session.id, ["active"], "scoring")) {
-      await serviceClient().from("practice_sessions").delete().eq("id", session.id).eq("status", "scoring");
-    }
-    redirect(`/app/personas/${session.personaId}?notice=practice_empty`);
-  }
-
-  // Claim the session for scoring. A double click, or a second tab, finds it already claimed.
-  // A session stuck in "scoring" for 2 minutes (a crash mid-way) can be claimed again.
-  const now = new Date().toISOString();
-  const claimed =
-    (await moveStatus(session.id, ["active", "score_failed"], "scoring", { ended_at: session.endedAt ?? now })) ||
-    (await moveStatus(session.id, ["scoring"], "scoring", { ended_at: now }, new Date(Date.now() - 120_000).toISOString()));
-  if (!claimed) redirect(page);
-
-  const { data: allowed, error } = await clientAs(user).rpc("use_ai_quota", { p_kind: "score" });
-  if (error || !allowed) {
-    await moveStatus(session.id, ["scoring"], "score_failed");
-    redirect(`${page}?notice=score_limit`);
-  }
-
-  let scored = false;
-  try {
-    const persona = await loadPersonaForPractice(session.personaId, session.companyId);
-    if (!persona) throw new Error("persona gone");
-    const result = await scoreConversation({ ...persona, transcript });
-    const db = serviceClient();
-    const { error: saveError } = await db.from("scorecards").insert({
-      session_id: session.id,
-      company_id: session.companyId,
-      employee_id: session.employeeId,
-      persona_id: session.personaId,
-      overall_pct: result.overallPct,
-      criteria: result.criteria,
-      summary: result.summary,
-      tips: result.tips,
-      model: result.model,
-    });
-    if (saveError && saveError.code !== "23505") throw new Error(`save failed ${saveError.code}`);
-    await moveStatus(session.id, ["scoring"], "scored");
-    // The first scored session completes the assignment, if there is one.
-    await db
-      .from("assignments")
-      .update({ completed_at: now })
-      .eq("persona_id", session.personaId)
-      .eq("employee_id", session.employeeId)
-      .is("completed_at", null);
-    scored = true;
-  } catch (e) {
-    console.error("scoring failed", e instanceof Error ? e.message : "unknown");
-    await moveStatus(session.id, ["scoring"], "score_failed");
-  }
-  redirect(scored ? page : `${page}?notice=score_failed`);
+  const outcome = await scoreSession(session, transcript, async () => {
+    const { data, error } = await clientAs(user).rpc("use_ai_quota", { p_kind: "score" });
+    return !error && data === true;
+  });
+  if (outcome === "empty") redirect(`/app/personas/${session.personaId}?notice=practice_empty`);
+  if (outcome === "limit") redirect(`${page}?notice=score_limit`);
+  if (outcome === "failed") redirect(`${page}?notice=score_failed`);
+  redirect(page); // scored, or being scored elsewhere: the page shows which
 }
