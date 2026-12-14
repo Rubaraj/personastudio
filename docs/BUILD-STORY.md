@@ -188,6 +188,12 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The scoring prompt said "if the conversation was too short to show a skill, score it 2 or lower". The AI still gave 5 out of 5 for one polite sentence.
 - Rules that must hold now live in code, after the AI answers: no quote means at most 2; under 3 replies means at most 3, and the scorecard says so. A tiny test proves it on every change.
 
+**Protect, don't wipe.**
+- The plan said "reset the demo every night". Then the obvious question came up: what if a judge comes back the next day and their work is gone?
+- So the demo isn't wiped. Only the content we made is locked: three personas, two demo people, two assignments. Everything visitors create stays theirs. The database itself refuses changes to locked rows, so no clever request can get round a hidden button.
+- The nightly job became a repair instead of a reset: put back anything of ours that's missing, touch nothing else. It's safe to run twice, which matters because the scheduler retries.
+- Amplify has no cron, so Amazon EventBridge calls the app with a key, for about $0.40 a month. That's almost all the cost of storing the key.
+
 ---
 
 ## Tips for other builders (collected as we go)

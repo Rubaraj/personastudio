@@ -1,4 +1,5 @@
-// Creates (or repairs) the shared demo company: a demo admin, a demo employee, and an invite link.
+// Creates (or repairs) the shared demo company: a demo admin, a demo employee, an invite link,
+// and the three locked demo personas (their content lives in migrations/*_protected_demo.sql).
 // Safe to run again: it only adds what's missing and resets the demo users' passwords to DEMO_PASSWORD.
 //
 // Needs: AMPLIFY_BACKEND_URL, AMPLIFY_BACKEND_PUBLISHABLE_KEY, DEMO_PASSWORD
@@ -96,4 +97,9 @@ if (!(await membership(employeeClient, employeeId))) {
   check("employee joins", await employeeClient.rpc("accept_invite", { invite_token: token }));
 }
 
-console.log(`Demo company ready: "${DEMO_COMPANY_NAME}" with a demo admin and a demo employee.`);
+// Register Avery and Jordan as the demo people, then let the database put the three demo
+// personas and Jordan's assignments in place (and lock them). The nightly repair does the same.
+const repaired = await service.rpc("register_demo_people", { p_admin: adminId, p_employee: employeeId });
+check("register demo people", repaired);
+console.log(`Demo company ready: "${DEMO_COMPANY_NAME}" with a demo admin, a demo employee and three demo personas.`);
+console.log("Repair:", JSON.stringify(repaired.data));

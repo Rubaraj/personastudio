@@ -133,7 +133,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                     <Badge variant={m.role === "admin" ? "secondary" : "outline"}>
                       {m.role === "admin" ? "Admin" : "Employee"}
                     </Badge>
-                    {m.role === "employee" ? (
+                    {m.role === "employee" && !m.locked ? (
                       <form action={removeMember}>
                         <input type="hidden" name="userId" value={m.userId} />
                         <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
@@ -328,6 +328,7 @@ function PersonaList({
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
               {detail ? <span className="hidden text-xs text-muted-foreground sm:inline">{detail(p)}</span> : null}
               {p.archived ? <Badge variant="outline">Archived</Badge> : null}
+              {p.locked ? <Badge variant="outline">Demo</Badge> : null}
               <Badge variant="secondary">{DIFFICULTY_LABEL[p.difficulty]}</Badge>
             </div>
           </Link>

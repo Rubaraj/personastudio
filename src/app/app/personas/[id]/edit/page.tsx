@@ -22,6 +22,7 @@ async function EditPersona({ params }: { params: PageProps<"/app/personas/[id]/e
     getPersonaInstructions(user, id),
   ]);
   if (!persona) notFound();
+  if (persona.locked) redirect(`/app/personas/${id}?notice=demo_locked`);
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold tracking-tight">Edit: {persona.title}</h1>

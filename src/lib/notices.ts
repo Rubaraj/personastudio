@@ -9,6 +9,7 @@ export const NOTICES = {
   password_reset: "Your password has been changed. Sign in with your new password.",
   persona_saved: "Persona saved.",
   persona_deleted: "Persona deleted.",
+  demo_locked: "Demo personas are shared by every visitor, so they can’t be changed. Create your own persona to try editing.",
   practice_limit:
     "Today's practice limit is used up. Please come back tomorrow.",
   practice_empty: "That conversation ended before you said anything, so there was nothing to score.",

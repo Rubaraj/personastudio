@@ -82,6 +82,9 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
     p_instructions: draft.instructions,
     p_voice: draft.voice,
   });
+  if (error?.message?.includes("shared demo")) {
+    return { error: "This demo persona is shared by every visitor, so it can't be changed. Create your own to try editing." };
+  }
   if (error || !savedId) return { error: "We couldn't save this persona. Please try again." };
   redirect(`/app/personas/${savedId}?notice=persona_saved`);
 }
@@ -103,7 +106,9 @@ export async function setPersonaArchived(formData: FormData) {
 export async function deletePersona(formData: FormData) {
   const { user } = await requireAdmin();
   const id = String(formData.get("id") ?? "");
-  if (isUuid(id)) await clientAs(user).from("personas").delete().eq("id", id);
+  if (!isUuid(id)) redirect("/app");
+  const { error } = await clientAs(user).from("personas").delete().eq("id", id);
+  if (error) redirect(`/app/personas/${id}?notice=demo_locked`);
   redirect("/app?notice=persona_deleted");
 }
 
@@ -133,7 +138,9 @@ export async function assignPersona(_prev: FormState, formData: FormData): Promi
   );
   if (error) return { error: "We couldn't assign this persona. Please try again." };
   // People who already had it keep their assignment; give everyone chosen the new due date.
-  await db.from("assignments").update({ due_on: due }).eq("persona_id", personaId).in("employee_id", people);
+  // Demo assignments are locked, so their due date stays as it is.
+  await db.from("assignments").update({ due_on: due }).eq("persona_id", personaId).in("employee_id", people)
+    .eq("protected", false);
   refresh();
   return { ok: people.length === 1 ? "Assigned to 1 person." : `Assigned to ${people.length} people.` };
 }
