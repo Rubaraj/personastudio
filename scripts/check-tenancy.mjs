@@ -326,6 +326,20 @@ try {
   expect("Users can't register themselves as the demo people", Boolean(aRegister.error));
   await service.from("members").update({ protected: false }).eq("user_id", c.id);
 
+  // --- Pricing plans: everyone can read the active ones; only the server can change them.
+  await service.from("pricing_plans").insert({ id: "check-hidden", name: "Hidden", cta_label: "x", cta_href: "/signup", active: false });
+  const anonPlans = (await anon.from("pricing_plans").select("id, active")).data ?? [];
+  expect("Visitors can read the active pricing plans", anonPlans.length > 0 && anonPlans.every((p) => p.active));
+  expect("Visitors can't see hidden pricing plans", !anonPlans.some((p) => p.id === "check-hidden"));
+  const anonPrice = (await anon.from("pricing_plans").update({ price_cents: 1 }).eq("id", "team").select("id")).data ?? [];
+  const aPrice = (await a.client.from("pricing_plans").update({ price_cents: 1 }).eq("id", "team").select("id")).data ?? [];
+  const aPlan = await a.client.from("pricing_plans").insert({ id: "check-fake", name: "Fake", cta_label: "x", cta_href: "/signup" });
+  const aDrop = (await a.client.from("pricing_plans").delete().eq("id", "team").select("id")).data ?? [];
+  expect("Visitors and users can't change, add or delete pricing plans", anonPrice.length === 0 && aPrice.length === 0 && Boolean(aPlan.error) && aDrop.length === 0);
+  const badLink = await service.from("pricing_plans").update({ cta_href: "javascript:alert(1)" }).eq("id", "check-hidden");
+  expect("A pricing button can't link to a script", Boolean(badLink.error));
+  await service.from("pricing_plans").delete().eq("id", "check-hidden");
+
   // --- Admin A turns the link off and removes C.
   await a.client.from("invites").update({ revoked_at: new Date().toISOString() }).eq("id", inviteRow.id);
   const after = (await anon.rpc("invite_info", { invite_token: inviteRow.token })).data?.[0];

@@ -8,6 +8,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-14: A pricing page you can change without a deploy
+- **What:** a new `/pricing` page with three plans:
+  - **Starter:** free, up to 5 employees, text practice;
+  - **Team:** $9 per employee a month, 60 voice minutes each;
+  - **Business:** $19 per employee a month, 200 voice minutes each.
+
+  The page also shows what a practice costs us to run, and answers common questions. The landing page links to it from the top menu, the phone menu and the footer.
+- **Why:** we're in the Commercial Potential category, so judges look for a business model. The prices come from the measured costs: a Team employee who uses every voice minute costs about $0.75 a month to serve.
+- **Changeable without a deploy:** the plans live in the database, not the code. `node scripts/pricing.mjs` changes a price, a feature line, a button, or hides a plan, then clears the page's cache. Without the cache clear, a change still shows within 5 minutes.
+- **Safe:** everyone can read the plans, but only the server can change them. A plan's button can only link to our own pages, a web address or an email, never a script. Four new security checks prove this (83 in total).
+- **Also:** the landing page's cost card now shows the measured costs (about $0.003 for a text practice, $0.06 for a 5-minute voice call), not the old estimates.
+
 ### 2026-12-14: Running costs measured, not estimated
 - **Why:** the hackathon article must state real running costs, and the pricing page needs them. Until now we only had estimates.
 - **What we measured:**

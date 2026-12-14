@@ -9,7 +9,7 @@ import { cn } from "cn";
 const NAV_LINKS = [
   { href: "#how-it-works", label: "How it works" },
   { href: "#scenarios", label: "Scenarios" },
-  { href: "#economics", label: "Unit economics" },
+  { href: "/pricing", label: "Pricing" },
   { href: "#demo", label: "Try live demo", accent: true },
 ];
 
