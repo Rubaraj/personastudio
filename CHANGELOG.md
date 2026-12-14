@@ -6,6 +6,24 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ---
 
+## Phase 5: Polish
+
+### 2026-12-14: The shared demo is locked, and repairs itself every night
+- **Why:** every visitor shares one demo company. Until now, anyone on "Try as Admin" could edit, archive or delete the three demo personas, or remove Jordan (the demo employee). Removing Jordan broke "Try as Employee" for everyone. A judge could have arrived at a broken demo.
+- **What changed:**
+  - **Our demo content is locked.** The three demo personas, Avery, Jordan and Jordan's demo assignments can't be edited, archived, deleted or removed by anyone using the app. The database itself refuses it, not just the buttons. On those personas the page shows "Demo persona" and a short note instead of the Edit, Archive and Delete buttons.
+  - **What visitors make stays theirs.** Visitors can still create, edit and delete their own personas, practise, invite people and assign. A judge who comes back finds their work where they left it.
+  - **A nightly repair.** A protected web address puts the demo's own content back exactly as written, if anything is missing or changed. It also clears voice calls that never connected (nothing was said in them). It deletes nothing a person made, answers in milliseconds, and is safe to run any number of times. An Amazon EventBridge schedule will call it every night at 3 AM Pacific, with a secret key (set up next, after your approval).
+  - **One source for the demo personas.** Their text moved from a seed file into the database, so the first setup and the nightly repair use exactly the same content.
+- **Checked:**
+  - **Security checks: 79/79**, including 11 new ones. Visitors can't change locked rows in any way (edit, archive, delete, rewrite instructions, unassign, remove a member), but can still edit and delete their own personas. Nobody but the server can run the repair or mark rows locked.
+  - **A new repair test** damages the local demo on purpose (archives Emily, rewrites Marcus, deletes Priya, removes Jordan), then calls the repair. Everything came back, the visitor's own persona and practice were untouched, and a second run changed nothing: **14/14**.
+  - **In the browser** as the demo admin: the locked note shows, and the buttons are hidden on the three demo personas and on Jordan.
+- **Where:**
+  - the database change: `migrations/20261214171920_protected_demo.sql`;
+  - the endpoint: `src/app/api/jobs/demo-repair/route.ts`;
+  - the tests: `scripts/check-tenancy.mjs` and `scripts/demo-repair-test.mjs`.
+
 ## Phase 4: Voice
 
 ### 2026-12-14: Every voice call gets scored, and short practices can't score high

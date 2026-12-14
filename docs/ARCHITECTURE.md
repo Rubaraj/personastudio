@@ -182,14 +182,18 @@ The server scores the transcript it saved itself, never one sent by the browser.
 
 ```mermaid
 sequenceDiagram
-  participant GA as GitHub Actions
+  participant EB as Amazon EventBridge
   participant N as Next.js server
   participant BE as Amplify backend
-  GA->>N: nightly: reset demo (with secret)
-  N->>BE: wipe and reseed the demo company
-  GA->>N: every 2 days: keep-alive
-  N->>BE: one small query
+  EB->>N: 3 AM Pacific: POST /api/jobs/demo-repair (x-jobs-secret)
+  N->>BE: repair_demo() (server only)
+  BE-->>N: what it fixed (usually nothing)
+  N-->>EB: 200 in milliseconds
 ```
+
+Amplify has no built-in scheduler, so an EventBridge rule calls the app through an API destination. The key lives in the EventBridge connection (stored in Secrets Manager) and as an Amplify secret. The repair is safe to repeat, because EventBridge retries a failed call.
+
+The demo is protected rather than reset: the three demo personas, the demo admin and employee, and the employee's demo assignments are marked `protected`. A database trigger refuses any change or delete of a protected row by a user, and only the server can mark rows protected. The nightly repair puts that content back exactly as seeded (from the private `demo_seed` table) and clears voice sessions that never connected. Nothing a visitor created is changed or deleted.
 
 ## Data model
 

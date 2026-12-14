@@ -19,9 +19,9 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | 0 Foundations | Live on Amplify, public repo, CI, preview and production environments | ✅ Live |
 | 1 Accounts and companies | Email and GitHub sign-in, forgot password, companies, invite links, one-click demo company | ✅ Live |
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ Live |
-| 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | Live |
-| 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | Next |
-| 5 Polish | Pricing page, measured running costs, nightly demo reset | Planned |
+| 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | ✅ Live |
+| 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | ✅ Live |
+| 5 Polish | A protected demo repaired every night, measured running costs, pricing page | In progress |
 
 ## How it works
 
@@ -45,6 +45,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Secrets | Amplify secrets (`aws amplifygen3 var set --secret`), never in the repo |
 | Monitoring | Amplify access logs and firewall logs in CloudWatch |
 | AI cost limits | Daily limits per user and per company, counted in the database, so a busy demo can't run up the bill |
+| Shared demo | The demo's own personas and people are locked in the database; an Amazon EventBridge schedule calls a protected endpoint every night to repair anything missing. What visitors create is never deleted |
 
 ## Security checks
 
@@ -87,6 +88,8 @@ Optional, for the demo company on your laptop: put a `DEMO_PASSWORD=...` line in
 AMPLIFY_BACKEND_URL=http://localhost:3001 AMPLIFY_BACKEND_PUBLISHABLE_KEY=hpk_v1.local \
 DEMO_PASSWORD=... node scripts/seed-demo.mjs
 ```
+
+This creates the demo admin and employee and puts the three locked demo personas in place (their content lives in the `protected_demo` migration). To try the nightly repair locally, add a `JOBS_SECRET=...` line to `.env.local`, restart `local run`, and run `node scripts/demo-repair-test.mjs` with `AMPLIFY_BACKEND_URL` and `JOBS_SECRET` set (it damages the local demo on purpose, then repairs it).
 
 GitHub sign-in is only set up on the preview and production sites; locally, use email and password.
 

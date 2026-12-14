@@ -64,13 +64,18 @@ async function PersonaView({
             <h1 className="text-2xl font-semibold tracking-tight">{persona.title}</h1>
             <Badge variant="secondary">{DIFFICULTY_LABEL[persona.difficulty]}</Badge>
             {persona.archived ? <Badge variant="outline">Archived</Badge> : null}
+            {persona.locked ? <Badge variant="outline">Demo persona</Badge> : null}
           </div>
           <p className="mt-1 text-muted-foreground">
             You&apos;ll talk to <span className="font-medium text-foreground">{persona.personaName}</span>,{" "}
             {roleInSentence(persona.personaRole)}.
           </p>
         </div>
-        {isAdmin ? (
+        {isAdmin && persona.locked ? (
+          <p className="max-w-xs text-sm text-muted-foreground">
+            Locked: every visitor shares this demo persona. Create your own to try editing.
+          </p>
+        ) : isAdmin ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/app/personas/${persona.id}/edit`} />}>
               Edit
@@ -363,10 +368,14 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
                           {a.completedAt ? "Completed" : a.dueOn ? `Due ${formatDue(a.dueOn)}` : "No due date"}
                         </p>
                       </div>
-                      <form action={unassign}>
-                        <input type="hidden" name="id" value={a.id} />
-                        <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
-                      </form>
+                      {a.locked ? (
+                        <span className="text-xs text-muted-foreground">Demo</span>
+                      ) : (
+                        <form action={unassign}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
+                        </form>
+                      )}
                     </li>
                   );
                 })}
