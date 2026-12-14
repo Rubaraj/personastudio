@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-14: Old PR databases are cleaned up automatically
+- **Why:** every pull request gets its own test copy of the preview database, and Amplify never removes it, even after the PR is merged. Seven old copies filled the account's limit, so PR #16's test build failed (`BRANCH_LIMIT_EXCEEDED`). Idle copies also keep using the free plan's monthly database allowance.
+- **What changed:**
+  - **The seven leftover copies were deleted.** They held only throwaway test data; the real preview and production databases were not touched.
+  - **A new GitHub workflow cleans up after every PR.** When a PR is merged or closed, it deletes that PR's database copy.
+  - **It uses short-lived access, no stored keys.** GitHub signs in to AWS with a token that lasts only while the workflow runs.
+  - **The AWS role can only find and delete this app's preview copies.** AWS refuses it the real preview database, and production can't be deleted at all.
+  - **Release PRs (`dev` to `main`) create no copies.** They reuse the preview database, and production only builds what lands on `main`.
+- **Checked:** the workflow ran for PRs #16 and #17 and deleted exactly their two copies. The account now has just three: preview, production and an early test upload.
+- **Where:** `.github/workflows/pr-db-cleanup.yml`.
+
 ### 2026-12-14: The shared demo is locked, and repairs itself every night
 - **Why:** every visitor shares one demo company. Until now, anyone on "Try as Admin" could edit, archive or delete the three demo personas, or remove Jordan (the demo employee). Removing Jordan broke "Try as Employee" for everyone. A judge could have arrived at a broken demo.
 - **What changed:**
