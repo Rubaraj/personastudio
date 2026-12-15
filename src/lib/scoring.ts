@@ -1,4 +1,5 @@
 import "server-only";
+import { logAIUsage } from "@/lib/ai-usage";
 
 import { ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
 import { bedrock, COACH_MODEL_ID } from "@/lib/ai";
@@ -39,6 +40,7 @@ export async function scoreConversation(input: ScoringInput): Promise<ScoreResul
         }),
         { abortSignal: AbortSignal.timeout(45_000) },
       );
+      logAIUsage("score", COACH_MODEL_ID, answer.usage);
       const toolUse = answer.output?.message?.content?.find((c) => c.toolUse)?.toolUse;
       return { ...checkScorecard(toolUse?.input, input.rubric, input.transcript), model: COACH_MODEL_ID };
     } catch (e) {

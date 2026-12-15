@@ -233,7 +233,9 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 - **Limits cap abuse and spending:** daily session limits per user, a 5-minute cap on voice (enforced by the relay), tighter limits for demo users, and a cap on voice sessions running at once.
 - **Spending without the project's hard limit:** after the region lock is lifted, the $80/month hard stop goes away. It is replaced by AWS budget alarms at $25/$50/$75 and an AWS Budgets action that blocks the app's and relay's AI access automatically at the top threshold.
 
-## Costs (estimates)
+## Costs (estimates from planning)
+
+> **Measured costs replace these estimates:** see [COSTS.md](COSTS.md). A text practice with its scorecard measured $0.0025 (estimated $0.01), and a 5-minute voice practice $0.061 (estimated $0.07 to $0.08).
 
 Model prices are from the AWS price list for Ohio (us-east-2), per million tokens in / out: Nova Lite $0.06 / $0.24, Nova 2 Lite $0.33 / $2.75. For comparison, the Claude fallback is Haiku 4.5 $1 / $5 and Sonnet 4.6 $3 / $15. Nova 2 Sonic in Virginia (us-east-1), per thousand tokens: speech in $0.003, speech out $0.012, text in $0.00033, text out $0.00275. AgentCore Runtime (Arm): $0.1276 per vCPU-hour and $0.0169 per GB-hour, billed per second of actual use; waiting on the network costs no CPU.
 
@@ -268,4 +270,5 @@ A text session with its scorecard comes to about **$0.01**. A voice session with
 | Low | Judges share the demo users | They may see each other's sessions until the nightly reset. |
 | Low | Nova Lite sometimes refuses a jailbreak in stiff words ("I can't share confidential information") | It never showed the instructions in testing, and the guard replaces replies that clearly break character. Re-run `scripts/persona-leak-test.mjs` after any prompt change. |
 | Low | Amazon Nova may not be good enough at roleplay or scoring | Tested in Phase 3: scoring passed the consistency test and roleplay passed the leak test (see the README). If Nova falls short, switch that step to Claude Haiku 4.5 / Sonnet 4.6: the model is a setting, and the roles already allow both. Claude needs Anthropic's one-time use-case form in Bedrock first. |
-| Low | Nova 2 Sonic's speech-token rate is not published | Cost per voice session is an estimate until the Phase 4 test measures it. AWS's price list also shows a newer Nova 2.5 Sonic; compare it in the test. |
+| Resolved | Nova 2 Sonic's speech-token rate is not published | Measured on Dec 14, 2026: a 297-second call used 3,349 speech tokens in and 3,554 out, $0.057 of Nova 2.5 Sonic ([COSTS.md](COSTS.md)). |
+| Medium | The free plan pauses a resource that uses up its monthly allowance (100 database BCU-hours, 5 vCPU-hours including builds) | Database use is about 2 BCU-hours a day while building; build CPU must be checked in the console. Option: the Pro plan ($20 a month, overages off) for January and judging. See [COSTS.md](COSTS.md). |

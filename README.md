@@ -64,14 +64,16 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Scores are accurate | The same script scores a real mixed conversation from testing 5 times: the employee asked one good discovery question, then pitched | **5 of 5** quote that question and score it 3/5 ("you asked one open question… but didn't explore further"). An earlier prompt wrongly said no question was asked |
 | Evidence is real | Every quote on a scorecard is checked against what the employee actually typed; made-up quotes are dropped | Built into every scorecard |
 
-## Estimated running costs
+## Running costs (measured)
 
-| Session | AI and voice cost (estimate) |
+| Session | AI and voice cost (measured Dec 14, 2026) |
 |---|---|
-| Text practice with scorecard | about $0.01 |
-| 5-minute voice practice with scorecard | about $0.07 |
+| Text practice with scorecard | about $0.0025 |
+| 5-minute voice practice with scorecard | about $0.061 (about $0.012 a minute) |
+| AI draft of a persona | about $0.0017 |
+| Fixed, every month | about $1.20 (three stored secrets); Amplify hosting and the database are on the free Basic plan |
 
-Amplify hosting and the database run on the free Basic plan. Measured costs replace these estimates in Phase 5. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#costs-estimates).
+Measured from the token counts AWS returned for real operations, at the prices AWS actually charged. That works out to about $0.25 to $0.40 per active employee a month, almost all of it voice. Details, the free plan's allowances, and how to check spending: [docs/COSTS.md](docs/COSTS.md).
 
 ## Run it locally
 
