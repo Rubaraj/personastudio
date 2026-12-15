@@ -153,7 +153,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                 </a>
               </div>
 
-              <dl className="mt-8 grid max-w-lg grid-cols-2 gap-x-5 gap-y-4 border-t border-border pt-6 sm:mt-9 sm:grid-cols-3 sm:gap-4">
+              <dl className="mt-8 grid max-w-lg grid-cols-2 gap-x-5 gap-y-4 border-t border-border pt-6 sm:mt-9 sm:gap-4">
                 <div>
                   <dt className="text-xs text-muted-foreground">Persona setup</dt>
                   <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-foreground">
@@ -161,12 +161,6 @@ export default function Home({ searchParams }: PageProps<"/">) {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Text / Voice cost</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-foreground">
-                    $0.003 / $0.06
-                  </dd>
-                </div>
-                <div className="col-span-2 sm:col-span-1">
                   <dt className="text-xs text-muted-foreground">Workspace privacy</dt>
                   <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-teal">
                     Private per team
