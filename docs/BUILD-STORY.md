@@ -208,7 +208,7 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 
 **Prices are data, not code.**
 - The pricing page reads its plans from a database table. Changing a price is one command, not a pull request and a deploy.
-- It is cached for 5 minutes, so a busy page costs almost nothing, and the change command clears the cache so it shows at once.
+- We planned a 5-minute cache. Testing on preview showed the deployed site reads the plans fresh on every visit anyway: one tiny database read, and a price change is live on the next page view. A test that changes a price *without* clearing the cache is what revealed it.
 - Prices from measurement, not guesswork: at $9 a month, a Team employee who uses every voice minute costs us about 75 cents to serve.
 - A caching trap, caught by testing it: Next.js also caches the database request *inside* a cached function. The 5-minute cache refreshed on time, but it read the old answer again. The fix was one option on the database client (`cache: "no-store"` for that request only), and a real test: change a price, wait 5 minutes, check the page.
 ---

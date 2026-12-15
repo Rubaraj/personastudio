@@ -88,7 +88,7 @@ node scripts/pricing.mjs --env preview set team price=12 "tagline=For growing te
 node scripts/pricing.mjs --env production --confirm set team price=12
 ```
 
-The page shows the change within 5 minutes, and at once after the script clears the page's cache.
+On the deployed site the change shows on the next visit (tested on preview). Locally, the dev server keeps the plans for up to 5 minutes.
 
 ## Run it locally
 

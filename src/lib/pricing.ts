@@ -5,7 +5,8 @@ import { anonClient } from "@/lib/backend";
 
 // The pricing page's plans come from the database (public.pricing_plans), so they can change
 // without a deploy: scripts/pricing.mjs edits them, then clears the "pricing" cache tag.
-// The cached copy is kept for 5 minutes, so a change shows within 5 minutes even without that.
+// On Amplify the plans are read fresh on each visit (tested on preview, Dec 15, 2026); the dev
+// server keeps them for up to 5 minutes.
 
 export const PRICING_CACHE_TAG = "pricing";
 
