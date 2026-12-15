@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,13 +12,6 @@ export const metadata = {
   title: "Pricing · PersonaStudio",
   description: "Simple per-employee plans for AI roleplay practice by text and live voice.",
 };
-
-// What a practice costs us to run, measured Dec 14, 2026 (docs/COSTS.md).
-const UNIT_COSTS = [
-  { label: "Text practice with scorecard", value: "$0.003" },
-  { label: "5-minute voice practice with scorecard", value: "$0.06" },
-  { label: "AI-drafted persona", value: "$0.002" },
-];
 
 const QUESTIONS = [
   {
@@ -91,33 +84,6 @@ export default function PricingPage() {
             <Suspense fallback={<PlansSkeleton />}>
               <Plans />
             </Suspense>
-          </div>
-        </section>
-
-        <section className="border-b border-border bg-canvas-elevated py-14 sm:py-16">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal">
-                <ShieldCheck className="size-3.5" />
-                Open unit economics
-              </p>
-              <h2 className="mt-2.5 text-2xl font-semibold tracking-tight">What a practice costs us to run</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Measured from real sessions on AWS (Amazon Bedrock and Nova Sonic), not estimated. Even a heavy Team
-                user stays far below the plan price, and nothing is billed while your team isn&apos;t practising.
-              </p>
-            </div>
-            <dl className="grid gap-3 lg:col-span-7">
-              {UNIT_COSTS.map((c) => (
-                <div
-                  key={c.label}
-                  className="flex items-baseline justify-between gap-4 rounded-xl border border-border bg-canvas px-4 py-3.5"
-                >
-                  <dt className="text-sm font-medium">{c.label}</dt>
-                  <dd className="font-mono text-lg font-semibold">{c.value}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
         </section>
 
