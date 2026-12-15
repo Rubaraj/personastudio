@@ -8,6 +8,10 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-15: Pricing page shows prices only
+- **What:** removed the "What a practice costs us to run" panel from the pricing page. It now shows just the plans and the common questions.
+- **Why:** customers need the prices. Our own running costs (unit economics) belong in the write-up for the hackathon article, built from the measured usage data: see `docs/COSTS.md`.
+
 ### 2026-12-15: Landing page: two sections removed
 - **What:** removed "Built for customer-facing teams" and the "Commercial unit economics" card from the landing page.
 - **Why:** the card said customers "pay only for the practice sessions" in pennies, which contradicted the per-employee plans on the pricing page. What a practice costs us to run is now shown once, on the pricing page, next to the prices it supports.
