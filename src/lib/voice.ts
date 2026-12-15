@@ -15,6 +15,12 @@ import { hasSecretHeader } from "@/lib/secret-header";
 
 /** The longest a call lasts. The relay asks the persona to wrap up 30 seconds before. */
 export const VOICE_CAP_SECONDS = 420;
+/**
+ * How long the employee must pause before the persona replies (Nova 2 Sonic's turn detection:
+ * HIGH 1.5 s, MEDIUM 1.75 s, LOW 2 s). An easy persona waits patiently; a hard one jumps in.
+ */
+export const TURN_TAKING = { easy: "LOW", medium: "MEDIUM", hard: "HIGH" } as const;
+
 /** Calls at once across all companies before new calls are turned away (the model allows 20). */
 export const VOICE_BUSY_AT = 15;
 const TICKET_SECONDS = 60;

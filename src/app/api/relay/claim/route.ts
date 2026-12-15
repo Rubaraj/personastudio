@@ -1,7 +1,7 @@
 import { serviceClient } from "@/lib/backend";
 import { loadPersonaForPractice, loadSessionForRelay, transcriptForRelay } from "@/lib/practice-server";
 import { DEFLECTION, WRAP_UP_CUE, openingCue, systemPrompt } from "@/lib/roleplay-core";
-import { VOICE_CAP_SECONDS, fromRelay, redeemTicket } from "@/lib/voice";
+import { TURN_TAKING, VOICE_CAP_SECONDS, fromRelay, redeemTicket } from "@/lib/voice";
 
 // POST /api/relay/claim with {"ticket": "..."}, from the voice relay only (x-relay-secret).
 // Trades a one-time call ticket for what the relay needs to run the call, including the
@@ -35,6 +35,7 @@ export async function POST(request: Request) {
   return Response.json({
     sessionId: session.id,
     voice: persona.voice,
+    turnTaking: TURN_TAKING[persona.difficulty],
     system: systemPrompt(persona, "voice"),
     // The persona speaks first. (History is empty on a new call; kept for the relay's contract.)
     cue: history.length ? null : openingCue(persona.personaName),

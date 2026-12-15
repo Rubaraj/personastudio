@@ -117,6 +117,9 @@ class Call:
     """One voice call: the browser socket, the Sonic stream, and the transcript."""
 
     def __init__(self, ws: WebSocket, http: httpx.AsyncClient, claim: dict):
+        # How long a pause ends the employee's turn: set by the persona's difficulty (claim).
+        turn_taking = str(claim.get("turnTaking", "MEDIUM")).upper()
+        self.turn_taking = turn_taking if turn_taking in ("HIGH", "MEDIUM", "LOW") else "MEDIUM"
         self.ws = ws
         self.http = http
         self.claim = claim
@@ -178,7 +181,7 @@ class Call:
         )
         await self.send({"sessionStart": {
             "inferenceConfiguration": {"maxTokens": 1024, "topP": 0.9, "temperature": 0.7},
-            "turnDetectionConfiguration": {"endpointingSensitivity": "MEDIUM"},
+            "turnDetectionConfiguration": {"endpointingSensitivity": self.turn_taking},
         }})
         await self.send({"promptStart": {
             "promptName": self.prompt,
@@ -362,7 +365,7 @@ class Call:
 
     async def run(self):
         await asyncio.wait_for(self.open_sonic(), 20)
-        log.info("sonic stream open")
+        log.info("sonic stream open: turn taking %s", self.turn_taking)
         saver = asyncio.create_task(self.saver())
         tasks = [asyncio.create_task(self.from_sonic()), asyncio.create_task(self.from_browser()),
                  asyncio.create_task(self.clock())]

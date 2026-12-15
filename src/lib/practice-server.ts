@@ -2,7 +2,7 @@ import "server-only";
 
 import { serviceClient } from "@/lib/backend";
 import type { PracticeSession } from "@/lib/data";
-import { isVoice, toDraft, type Criterion, type Voice } from "@/lib/personas";
+import { DIFFICULTIES, isVoice, toDraft, type Criterion, type Difficulty, type Voice } from "@/lib/personas";
 import type { Speaker } from "@/lib/practice";
 
 // Server-side writes for practice. These use serviceClient(), which bypasses row level
@@ -12,6 +12,7 @@ import type { Speaker } from "@/lib/practice";
 export type PersonaForPractice = {
   title: string;
   voice: Voice;
+  difficulty: Difficulty;
   personaName: string;
   personaRole: string;
   briefing: string;
@@ -28,7 +29,7 @@ export async function loadPersonaForPractice(
   const [persona, secret] = await Promise.all([
     db
       .from("personas")
-      .select("title, persona_name, persona_role, briefing, rubric, voice")
+      .select("title, persona_name, persona_role, briefing, rubric, voice, difficulty")
       .eq("id", personaId)
       .eq("company_id", companyId)
       .maybeSingle(),
@@ -44,6 +45,7 @@ export async function loadPersonaForPractice(
   return {
     title: persona.data.title,
     voice: isVoice(persona.data.voice) ? persona.data.voice : "tiffany",
+    difficulty: DIFFICULTIES.includes(persona.data.difficulty as Difficulty) ? (persona.data.difficulty as Difficulty) : "medium",
     personaName: persona.data.persona_name,
     personaRole: persona.data.persona_role,
     briefing: persona.data.briefing,
