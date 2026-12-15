@@ -245,6 +245,14 @@ try {
   expect("The daily limit allows 15 scorecards, then refuses",
     scores.slice(0, 15).every((x) => x === true) && scores[15] === false);
 
+  // Server-side scoring charges a named user's limit; only the server may do that.
+  const userCharges = await a.client.rpc("use_ai_quota_for", { p_user: d.id, p_kind: "score" });
+  expect("A user can't charge someone else's AI limit", Boolean(userCharges.error));
+  const anonCharges = await anon.rpc("use_ai_quota_for", { p_user: d.id, p_kind: "score" });
+  expect("A signed-out visitor can't charge anyone's AI limit", Boolean(anonCharges.error));
+  const serverCharges = await service.rpc("use_ai_quota_for", { p_user: d.id, p_kind: "score" });
+  expect("The server's charge counts against the same daily limit", serverCharges.data === false);
+
   // --- Phase 4: voice. Call tickets are server-only; voice calls have their own daily limit.
   await service.from("voice_tickets").insert({
     session_id: sessionC.id, ticket_hash: `hash-${run}`, expires_at: new Date(Date.now() + 60_000).toISOString(),
@@ -273,6 +281,64 @@ try {
   const cArchived = (await c.client.from("personas").select("id")).data ?? [];
   const aArchived = (await a.client.from("personas").select("id")).data ?? [];
   expect("Archived personas are hidden from employees, not admins", cArchived.length === 0 && aArchived.length === 1);
+
+  // --- Phase 5: protected rows (the shared demo's own content). Only the server marks them.
+  const { data: locked, error: el } = await service.from("personas").insert({
+    company_id: companyA, title: "Locked persona", persona_name: "Lee Locked", persona_role: "Customer",
+    briefing: "Shared demo persona.", rubric: [{ name: "Empathy", description: "Listens." }],
+    created_by: a.id, protected: true,
+  }).select("id").single();
+  if (el) throw new Error(`protected persona: ${el.message}`);
+  await service.from("persona_secrets").insert({ persona_id: locked.id, company_id: companyA, instructions: "Locked secret." });
+  const { data: lockedAssign } = await service.from("assignments").insert({
+    company_id: companyA, persona_id: locked.id, employee_id: c.id, assigned_by: a.id, protected: true,
+  }).select("id").single();
+  await service.from("members").update({ protected: true }).eq("user_id", c.id);
+
+  const aLockedSave = await a.client.rpc("save_persona", { ...personaArgs(locked.id), p_voice: "tiffany" });
+  expect("Admin can't edit a protected persona", Boolean(aLockedSave.error));
+  const aLockedArchive = await a.client.from("personas")
+    .update({ archived_at: new Date().toISOString() }).eq("id", locked.id).select("id");
+  expect("Admin can't archive a protected persona", Boolean(aLockedArchive.error) || (aLockedArchive.data ?? []).length === 0);
+  const aLockedDelete = await a.client.from("personas").delete().eq("id", locked.id).select("id");
+  expect("Admin can't delete a protected persona", Boolean(aLockedDelete.error) || (aLockedDelete.data ?? []).length === 0);
+  const aLockedSecret = await a.client.from("persona_secrets")
+    .update({ instructions: "rewritten" }).eq("persona_id", locked.id).select("persona_id");
+  expect("Admin can't rewrite a protected persona's instructions",
+    Boolean(aLockedSecret.error) || (aLockedSecret.data ?? []).length === 0);
+  const aLockedUnassign = await a.client.from("assignments").delete().eq("id", lockedAssign.id).select("id");
+  expect("Admin can't remove a protected assignment",
+    Boolean(aLockedUnassign.error) || (aLockedUnassign.data ?? []).length === 0);
+  const aLockedMember = await a.client.from("members").delete().eq("user_id", c.id).select("user_id");
+  expect("Admin can't remove a protected member", Boolean(aLockedMember.error) || (aLockedMember.data ?? []).length === 0);
+  const stillThere = await service.from("personas").select("title, archived_at").eq("id", locked.id).single();
+  expect("The protected persona is unchanged", stillThere.data?.title === "Locked persona" && !stillThere.data?.archived_at);
+  const aUnlock = await a.client.from("personas").update({ protected: false }).eq("id", personaA).select("id");
+  expect("Admin can't change whether a row is protected", Boolean(aUnlock.error));
+  const { data: ownPersona } = await a.client.rpc("save_persona", { ...personaArgs(null), p_voice: "tiffany" });
+  const ownEdit = await a.client.rpc("save_persona", { ...personaArgs(ownPersona), p_title: "Edited", p_voice: "amy" });
+  const ownDelete = (await a.client.from("personas").delete().eq("id", ownPersona).select("id")).data ?? [];
+  expect("Admin can still edit and delete their own personas", !ownEdit.error && ownDelete.length === 1);
+  const aRepair = await a.client.rpc("repair_demo");
+  const anonRepair = await anon.rpc("repair_demo");
+  expect("Users and visitors can't run the demo repair", Boolean(aRepair.error) && Boolean(anonRepair.error));
+  const aRegister = await a.client.rpc("register_demo_people", { p_admin: a.id, p_employee: c.id });
+  expect("Users can't register themselves as the demo people", Boolean(aRegister.error));
+  await service.from("members").update({ protected: false }).eq("user_id", c.id);
+
+  // --- Pricing plans: everyone can read the active ones; only the server can change them.
+  await service.from("pricing_plans").insert({ id: "check-hidden", name: "Hidden", cta_label: "x", cta_href: "/signup", active: false });
+  const anonPlans = (await anon.from("pricing_plans").select("id, active")).data ?? [];
+  expect("Visitors can read the active pricing plans", anonPlans.length > 0 && anonPlans.every((p) => p.active));
+  expect("Visitors can't see hidden pricing plans", !anonPlans.some((p) => p.id === "check-hidden"));
+  const anonPrice = (await anon.from("pricing_plans").update({ price_cents: 1 }).eq("id", "team").select("id")).data ?? [];
+  const aPrice = (await a.client.from("pricing_plans").update({ price_cents: 1 }).eq("id", "team").select("id")).data ?? [];
+  const aPlan = await a.client.from("pricing_plans").insert({ id: "check-fake", name: "Fake", cta_label: "x", cta_href: "/signup" });
+  const aDrop = (await a.client.from("pricing_plans").delete().eq("id", "team").select("id")).data ?? [];
+  expect("Visitors and users can't change, add or delete pricing plans", anonPrice.length === 0 && aPrice.length === 0 && Boolean(aPlan.error) && aDrop.length === 0);
+  const badLink = await service.from("pricing_plans").update({ cta_href: "javascript:alert(1)" }).eq("id", "check-hidden");
+  expect("A pricing button can't link to a script", Boolean(badLink.error));
+  await service.from("pricing_plans").delete().eq("id", "check-hidden");
 
   // --- Admin A turns the link off and removes C.
   await a.client.from("invites").update({ revoked_at: new Date().toISOString() }).eq("id", inviteRow.id);

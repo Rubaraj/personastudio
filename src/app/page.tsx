@@ -6,16 +6,10 @@ import {
   AudioLines,
   Building2,
   CheckCircle2,
-  Clock3,
-  Headphones,
   Lock,
   MessageSquareQuote,
   Mic,
-  ShieldCheck,
   Sparkles,
-  TrendingUp,
-  UserCheck,
-  Users,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { DemoSubmitButton } from "@/components/landing/demo-button";
@@ -53,27 +47,6 @@ const STEPS = [
   },
 ];
 
-const TEAMS = [
-  {
-    icon: Headphones,
-    title: "Customer Support",
-    description:
-      "De-escalate angry refund requests, repeat shipping failures, and outage calls before new agents ever pick up a live queue.",
-  },
-  {
-    icon: TrendingUp,
-    title: "Sales & Account Teams",
-    description:
-      "Drill discovery questions, budget pushback, and burned-by-a-past-vendor objections without burning real pipeline.",
-  },
-  {
-    icon: UserCheck,
-    title: "HR & IT Onboarding",
-    description:
-      "Practice tough 1-on-1 feedback, policy conversations, and jargon-free help desk calls so new hires ramp with confidence.",
-  },
-];
-
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-foreground">
@@ -97,9 +70,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
             <a href="#scenarios" className="transition-colors hover:text-foreground">
               Scenarios
             </a>
-            <a href="#economics" className="transition-colors hover:text-foreground">
-              Unit economics
-            </a>
+            <Link href="/pricing" className="transition-colors hover:text-foreground">
+              Pricing
+            </Link>
             <a href="#demo" className="font-medium text-brand-text transition-colors hover:text-brand">
               Try live demo
             </a>
@@ -180,7 +153,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                 </a>
               </div>
 
-              <dl className="mt-8 grid max-w-lg grid-cols-2 gap-x-5 gap-y-4 border-t border-border pt-6 sm:mt-9 sm:grid-cols-3 sm:gap-4">
+              <dl className="mt-8 grid max-w-lg grid-cols-2 gap-x-5 gap-y-4 border-t border-border pt-6 sm:mt-9 sm:gap-4">
                 <div>
                   <dt className="text-xs text-muted-foreground">Persona setup</dt>
                   <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-foreground">
@@ -188,12 +161,6 @@ export default function Home({ searchParams }: PageProps<"/">) {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Text / Voice cost</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-foreground">
-                    $0.01 / $0.07
-                  </dd>
-                </div>
-                <div className="col-span-2 sm:col-span-1">
                   <dt className="text-xs text-muted-foreground">Workspace privacy</dt>
                   <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-teal">
                     Private per team
@@ -487,115 +454,10 @@ export default function Home({ searchParams }: PageProps<"/">) {
             </div>
           </div>
         </section>
-
-        {/* Commercial scale: Who it's for + Unit economics */}
-        <section id="economics" className="scroll-mt-20 border-b border-border bg-canvas-elevated py-14 sm:py-20">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid gap-12 lg:grid-cols-12">
-              {/* Teams */}
-              <div className="lg:col-span-7">
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-text">
-                  <Users className="size-3.5" />
-                  Built for customer-facing teams
-                </p>
-                <h2 className="mt-2.5 text-3xl font-semibold tracking-tight text-foreground">
-                  One studio for every conversation that moves revenue or retention.
-                </h2>
-                <div className="mt-8 grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-                  {TEAMS.map((team) => {
-                    const Icon = team.icon;
-                    return (
-                      <div
-                        key={team.title}
-                        className="flex items-start gap-4 rounded-xl border border-border bg-canvas p-4"
-                      >
-                        <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-canvas-elevated text-brand ring-1 ring-border">
-                          <Icon className="size-4" />
-                        </span>
-                        <div>
-                          <h3 className="text-sm font-semibold text-foreground">{team.title}</h3>
-                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                            {team.description}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Transparent unit economics */}
-              <div className="lg:col-span-5">
-                <div className="flex h-full flex-col justify-between rounded-2xl border border-border bg-canvas p-6 sm:p-7">
-                  <div>
-                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal">
-                      <ShieldCheck className="size-3.5" />
-                      Commercial unit economics
-                    </p>
-                    <h3 className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground">
-                      Priced in pennies, with zero idle cost.
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                      Pay only for the practice sessions your team runs — no costly coaching hours,
-                      no idle overhead, and built-in daily usage controls.
-                    </p>
-
-                    <div className="mt-6 space-y-3">
-                      <div className="flex items-baseline justify-between rounded-xl border border-border bg-canvas-elevated px-4 py-3.5">
-                        <div>
-                          <p className="text-sm font-medium text-foreground">
-                            Text practice + scorecard
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Full text roleplay (~20 turns) with quote-backed feedback
-                          </p>
-                        </div>
-                        <span className="font-mono text-lg font-semibold text-foreground">
-                          ~$0.01
-                        </span>
-                      </div>
-
-                      <div className="flex items-baseline justify-between rounded-xl border border-border bg-canvas-elevated px-4 py-3.5">
-                        <div>
-                          <p className="text-sm font-medium text-foreground">
-                            7-min live voice call + scorecard
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Two-way spoken conversation with live transcript &amp; scoring
-                          </p>
-                        </div>
-                        <span className="font-mono text-lg font-semibold text-foreground">
-                          ~$0.07
-                        </span>
-                      </div>
-
-                      <div className="flex items-baseline justify-between rounded-xl border border-border bg-canvas-elevated px-4 py-3.5">
-                        <div>
-                          <p className="text-sm font-medium text-foreground">
-                            Idle platform cost
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Nothing billed when your team isn&apos;t practicing
-                          </p>
-                        </div>
-                        <span className="font-mono text-lg font-semibold text-teal">$0</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
-                    <Clock3 className="size-3.5 shrink-0 text-brand" />
-                    Built-in daily usage limits per person and company keep budgets predictable.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
       {/* Footer */}
-      <footer className="bg-canvas">
+      <footer className="border-t border-border bg-canvas">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6">
           <div>
             <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
@@ -613,6 +475,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
             </Link>
             <Link href="/signup" className="py-2 hover:text-foreground">
               Get started
+            </Link>
+            <Link href="/pricing" className="py-2 hover:text-foreground">
+              Pricing
             </Link>
             <a
               href="https://github.com/Rubaraj/personastudio"

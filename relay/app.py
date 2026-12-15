@@ -128,6 +128,7 @@ class Call:
         self.closed = asyncio.Event()
         self.end_reason = "hangup"
         self.started = time.monotonic()
+        self.usage = {}  # Nova Sonic's running token totals, logged when the call ends
         self.lines: asyncio.Queue = asyncio.Queue()  # (speaker, text) to save, in order
         # The persona's current reply: speculative text (before its audio, for the guard and
         # captions), final text (what was actually spoken, for the transcript).
@@ -298,6 +299,17 @@ class Call:
             pcm = base64.b64decode(e["audioOutput"]["content"])
             for i in range(0, len(pcm), MAX_FRAME):
                 await self.to_browser(pcm[i : i + MAX_FRAME])
+        elif "usageEvent" in e:
+            u = e["usageEvent"]
+            total = (u.get("details") or {}).get("total") or {}
+            self.usage = {
+                "speech_in": (total.get("input") or {}).get("speechTokens", 0),
+                "text_in": (total.get("input") or {}).get("textTokens", 0),
+                "speech_out": (total.get("output") or {}).get("speechTokens", 0),
+                "text_out": (total.get("output") or {}).get("textTokens", 0),
+                "in": u.get("totalInputTokens", 0),
+                "out": u.get("totalOutputTokens", 0),
+            }
         elif "contentEnd" in e:
             if e["contentEnd"].get("stopReason") == "INTERRUPTED":
                 await self.to_browser({"type": "clear"})
@@ -374,12 +386,20 @@ class Call:
         self.lines.put_nowait((None, None))
         await saver
         seconds = round(time.monotonic() - self.started)
-        try:
-            await self.http.post(f"{APP_URL}/api/relay/end", json={"sessionId": self.session_id, "seconds": seconds})
-        except Exception as e:
-            log.warning("end not saved: %s", type(e).__name__)
+        # Every line is saved by now. Tell the browser first, so its screen moves on at once,
+        # then report the end: the app scores the call there and then (5-15 seconds), even if
+        # the browser has already gone.
         await self.to_browser({"type": "ended", "reason": self.end_reason})
         log.info("call ended: %s after %ss", self.end_reason, seconds)
+        # Token counts only (no words), so the cost per voice minute can be measured.
+        log.info("voice usage %s", json.dumps({"seconds": seconds, **self.usage}))
+        try:
+            answer = await self.http.post(
+                f"{APP_URL}/api/relay/end", json={"sessionId": self.session_id, "seconds": seconds}, timeout=45
+            )
+            log.info("end reported: %s", (answer.json() or {}).get("outcome", answer.status_code))
+        except Exception as e:
+            log.warning("end not saved: %s", type(e).__name__)
 
 
 def _ticket(ws: WebSocket, context) -> str:

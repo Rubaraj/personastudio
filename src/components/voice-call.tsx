@@ -334,6 +334,7 @@ export function VoiceCall({
   function finish() {
     const form = new FormData();
     form.set("sessionId", sessionId);
+    form.set("personaId", personaId);
     startFinishing(async () => {
       await endPractice(form);
     });

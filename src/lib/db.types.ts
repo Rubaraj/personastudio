@@ -53,6 +53,7 @@ export type Database = {
           employee_id: string
           id: string
           persona_id: string
+          protected: boolean
         }
         Insert: {
           assigned_by?: string
@@ -63,6 +64,7 @@ export type Database = {
           employee_id: string
           id?: string
           persona_id: string
+          protected?: boolean
         }
         Update: {
           assigned_by?: string
@@ -73,6 +75,7 @@ export type Database = {
           employee_id?: string
           id?: string
           persona_id?: string
+          protected?: boolean
         }
         Relationships: [
           {
@@ -166,6 +169,7 @@ export type Database = {
           display_name: string
           email: string
           joined_at: string
+          protected: boolean
           role: string
           user_id: string
         }
@@ -174,6 +178,7 @@ export type Database = {
           display_name?: string
           email?: string
           joined_at?: string
+          protected?: boolean
           role: string
           user_id: string
         }
@@ -182,6 +187,7 @@ export type Database = {
           display_name?: string
           email?: string
           joined_at?: string
+          protected?: boolean
           role?: string
           user_id?: string
         }
@@ -272,10 +278,12 @@ export type Database = {
           company_id: string
           created_at: string
           created_by: string
+          demo_key: string | null
           difficulty: string
           id: string
           persona_name: string
           persona_role: string
+          protected: boolean
           rubric: Json
           title: string
           updated_at: string
@@ -287,10 +295,12 @@ export type Database = {
           company_id: string
           created_at?: string
           created_by?: string
+          demo_key?: string | null
           difficulty?: string
           id?: string
           persona_name: string
           persona_role: string
+          protected?: boolean
           rubric: Json
           title: string
           updated_at?: string
@@ -302,10 +312,12 @@ export type Database = {
           company_id?: string
           created_at?: string
           created_by?: string
+          demo_key?: string | null
           difficulty?: string
           id?: string
           persona_name?: string
           persona_role?: string
+          protected?: boolean
           rubric?: Json
           title?: string
           updated_at?: string
@@ -384,6 +396,57 @@ export type Database = {
             referencedColumns: ["id", "company_id"]
           },
         ]
+      }
+      pricing_plans: {
+        Row: {
+          active: boolean
+          cta_href: string
+          cta_label: string
+          currency: string
+          features: Json
+          highlighted: boolean
+          id: string
+          limits: Json
+          name: string
+          price_cents: number | null
+          price_unit: string
+          sort_order: number
+          tagline: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          cta_href: string
+          cta_label: string
+          currency?: string
+          features?: Json
+          highlighted?: boolean
+          id: string
+          limits?: Json
+          name: string
+          price_cents?: number | null
+          price_unit?: string
+          sort_order?: number
+          tagline?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          cta_href?: string
+          cta_label?: string
+          currency?: string
+          features?: Json
+          highlighted?: boolean
+          id?: string
+          limits?: Json
+          name?: string
+          price_cents?: number | null
+          price_unit?: string
+          sort_order?: number
+          tagline?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       scorecards: {
         Row: {
@@ -475,6 +538,11 @@ export type Database = {
           is_valid: boolean
         }[]
       }
+      register_demo_people: {
+        Args: { p_admin: string; p_employee: string }
+        Returns: Json
+      }
+      repair_demo: { Args: never; Returns: Json }
       save_persona:
         | {
             Args: {
@@ -504,6 +572,10 @@ export type Database = {
             Returns: string
           }
       use_ai_quota: { Args: { p_kind: string }; Returns: boolean }
+      use_ai_quota_for: {
+        Args: { p_kind: string; p_user: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

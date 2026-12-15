@@ -19,9 +19,9 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | 0 Foundations | Live on Amplify, public repo, CI, preview and production environments | ✅ Live |
 | 1 Accounts and companies | Email and GitHub sign-in, forgot password, companies, invite links, one-click demo company | ✅ Live |
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ Live |
-| 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | Live |
-| 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | Next |
-| 5 Polish | Pricing page, measured running costs, nightly demo reset | Planned |
+| 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | ✅ Live |
+| 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | ✅ Live |
+| 5 Polish | A protected demo repaired every night, measured running costs, pricing page | In progress |
 
 ## How it works
 
@@ -45,6 +45,8 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Secrets | Amplify secrets (`aws amplifygen3 var set --secret`), never in the repo |
 | Monitoring | Amplify access logs and firewall logs in CloudWatch |
 | AI cost limits | Daily limits per user and per company, counted in the database, so a busy demo can't run up the bill |
+| Pricing page | `/pricing` reads its plans from the database, so prices and wording change without a deploy (`scripts/pricing.mjs`) |
+| Shared demo | The demo's own personas and people are locked in the database; an Amazon EventBridge schedule calls a protected endpoint every night to repair anything missing. What visitors create is never deleted |
 
 ## Security checks
 
@@ -63,14 +65,30 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Scores are accurate | The same script scores a real mixed conversation from testing 5 times: the employee asked one good discovery question, then pitched | **5 of 5** quote that question and score it 3/5 ("you asked one open question… but didn't explore further"). An earlier prompt wrongly said no question was asked |
 | Evidence is real | Every quote on a scorecard is checked against what the employee actually typed; made-up quotes are dropped | Built into every scorecard |
 
-## Estimated running costs
+## Running costs (measured)
 
-| Session | AI and voice cost (estimate) |
+| Session | AI and voice cost (measured Dec 14, 2026) |
 |---|---|
-| Text practice with scorecard | about $0.01 |
-| 5-minute voice practice with scorecard | about $0.07 |
+| Text practice with scorecard | about $0.0025 |
+| 5-minute voice practice with scorecard | about $0.061 (about $0.012 a minute) |
+| AI draft of a persona | about $0.0017 |
+| Fixed, every month | about $1.20 (three stored secrets); Amplify hosting and the database are on the free Basic plan |
 
-Amplify hosting and the database run on the free Basic plan. Measured costs replace these estimates in Phase 5. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#costs-estimates).
+Measured from the token counts AWS returned for real operations, at the prices AWS actually charged. That works out to about $0.25 to $0.40 per active employee a month, almost all of it voice. Details, the free plan's allowances, and how to check spending: [docs/COSTS.md](docs/COSTS.md).
+
+## Pricing
+
+Three plans, built on the measured costs: **Starter** (free, up to 5 employees, text only), **Team** ($9 per employee a month, 60 voice minutes each) and **Business** ($19, 200 voice minutes). Even a Team employee who uses all 60 voice minutes costs about $0.75 a month to serve. PersonaStudio is in early access, so no payment is taken.
+
+The plans live in the database, not the code. To change one:
+
+```bash
+node scripts/pricing.mjs --env preview list
+node scripts/pricing.mjs --env preview set team price=12 "tagline=For growing teams."
+node scripts/pricing.mjs --env production --confirm set team price=12
+```
+
+On the deployed site the change shows on the next visit (tested on preview). Locally, the dev server keeps the plans for up to 5 minutes.
 
 ## Run it locally
 
@@ -87,6 +105,8 @@ Optional, for the demo company on your laptop: put a `DEMO_PASSWORD=...` line in
 AMPLIFY_BACKEND_URL=http://localhost:3001 AMPLIFY_BACKEND_PUBLISHABLE_KEY=hpk_v1.local \
 DEMO_PASSWORD=... node scripts/seed-demo.mjs
 ```
+
+This creates the demo admin and employee and puts the three locked demo personas in place (their content lives in the `protected_demo` migration). To try the nightly repair locally, add a `JOBS_SECRET=...` line to `.env.local`, restart `local run`, and run `node scripts/demo-repair-test.mjs` with `AMPLIFY_BACKEND_URL` and `JOBS_SECRET` set (it damages the local demo on purpose, then repairs it).
 
 GitHub sign-in is only set up on the preview and production sites; locally, use email and password.
 

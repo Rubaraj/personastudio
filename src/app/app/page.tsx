@@ -25,6 +25,7 @@ import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
 import { formatWhen } from "@/lib/practice";
 import { PendingButton } from "@/components/pending-button";
+import { SessionBadge } from "@/components/session-badge";
 
 export const metadata = { title: "Dashboard · PersonaStudio" };
 
@@ -132,7 +133,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                     <Badge variant={m.role === "admin" ? "secondary" : "outline"}>
                       {m.role === "admin" ? "Admin" : "Employee"}
                     </Badge>
-                    {m.role === "employee" ? (
+                    {m.role === "employee" && !m.locked ? (
                       <form action={removeMember}>
                         <input type="hidden" name="userId" value={m.userId} />
                         <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
@@ -232,7 +233,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                         {s.personaTitle ?? "Deleted persona"} · {formatWhen(s.startedAt)}
                       </p>
                     </div>
-                    <ScoreBadge pct={s.overallPct} status={s.status} />
+                    <SessionBadge session={s} />
                   </Link>
                 </li>
               ))}
@@ -242,11 +243,6 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
       </Card>
     </>
   );
-}
-
-function ScoreBadge({ pct, status }: { pct: number | null; status: string }) {
-  if (pct !== null) return <span className="shrink-0 font-medium tabular-nums">{pct}%</span>;
-  return <Badge variant="outline">{status === "active" ? "In progress" : "Not scored"}</Badge>;
 }
 
 async function EmployeeHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
@@ -332,6 +328,7 @@ function PersonaList({
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
               {detail ? <span className="hidden text-xs text-muted-foreground sm:inline">{detail(p)}</span> : null}
               {p.archived ? <Badge variant="outline">Archived</Badge> : null}
+              {p.locked ? <Badge variant="outline">Demo</Badge> : null}
               <Badge variant="secondary">{DIFFICULTY_LABEL[p.difficulty]}</Badge>
             </div>
           </Link>

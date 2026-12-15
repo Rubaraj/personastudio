@@ -1,0 +1,84 @@
+import "server-only";
+
+import { serviceClient } from "@/lib/backend";
+import type { PracticeSession } from "@/lib/data";
+import type { ChatMessage } from "@/lib/practice";
+import { loadPersonaForPractice, moveStatus } from "@/lib/practice-server";
+import { scoreConversation } from "@/lib/scoring";
+
+export type ScoreOutcome =
+  | "scored" // a scorecard exists now (made here, or already there)
+  | "empty" // the employee never spoke: the session was cleared instead
+  | "busy" // someone else is scoring it right now (another tab, or the server after a call)
+  | "limit" // the daily scoring limit is used up
+  | "failed"; // the AI or the save failed; it can be retried
+
+/**
+ * Ends a session and scores it, on the server. Used by the "Get my score" button (as the
+ * signed-in employee) and by the voice relay's end-of-call report (no browser needed), so a
+ * dropped call is still scored. A session is only ever scored once: the status change from
+ * active to scoring is the lock.
+ *
+ * Callers must first prove access (the employee's own session, or a request from the relay),
+ * and pass `charge`, which takes one scorecard from the employee's daily AI limit.
+ */
+export async function scoreSession(
+  session: PracticeSession,
+  transcript: ChatMessage[],
+  charge: () => Promise<boolean>,
+): Promise<ScoreOutcome> {
+  if (session.status === "scored") return "scored";
+
+  if (!transcript.some((m) => m.speaker === "employee")) {
+    // Nothing to score: drop the empty session rather than give a meaningless score.
+    if (await moveStatus(session.id, ["active"], "scoring")) {
+      await serviceClient().from("practice_sessions").delete().eq("id", session.id).eq("status", "scoring");
+    }
+    return "empty";
+  }
+
+  // Claim the session for scoring. A double click, a second tab or the relay's report finds it
+  // already claimed. A session stuck in "scoring" for 2 minutes (a crash mid-way) can be claimed again.
+  const now = new Date().toISOString();
+  const claimed =
+    (await moveStatus(session.id, ["active", "score_failed"], "scoring", { ended_at: session.endedAt ?? now })) ||
+    (await moveStatus(session.id, ["scoring"], "scoring", { ended_at: now }, new Date(Date.now() - 120_000).toISOString()));
+  if (!claimed) return "busy";
+
+  if (!(await charge().catch(() => false))) {
+    await moveStatus(session.id, ["scoring"], "score_failed");
+    return "limit";
+  }
+
+  try {
+    const persona = await loadPersonaForPractice(session.personaId, session.companyId);
+    if (!persona) throw new Error("persona gone");
+    const result = await scoreConversation({ ...persona, transcript });
+    const db = serviceClient();
+    const { error: saveError } = await db.from("scorecards").insert({
+      session_id: session.id,
+      company_id: session.companyId,
+      employee_id: session.employeeId,
+      persona_id: session.personaId,
+      overall_pct: result.overallPct,
+      criteria: result.criteria,
+      summary: result.summary,
+      tips: result.tips,
+      model: result.model,
+    });
+    if (saveError && saveError.code !== "23505") throw new Error(`save failed ${saveError.code}`);
+    await moveStatus(session.id, ["scoring"], "scored");
+    // The first scored session completes the assignment, if there is one.
+    await db
+      .from("assignments")
+      .update({ completed_at: now })
+      .eq("persona_id", session.personaId)
+      .eq("employee_id", session.employeeId)
+      .is("completed_at", null);
+    return "scored";
+  } catch (e) {
+    console.error("scoring failed", e instanceof Error ? e.message : "unknown");
+    await moveStatus(session.id, ["scoring"], "score_failed");
+    return "failed";
+  }
+}

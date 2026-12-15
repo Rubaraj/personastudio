@@ -1,4 +1,5 @@
 import "server-only";
+import { logAIUsage } from "@/lib/ai-usage";
 
 import { BedrockRuntimeClient, ConverseCommand, ConverseStreamCommand } from "@aws-sdk/client-bedrock-runtime";
 import type { ChatMessage } from "@/lib/practice";
@@ -36,6 +37,7 @@ export async function openingLine(persona: PersonaToPlay): Promise<string> {
     }),
     { abortSignal: AbortSignal.timeout(20_000) },
   );
+  logAIUsage("opening", modelId, answer.usage);
   const text = tidy(answer.output?.message?.content?.map((c) => c.text ?? "").join("") ?? "", persona.personaName);
   if (!text) throw new Error("The model gave no opening line");
   const reason = leakChecker(persona)(text);
@@ -73,6 +75,7 @@ export async function streamReply(
     shown = next;
   };
   for await (const chunk of answer.stream ?? []) {
+    if (chunk.metadata?.usage) logAIUsage("reply", modelId, chunk.metadata.usage);
     const piece = chunk.contentBlockDelta?.delta?.text;
     if (!piece) continue;
     full += piece;

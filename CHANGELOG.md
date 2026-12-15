@@ -6,7 +6,116 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ---
 
+## Phase 5: Polish
+
+### 2026-12-15: Pricing page shows prices only
+- **What:** removed the "What a practice costs us to run" panel from the pricing page. It now shows just the plans and the common questions.
+- **Also:** removed the "Text / Voice cost" stat from the top of the landing page, for the same reason. The two stats left are "Persona setup: ~15 sec" and "Workspace privacy: Private per team".
+- **Why:** customers need the prices. Our own running costs (unit economics) belong in the write-up for the hackathon article, built from the measured usage data: see `docs/COSTS.md`.
+
+### 2026-12-15: Landing page: two sections removed
+- **What:** removed "Built for customer-facing teams" and the "Commercial unit economics" card from the landing page.
+- **Why:** the card said customers "pay only for the practice sessions" in pennies, which contradicted the per-employee plans on the pricing page. What a practice costs us to run is now shown once, on the pricing page, next to the prices it supports.
+
+### 2026-12-15: Pricing page tested on preview
+- **The test:**
+  - changed the Team price on preview to $10 with `scripts/pricing.mjs`; the page showed it straight away;
+  - set it back to $9 *without* clearing the cache; the page showed $9 straight away too.
+- **What that means:** on Amplify the page reads the plans fresh on every visit. The 5-minute cache only holds on a developer's laptop. That's one small database read per pricing-page visit, and every change shows at once.
+- **Phone size:** the plans, the cost panel and the questions stack into one column and read well.
+- **Fixed:**
+  - the landing page's top section still showed the old cost estimates ($0.01 / $0.07); it now shows the measured $0.003 / $0.06;
+  - `scripts/pricing.mjs` failed against a deployed site until the AWS region was set; it now defaults to the app's region.
+
+### 2026-12-14: A pricing page you can change without a deploy
+- **What:** a new `/pricing` page with three plans:
+  - **Starter:** free, up to 5 employees, text practice;
+  - **Team:** $9 per employee a month, 60 voice minutes each;
+  - **Business:** $19 per employee a month, 200 voice minutes each.
+
+  The page also shows what a practice costs us to run, and answers common questions. The landing page links to it from the top menu, the phone menu and the footer.
+- **Why:** we're in the Commercial Potential category, so judges look for a business model. The prices come from the measured costs: a Team employee who uses every voice minute costs about $0.75 a month to serve.
+- **Changeable without a deploy:** the plans live in the database, not the code. `node scripts/pricing.mjs` changes a price, a feature line, a button, or hides a plan. On preview, a change showed on the very next visit.
+- **Safe:** everyone can read the plans, but only the server can change them. A plan's button can only link to our own pages, a web address or an email, never a script. Four new security checks prove this (83 in total).
+- **Also:** the landing page's cost card now shows the measured costs (about $0.003 for a text practice, $0.06 for a 5-minute voice call), not the old estimates.
+
+### 2026-12-14: Running costs measured, not estimated
+- **Why:** the hackathon article must state real running costs, and the pricing page needs them. Until now we only had estimates.
+- **What we measured:**
+  - **The exact token counts AWS returned** for a real AI draft, a 6-reply text practice, a 5-minute voice call and both scorecards. The app and the voice relay now log these on every AI call: token counts only, never the conversation.
+  - **The prices AWS actually charged,** from Cost Explorer.
+- **Results:**
+  - **A text practice with its scorecard costs $0.0025.**
+  - **A 5-minute voice practice with its scorecard costs $0.061,** and 70% of that is the persona's speech.
+  - **An AI draft costs $0.0017.**
+  - **Fixed costs are about $1.20 a month,** for three stored secrets.
+  - **December so far:** $0.83 of usage, all covered by credits and mostly from testing.
+- **The bigger finding:** on Amplify's free plan the risk isn't the bill, it's the allowances. When one runs out, that part of the app pauses until the next month. The database used about 9 of its 100 monthly hours in four days of building. Build CPU shares a 5-hour monthly allowance, which the CLI can't show. Moving to the $20 Pro plan for January and judging is an open decision.
+- **Where:**
+  - the write-up: `docs/COSTS.md`;
+  - the logging: `src/lib/ai-usage.ts` and the relay's `voice usage` line;
+  - a daily report from the app's own counters: `scripts/usage-report.mjs`.
+
+### 2026-12-14: The nightly demo repair is scheduled
+- **What:** an Amazon EventBridge schedule now calls the preview site's demo repair every night at 3 AM Pacific. Production's schedule is added when this reaches `main`.
+- **The pieces:**
+  - **one connection** that holds the secret key, shared by both environments (about $0.40 a month);
+  - **one destination per environment;**
+  - **the nightly rule,** with at most 2 retries;
+  - **a role** that can only call those destinations.
+
+  The key was generated and stored directly in AWS and Amplify; nobody has seen it.
+- **Where:** the table in `docs/ARCHITECTURE.md`, "Scheduled jobs".
+
+### 2026-12-14: Old PR databases are cleaned up automatically
+- **Why:** every pull request gets its own test copy of the preview database, and Amplify never removes it, even after the PR is merged. Seven old copies filled the account's limit, so PR #16's test build failed (`BRANCH_LIMIT_EXCEEDED`). Idle copies also keep using the free plan's monthly database allowance.
+- **What changed:**
+  - **The seven leftover copies were deleted.** They held only throwaway test data; the real preview and production databases were not touched.
+  - **A new GitHub workflow cleans up after every PR.** When a PR is merged or closed, it deletes that PR's database copy.
+  - **It uses short-lived access, no stored keys.** GitHub signs in to AWS with a token that lasts only while the workflow runs.
+  - **The AWS role can only find and delete this app's preview copies.** AWS refuses it the real preview database, and production can't be deleted at all.
+  - **Release PRs (`dev` to `main`) create no copies.** They reuse the preview database, and production only builds what lands on `main`.
+- **Checked:** the workflow ran for PRs #16 and #17 and deleted exactly their two copies. The account now has just three: preview, production and an early test upload.
+- **Where:** `.github/workflows/pr-db-cleanup.yml`.
+
+### 2026-12-14: The shared demo is locked, and repairs itself every night
+- **Why:** every visitor shares one demo company. Until now, anyone on "Try as Admin" could edit, archive or delete the three demo personas, or remove Jordan (the demo employee). Removing Jordan broke "Try as Employee" for everyone. A judge could have arrived at a broken demo.
+- **What changed:**
+  - **Our demo content is locked.** The three demo personas, Avery, Jordan and Jordan's demo assignments can't be edited, archived, deleted or removed by anyone using the app. The database itself refuses it, not just the buttons. On those personas the page shows "Demo persona" and a short note instead of the Edit, Archive and Delete buttons.
+  - **What visitors make stays theirs.** Visitors can still create, edit and delete their own personas, practise, invite people and assign. A judge who comes back finds their work where they left it.
+  - **A nightly repair.** A protected web address puts the demo's own content back exactly as written, if anything is missing or changed. It also clears voice calls that never connected (nothing was said in them). It deletes nothing a person made, answers in milliseconds, and is safe to run any number of times. An Amazon EventBridge schedule will call it every night at 3 AM Pacific, with a secret key (set up next, after your approval).
+  - **One source for the demo personas.** Their text moved from a seed file into the database, so the first setup and the nightly repair use exactly the same content.
+- **Checked:**
+  - **Security checks: 79/79**, including 11 new ones. Visitors can't change locked rows in any way (edit, archive, delete, rewrite instructions, unassign, remove a member), but can still edit and delete their own personas. Nobody but the server can run the repair or mark rows locked.
+  - **A new repair test** damages the local demo on purpose (archives Emily, rewrites Marcus, deletes Priya, removes Jordan), then calls the repair. Everything came back, the visitor's own persona and practice were untouched, and a second run changed nothing: **14/14**.
+  - **In the browser** as the demo admin: the locked note shows, and the buttons are hidden on the three demo personas and on Jordan.
+- **Where:**
+  - the database change: `migrations/20261214171920_protected_demo.sql`;
+  - the endpoint: `src/app/api/jobs/demo-repair/route.ts`;
+  - the tests: `scripts/check-tenancy.mjs` and `scripts/demo-repair-test.mjs`.
+
 ## Phase 4: Voice
+
+### 2026-12-14: Every voice call gets scored, and short practices can't score high
+- **Why (dropped calls):** a voice call was only scored when the employee's own browser asked: by hanging up, running out of time, or pressing "Get my score". If the call dropped, or the tab closed first, nobody asked, and the practice sat as "In progress" on the admin dashboard forever.
+- **What changed:**
+  - **The server starts the scoring now.** The voice relay already reports the end of every call, dropped ones included, and the server now scores the call right then, browser or no browser. A call where the employee said nothing is cleared, as before. The scoring itself was always on the server; only who starts it changed.
+  - **The "Scoring your conversation…" screen checks again by itself** every few seconds, so the scorecard just appears.
+  - **The dashboard and the persona page show the same labels:** "Scoring…", "Not started", "In progress" or "Not scored". A call that ended without a score no longer says "In progress".
+  - **The daily AI limit still applies.** A server-only version of the limit check charges the employee's own allowance, and the security checks prove no user can call it.
+- **Why (generous scores):** one good sentence was getting 5 out of 5 for skills like ownership and empathy (85% "Strong" from a single line). The scoring instructions asked for low scores on short chats, but the AI didn't reliably follow them.
+- **What changed:** two rules the app now applies itself, after the AI answers:
+  - **no real quote, no high score:** a skill with no quote from the employee scores at most 2 out of 5;
+  - **short practice, capped scores:** with fewer than 3 employee replies, each skill scores at most 3 out of 5, and the scorecard says so ("Short practice… try at least 3 replies for a full score").
+- **Checked:**
+  - **Automated:** type check, lint, build; 68/68 security checks; a new no-AI test for the scoring rules (also on GitHub).
+  - **A dropped-call test** that cuts two calls mid-way: one with conversation must be scored by the server, one with nothing said must be cleared.
+- **Where:**
+  - the shared scoring function: `src/lib/score-session.ts`;
+  - the relay's end-of-call report: `src/app/api/relay/end/route.ts`;
+  - the caps: `src/lib/scoring-core.ts`;
+  - the database change: `migrations/20261214041601_server_side_scoring.sql`;
+  - the tests: `scripts/scorecard-rules.mjs` and `scripts/voice-dropped-call.mjs`.
 
 ### 2026-12-13: The security checks run on GitHub for every change
 - **Why:** the 65 security checks (one company can never see or change another's data) only ran on my laptop when I remembered. Now GitHub runs them on every pull request and every push to `dev` and `main`.

@@ -229,9 +229,17 @@ export function clientAs(user: CurrentUser) {
   });
 }
 
-/** A database client with no user (the `anon` role). */
-export function anonClient() {
-  return createClient<Database>(backendUrl(), publishableKey());
+/**
+ * A database client with no user (the `anon` role). `uncached` skips Next.js's own cache of
+ * the HTTP request: needed inside a "use cache" function, which otherwise keeps the old answer
+ * after the cached function itself has refreshed.
+ */
+export function anonClient({ uncached = false } = {}) {
+  return createClient<Database>(
+    backendUrl(),
+    publishableKey(),
+    uncached ? { global: { fetch: (input, init) => globalThis.fetch(input, { ...init, cache: "no-store" }) } } : undefined,
+  );
 }
 
 let service: ReturnType<typeof createClient<Database>> | null = null;

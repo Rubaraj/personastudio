@@ -25,6 +25,7 @@ import { DIFFICULTY_LABEL, formatDue, roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
 import { voiceConfigured } from "@/lib/voice";
 import { PendingButton } from "@/components/pending-button";
+import { SessionBadge } from "@/components/session-badge";
 
 export const metadata = { title: "Persona · PersonaStudio" };
 
@@ -63,13 +64,18 @@ async function PersonaView({
             <h1 className="text-2xl font-semibold tracking-tight">{persona.title}</h1>
             <Badge variant="secondary">{DIFFICULTY_LABEL[persona.difficulty]}</Badge>
             {persona.archived ? <Badge variant="outline">Archived</Badge> : null}
+            {persona.locked ? <Badge variant="outline">Demo persona</Badge> : null}
           </div>
           <p className="mt-1 text-muted-foreground">
             You&apos;ll talk to <span className="font-medium text-foreground">{persona.personaName}</span>,{" "}
             {roleInSentence(persona.personaRole)}.
           </p>
         </div>
-        {isAdmin ? (
+        {isAdmin && persona.locked ? (
+          <p className="max-w-xs text-sm text-muted-foreground">
+            Locked: every visitor shares this demo persona. Create your own to try editing.
+          </p>
+        ) : isAdmin ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/app/personas/${persona.id}/edit`} />}>
               Edit
@@ -176,16 +182,6 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
   );
 }
 
-/**
- * A voice call that has connected is over once the relay has recorded its length, or 8
- * minutes after it connected (calls last at most 7), even if it was never scored: one
- * session is one call.
- */
-function callIsOver(s: SessionSummary) {
-  if (s.mode !== "voice" || s.relayStartedAt === null) return false;
-  return s.voiceSeconds !== null || Date.now() - Date.parse(s.relayStartedAt) > 8 * 60_000;
-}
-
 /** Sessions with their date, status and score, each linking to its page. */
 function AttemptList({ sessions, names }: { sessions: SessionSummary[]; names?: Map<string, string> }) {
   return (
@@ -201,15 +197,7 @@ function AttemptList({ sessions, names }: { sessions: SessionSummary[]; names?: 
               {formatWhen(s.startedAt)}
             </span>
             <span className="shrink-0">
-              {s.overallPct !== null ? (
-                <span className="font-medium tabular-nums">{s.overallPct}%</span>
-              ) : s.status === "active" && s.mode === "voice" && s.relayStartedAt === null ? (
-                <Badge variant="outline">Not started</Badge>
-              ) : s.status === "active" && !callIsOver(s) ? (
-                <Badge variant="outline">In progress</Badge>
-              ) : (
-                <Badge variant="outline">Not scored</Badge>
-              )}
+              <SessionBadge session={s} />
             </span>
           </Link>
         </li>
@@ -380,10 +368,14 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
                           {a.completedAt ? "Completed" : a.dueOn ? `Due ${formatDue(a.dueOn)}` : "No due date"}
                         </p>
                       </div>
-                      <form action={unassign}>
-                        <input type="hidden" name="id" value={a.id} />
-                        <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
-                      </form>
+                      {a.locked ? (
+                        <span className="text-xs text-muted-foreground">Demo</span>
+                      ) : (
+                        <form action={unassign}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
+                        </form>
+                      )}
                     </li>
                   );
                 })}

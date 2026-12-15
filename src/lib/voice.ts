@@ -1,10 +1,11 @@
 import "server-only";
 
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { Sha256 } from "@aws-crypto/sha256-js";
 import { defaultProvider } from "@aws-sdk/credential-provider-node";
 import { SignatureV4 } from "@smithy/signature-v4";
 import { serviceClient } from "@/lib/backend";
+import { hasSecretHeader } from "@/lib/secret-header";
 
 // Voice calls. The browser never talks to the voice model directly: it opens a WebSocket to
 // our voice relay (AgentCore Runtime, us-east-1), using a link this server signs. The relay
@@ -126,10 +127,7 @@ export function secondsUsed(relayStartedAt: string | null) {
 
 /** Whether a request came from our voice relay. Compared in constant time. */
 export function fromRelay(request: Request) {
-  const expected = process.env.RELAY_SECRET;
-  const given = request.headers.get("x-relay-secret");
-  if (!expected || !given) return false;
-  return timingSafeEqual(Buffer.from(sha256(given)), Buffer.from(sha256(expected)));
+  return hasSecretHeader(request, "x-relay-secret", process.env.RELAY_SECRET);
 }
 
 /**

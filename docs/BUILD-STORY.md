@@ -180,6 +180,37 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - So every wait now uses one small idea taken from the product itself: a voice wave. Three bars in a busy button, five bars under the breathing logo on a page load, a skeleton on the dashboard.
 - It started as a written handoff: a design spec plus an inventory of all 34 places in the app that wait. That inventory turned "add some spinners" into a checklist that could be finished and checked.
 
+**"But it's already on the server."**
+- A dropped voice call sat as "In progress" forever. My first answer was "move scoring to the server", and the reply was: isn't it already there? It was. The scoring always ran on the server; the browser only pressed the start button. When the browser vanished, nobody pressed it.
+- The fix was to let the piece that always knows when a call ends (the voice relay) press the button instead. Same scoring code, a different trigger, plus a lock so a call is never scored twice.
+
+**Don't let the AI grade its own homework on the rules.**
+- The scoring prompt said "if the conversation was too short to show a skill, score it 2 or lower". The AI still gave 5 out of 5 for one polite sentence.
+- Rules that must hold now live in code, after the AI answers: no quote means at most 2; under 3 replies means at most 3, and the scorecard says so. A tiny test proves it on every change.
+
+**Protect, don't wipe.**
+- The plan said "reset the demo every night". Then the obvious question came up: what if a judge comes back the next day and their work is gone?
+- So the demo isn't wiped. Only the content we made is locked: three personas, two demo people, two assignments. Everything visitors create stays theirs. The database itself refuses changes to locked rows, so no clever request can get round a hidden button.
+- The nightly job became a repair instead of a reset: put back anything of ours that's missing, touch nothing else. It's safe to run twice, which matters because the scheduler retries.
+- Amplify has no cron, so Amazon EventBridge calls the app with a key, for about $0.40 a month. That's almost all the cost of storing the key.
+
+**Clean up after yourself, automatically.**
+- A PR build suddenly failed with "maximum number of branches". Every PR had quietly left behind its own test copy of the database, and nothing ever deleted them.
+- The fix was a small GitHub workflow: when a PR closes, delete its copy. It signs in to AWS with a short-lived token, and the role can delete only preview copies, never the real data.
+- The first run failed: GitHub now names a repository with its ID numbers in the sign-in token, and the role expected the old format. Reading the repository's actual token settings found it in one step.
+
+
+**Measure, don't estimate.**
+- Our planning estimate for a text practice was one cent. Logging the token counts AWS actually returns showed a quarter of a cent: the conversation is cheap, and the scorecard is most of the cost.
+- Voice was the opposite surprise. Its cost is mostly the persona *talking*: 70% of a call is speech output. Shorter persona replies are the biggest cost lever, more than any model choice.
+- The real risk on a free plan isn't the bill. It's the allowance: run out, and that part of the app pauses until next month. Twenty-five builds a day while developing quietly ate into it.
+- Two small habits make the numbers checkable later: a one-line token log per AI call (no conversation text), and a report script that multiplies the app's own counters by the measured costs.
+
+**Prices are data, not code.**
+- The pricing page reads its plans from a database table. Changing a price is one command, not a pull request and a deploy.
+- We planned a 5-minute cache. Testing on preview showed the deployed site reads the plans fresh on every visit anyway: one tiny database read, and a price change is live on the next page view. A test that changes a price *without* clearing the cache is what revealed it.
+- Prices from measurement, not guesswork: at $9 a month, a Team employee who uses every voice minute costs us about 75 cents to serve.
+- A caching trap, caught by testing it: Next.js also caches the database request *inside* a cached function. The 5-minute cache refreshed on time, but it read the old answer again. The fix was one option on the database client (`cache: "no-store"` for that request only), and a real test: change a price, wait 5 minutes, check the page.
 ---
 
 ## Tips for other builders (collected as we go)
