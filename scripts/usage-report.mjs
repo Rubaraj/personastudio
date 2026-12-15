@@ -28,15 +28,21 @@ const usage = await db.from("ai_usage").select("day, kind, count").gte("day", si
 if (usage.error) throw new Error(usage.error.message);
 const calls = await db
   .from("practice_sessions")
-  .select("started_at, voice_seconds")
+  .select("started_at, relay_started_at, voice_seconds")
   .eq("mode", "voice")
   .gte("started_at", since);
 if (calls.error) throw new Error(calls.error.message);
 
 const byDay = new Map();
 const row = (day) => byDay.get(day) ?? byDay.set(day, { draft: 0, turn: 0, score: 0, voice: 0, voiceSeconds: 0 }).get(day);
-for (const u of usage.data) row(u.day)[u.kind] += u.count;
-for (const c of calls.data) row(c.started_at.slice(0, 10)).voiceSeconds += c.voice_seconds ?? 0;
+// Voice calls are counted from the sessions that connected (the old daily call counter, kind
+// "voice", is no longer used since daily voice use moved to minutes).
+for (const u of usage.data) if (u.kind !== "voice") row(u.day)[u.kind] += u.count;
+for (const c of calls.data) {
+  const r = row(c.started_at.slice(0, 10));
+  if (c.relay_started_at) r.voice += 1;
+  r.voiceSeconds += c.voice_seconds ?? 0;
+}
 
 let total = 0;
 console.log("day         drafts  replies  scores  voice calls  voice min   est. cost");

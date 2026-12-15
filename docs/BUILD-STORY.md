@@ -211,6 +211,12 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - We planned a 5-minute cache. Testing on preview showed the deployed site reads the plans fresh on every visit anyway: one tiny database read, and a price change is live on the next page view. A test that changes a price *without* clearing the cache is what revealed it.
 - Prices from measurement, not guesswork: at $9 a month, a Team employee who uses every voice minute costs us about 75 cents to serve.
 - A caching trap, caught by testing it: Next.js also caches the database request *inside* a cached function. The 5-minute cache refreshed on time, but it read the old answer again. The fix was one option on the database client (`cache: "no-store"` for that request only), and a real test: change a price, wait 5 minutes, check the page.
+
+**A limit you didn't choose isn't a product decision.**
+- Every voice call stopped at 7 minutes. It looked like a setting, but it was the voice model's own limit: Nova Sonic closes its stream after about 8 minutes (it's in the AWS docs and the Bedrock API reference).
+- So we split it into what the *customer* chooses and what the *platform* imposes. The admin now sets each persona's longest call, in any number of minutes, and daily voice use is a minute budget per employee and per company.
+- The platform limit gets an engineering fix, not a product rule: the relay will open a fresh Sonic stream mid-call and carry the conversation over, the pattern AWS itself recommends.
+- A minute budget beats a call count: one 60-minute call costs as much as twelve 5-minute ones. A call in progress holds its whole limit, so two calls at once can't overspend; when it ends, only its real length counts.
 ---
 
 ## Tips for other builders (collected as we go)

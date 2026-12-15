@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { VoiceWave } from "@/components/ui/loader";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  CALL_MINUTES,
   DIFFICULTIES,
   DIFFICULTY_LABEL,
   EMPTY_DRAFT,
@@ -36,6 +37,8 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
   const [state, saveAction, saving] = useActionState(savePersona, initial);
   const set = <K extends keyof PersonaDraft>(key: K, value: PersonaDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
+  // Kept as typed, so the field can be cleared and retyped; the server rounds it into range.
+  const [minutesText, setMinutesText] = useState(String(draft.callMinutes));
 
   return (
     <div className="grid gap-8">
@@ -72,7 +75,7 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
               onChange={(v) => set("personaRole", v)}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,18rem)]">
+          <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,18rem)_12rem]">
             <div className="grid gap-2">
               <Label htmlFor="difficulty">Difficulty</Label>
               <select
@@ -104,6 +107,21 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
                   </option>
                 ))}
               </select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="callMinutes">Longest voice call (minutes)</Label>
+              <Input
+                id="callMinutes"
+                name="callMinutes"
+                type="number"
+                inputMode="numeric"
+                min={CALL_MINUTES.min}
+                max={CALL_MINUTES.max}
+                step={1}
+                required
+                value={minutesText}
+                onChange={(e) => setMinutesText(e.target.value)}
+              />
             </div>
           </div>
           <AreaField

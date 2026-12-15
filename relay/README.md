@@ -44,4 +44,4 @@ The app's `.env.local` needs `RELAY_LOCAL_URL=ws://localhost:8080/ws` and the sa
 
 The runtime's environment variables are `APP_URL`, `RELAY_SECRET_ARN`, `SONIC_MODEL_ID` (`amazon.nova-2-5-sonic`) and `SONIC_REGION`. The code zip is built with `pip install --platform manylinux2014_aarch64 --only-binary=:all: -r relay/requirements.txt`. It holds those packages plus `app.py` and `leak_guard.py`.
 
-Cost: nothing while idle. Nova 2.5 Sonic costs about $0.11 per 7-minute call. The $75 budget switch blocks both Sonic and the relay.
+Cost: nothing while idle. Nova 2.5 Sonic costs about $0.012 a minute (measured; see `docs/COSTS.md`). The $75 budget switch blocks both Sonic and the relay.

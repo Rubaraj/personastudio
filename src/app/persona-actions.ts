@@ -66,6 +66,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
     difficulty: formData.get("difficulty"),
     instructions: formData.get("instructions"),
     voice: formData.get("voice"),
+    callMinutes: formData.get("callMinutes"),
     rubric,
   });
   const problem = draftProblem(draft);
@@ -81,6 +82,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
     p_rubric: draft.rubric,
     p_instructions: draft.instructions,
     p_voice: draft.voice,
+    p_call_minutes: draft.callMinutes,
   });
   if (error?.message?.includes("shared demo")) {
     return { error: "This demo persona is shared by every visitor, so it can't be changed. Create your own to try editing." };

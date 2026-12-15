@@ -6,7 +6,7 @@ import { getMembership, getPersona, getPracticeSession, isUuid, listMessages, li
 import { addMessage, createSession, loadPersonaForPractice, updateReplies } from "@/lib/practice-server";
 import { openingLine } from "@/lib/roleplay";
 import { scoreSession } from "@/lib/score-session";
-import { VOICE_BUSY_AT, liveVoiceCalls, voiceConfigured } from "@/lib/voice";
+import { MIN_CALL_SECONDS, VOICE_BUSY_AT, liveVoiceCalls, voiceConfigured, voiceSecondsLeftToday } from "@/lib/voice";
 
 /**
  * Starts a text practice session with a persona, and the persona's opening line. If the
@@ -85,8 +85,8 @@ export async function startVoicePractice(formData: FormData) {
 
   // The voice model takes a limited number of calls at once, across every company.
   if ((await liveVoiceCalls()) >= VOICE_BUSY_AT) redirect(`${back}?notice=voice_busy`);
-  const { data: allowed, error } = await clientAs(user).rpc("use_ai_quota", { p_kind: "voice" });
-  if (error || !allowed) redirect(`${back}?notice=voice_limit`);
+  // Daily voice use is counted in minutes (the employee's and their company's).
+  if ((await voiceSecondsLeftToday(user.id)) < MIN_CALL_SECONDS) redirect(`${back}?notice=voice_limit`);
 
   const sessionId = await createSession(membership.companyId, personaId, user.id, "voice");
   redirect(`/app/practice/${sessionId}`);

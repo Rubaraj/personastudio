@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-15: Admins choose how long a voice call can run
+- **What:**
+  - each persona now has a "Longest voice call (minutes)" setting in the persona editor. Admins can type any whole number from 1 to 600; new personas start at 10;
+  - daily voice use is now counted in **minutes**, not calls: 60 minutes per employee and 600 per company each day (the shared demo company has 120). Before, it was 5 calls per employee;
+  - when a call connects, its limit is fixed: the persona's limit, or the minutes left today, whichever is smaller. A call in progress holds its whole limit, so two calls at once can't overspend; when it ends, only its real length counts;
+  - the persona page says how long the call can be.
+- **For now, every call still stops at 7 minutes.** That's a limit of the voice model, Nova Sonic: its stream closes after about 8 minutes. The next step teaches the relay to renew that stream mid-call; then the 7-minute ceiling goes away.
+- **Why:** real calls aren't 7 minutes long. The admin knows how long their scenario should take, and a minute budget limits cost better than a call count.
+- **Where:** `migrations/20261215221809_call_length.sql` (plus two small follow-ups: the previous save keeps working during a deploy, and admins may write the new column), `src/lib/voice.ts`, `src/app/api/relay/claim/route.ts`, `src/components/persona-editor.tsx`.
+- **Checked:** 92 of 92 company-wall checks pass, including 10 new ones (only admins set the call length, it must be 1 to 600, the budget function is server-only, a call in progress holds its limit, an ended call counts its real length). Tried in the browser: saved a persona with 25 minutes, reopened it, then deleted it.
+
 ### 2026-12-15: Pricing page shows prices only
 - **What:** removed the "What a practice costs us to run" panel from the pricing page. It now shows just the plans and the common questions.
 - **Also:** removed the "Text / Voice cost" stat from the top of the landing page, for the same reason. The two stats left are "Persona setup: ~15 sec" and "Workspace privacy: Private per team".
