@@ -10,6 +10,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ### 2026-12-15: Pricing page shows prices only
 - **What:** removed the "What a practice costs us to run" panel from the pricing page. It now shows just the plans and the common questions.
+- **Also:** removed the "Text / Voice cost" stat from the top of the landing page, for the same reason. The two stats left are "Persona setup: ~15 sec" and "Workspace privacy: Private per team".
 - **Why:** customers need the prices. Our own running costs (unit economics) belong in the write-up for the hackathon article, built from the measured usage data: see `docs/COSTS.md`.
 
 ### 2026-12-15: Landing page: two sections removed
