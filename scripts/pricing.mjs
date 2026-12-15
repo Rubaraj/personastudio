@@ -38,11 +38,11 @@ if (env === "production" && command !== "list" && !confirmed) {
 }
 
 const aws = (...a) => execFileSync("aws", ["amplifygen3", ...a, "--app", APP, "--env", env], { encoding: "utf8" });
+process.env.AWS_REGION ??= "us-east-2"; // where the app's backend runs
 let db;
 if (env === "local") {
   process.env.AWS_ACCESS_KEY_ID ??= "local";
   process.env.AWS_SECRET_ACCESS_KEY ??= "local";
-  process.env.AWS_REGION ??= "us-east-2";
   db = createClient("http://localhost:3001", { awsCredentialsProvider: defaultChainCredentialsProvider("pricing") });
 } else {
   const url = JSON.parse(aws("backend", "info", "--output", "json")).BackendUrl;
@@ -112,7 +112,7 @@ if (result.data.length === 0) throw new Error(`No plan called "${id}". Run "list
 console.log(`Saved "${id}".`);
 
 if (env === "local") {
-  console.log("Local: the page shows the change within 5 minutes.");
+  console.log("Local: the dev server shows the change within 5 minutes.");
 } else {
   aws("cache", "purge", "--tag", "pricing");
   console.log(`Cleared the ${env} pricing page's cache: the change shows on the next visit.`);

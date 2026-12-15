@@ -190,7 +190,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                 <div>
                   <dt className="text-xs text-muted-foreground">Text / Voice cost</dt>
                   <dd className="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap text-foreground">
-                    $0.01 / $0.07
+                    $0.003 / $0.06
                   </dd>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
