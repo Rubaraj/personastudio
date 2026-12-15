@@ -8,6 +8,10 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-15: Landing page: two sections removed
+- **What:** removed "Built for customer-facing teams" and the "Commercial unit economics" card from the landing page.
+- **Why:** the card said customers "pay only for the practice sessions" in pennies, which contradicted the per-employee plans on the pricing page. What a practice costs us to run is now shown once, on the pricing page, next to the prices it supports.
+
 ### 2026-12-15: Pricing page tested on preview
 - **The test:**
   - changed the Team price on preview to $10 with `scripts/pricing.mjs`; the page showed it straight away;
