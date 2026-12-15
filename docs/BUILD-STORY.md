@@ -205,6 +205,12 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - Voice was the opposite surprise. Its cost is mostly the persona *talking*: 70% of a call is speech output. Shorter persona replies are the biggest cost lever, more than any model choice.
 - The real risk on a free plan isn't the bill. It's the allowance: run out, and that part of the app pauses until next month. Twenty-five builds a day while developing quietly ate into it.
 - Two small habits make the numbers checkable later: a one-line token log per AI call (no conversation text), and a report script that multiplies the app's own counters by the measured costs.
+
+**Prices are data, not code.**
+- The pricing page reads its plans from a database table. Changing a price is one command, not a pull request and a deploy.
+- It is cached for 5 minutes, so a busy page costs almost nothing, and the change command clears the cache so it shows at once.
+- Prices from measurement, not guesswork: at $9 a month, a Team employee who uses every voice minute costs us about 75 cents to serve.
+- A caching trap, caught by testing it: Next.js also caches the database request *inside* a cached function. The 5-minute cache refreshed on time, but it read the old answer again. The fix was one option on the database client (`cache: "no-store"` for that request only), and a real test: change a price, wait 5 minutes, check the page.
 ---
 
 ## Tips for other builders (collected as we go)

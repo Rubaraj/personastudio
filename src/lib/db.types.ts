@@ -397,6 +397,57 @@ export type Database = {
           },
         ]
       }
+      pricing_plans: {
+        Row: {
+          active: boolean
+          cta_href: string
+          cta_label: string
+          currency: string
+          features: Json
+          highlighted: boolean
+          id: string
+          limits: Json
+          name: string
+          price_cents: number | null
+          price_unit: string
+          sort_order: number
+          tagline: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          cta_href: string
+          cta_label: string
+          currency?: string
+          features?: Json
+          highlighted?: boolean
+          id: string
+          limits?: Json
+          name: string
+          price_cents?: number | null
+          price_unit?: string
+          sort_order?: number
+          tagline?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          cta_href?: string
+          cta_label?: string
+          currency?: string
+          features?: Json
+          highlighted?: boolean
+          id?: string
+          limits?: Json
+          name?: string
+          price_cents?: number | null
+          price_unit?: string
+          sort_order?: number
+          tagline?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       scorecards: {
         Row: {
           company_id: string

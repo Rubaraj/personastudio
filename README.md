@@ -45,6 +45,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Secrets | Amplify secrets (`aws amplifygen3 var set --secret`), never in the repo |
 | Monitoring | Amplify access logs and firewall logs in CloudWatch |
 | AI cost limits | Daily limits per user and per company, counted in the database, so a busy demo can't run up the bill |
+| Pricing page | `/pricing` reads its plans from the database, so prices and wording change without a deploy (`scripts/pricing.mjs`) |
 | Shared demo | The demo's own personas and people are locked in the database; an Amazon EventBridge schedule calls a protected endpoint every night to repair anything missing. What visitors create is never deleted |
 
 ## Security checks
@@ -74,6 +75,20 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Fixed, every month | about $1.20 (three stored secrets); Amplify hosting and the database are on the free Basic plan |
 
 Measured from the token counts AWS returned for real operations, at the prices AWS actually charged. That works out to about $0.25 to $0.40 per active employee a month, almost all of it voice. Details, the free plan's allowances, and how to check spending: [docs/COSTS.md](docs/COSTS.md).
+
+## Pricing
+
+Three plans, built on the measured costs: **Starter** (free, up to 5 employees, text only), **Team** ($9 per employee a month, 60 voice minutes each) and **Business** ($19, 200 voice minutes). Even a Team employee who uses all 60 voice minutes costs about $0.75 a month to serve. PersonaStudio is in early access, so no payment is taken.
+
+The plans live in the database, not the code. To change one:
+
+```bash
+node scripts/pricing.mjs --env preview list
+node scripts/pricing.mjs --env preview set team price=12 "tagline=For growing teams."
+node scripts/pricing.mjs --env production --confirm set team price=12
+```
+
+The page shows the change within 5 minutes, and at once after the script clears the page's cache.
 
 ## Run it locally
 

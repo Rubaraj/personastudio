@@ -63,6 +63,16 @@ Say an employee does 4 text practices and 4 five-minute voice practices a month:
 
 About $0.25 to $0.40 per active employee a month, almost all of it voice. A text-only plan costs about a cent per employee.
 
+## Prices built on these costs
+
+| Plan | Price | Voice minutes per employee a month | Cost to serve at full use | Margin |
+|---|---:|---:|---:|---:|
+| Starter | Free, up to 5 employees | 0 (text only) | about $0.01 per employee | n/a |
+| Team | $9 per employee a month | 60 | about $0.75 | about 92% |
+| Business | $19 per employee a month | 200 | about $2.40 | about 87% |
+
+The plans are shown on `/pricing` and stored in the `pricing_plans` table, so they change without a deploy (`scripts/pricing.mjs`).
+
 ## The real limit on the free plan: allowances, not money
 
 Amplify's Basic plan never bills. But when a monthly allowance is used up, **that part of the app pauses until the next month**: the database stops serving, or the site stops serving. During judging, that would take the demo down.

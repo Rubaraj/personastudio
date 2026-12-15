@@ -221,6 +221,7 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 | messages | Session, position, speaker (persona or employee), text (up to 1,000 characters), time | The employee and company admins | Server only |
 | scorecards | Overall %, score per criterion (1–5) with evidence quotes and feedback, summary, tips, model used | The employee and company admins | Server only |
 | usage | User, day, sessions started, voice minutes used | Nobody through the API | Server only |
+| pricing_plans | The pricing page's plans: name, price, features, button, order, shown or hidden | Everyone, active plans only | Server only, through `scripts/pricing.mjs` |
 
 ## Security
 

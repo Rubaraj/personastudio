@@ -97,9 +97,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
             <a href="#scenarios" className="transition-colors hover:text-foreground">
               Scenarios
             </a>
-            <a href="#economics" className="transition-colors hover:text-foreground">
-              Unit economics
-            </a>
+            <Link href="/pricing" className="transition-colors hover:text-foreground">
+              Pricing
+            </Link>
             <a href="#demo" className="font-medium text-brand-text transition-colors hover:text-brand">
               Try live demo
             </a>
@@ -547,32 +547,32 @@ export default function Home({ searchParams }: PageProps<"/">) {
                             Text practice + scorecard
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Full text roleplay (~20 turns) with quote-backed feedback
+                            A full text roleplay with quote-backed feedback
                           </p>
                         </div>
                         <span className="font-mono text-lg font-semibold text-foreground">
-                          ~$0.01
+                          ~$0.003
                         </span>
                       </div>
 
                       <div className="flex items-baseline justify-between rounded-xl border border-border bg-canvas-elevated px-4 py-3.5">
                         <div>
                           <p className="text-sm font-medium text-foreground">
-                            7-min live voice call + scorecard
+                            5-min live voice call + scorecard
                           </p>
                           <p className="text-xs text-muted-foreground">
                             Two-way spoken conversation with live transcript &amp; scoring
                           </p>
                         </div>
                         <span className="font-mono text-lg font-semibold text-foreground">
-                          ~$0.07
+                          ~$0.06
                         </span>
                       </div>
 
                       <div className="flex items-baseline justify-between rounded-xl border border-border bg-canvas-elevated px-4 py-3.5">
                         <div>
                           <p className="text-sm font-medium text-foreground">
-                            Idle platform cost
+                            Idle cost per company
                           </p>
                           <p className="text-xs text-muted-foreground">
                             Nothing billed when your team isn&apos;t practicing
@@ -585,7 +585,12 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
                   <div className="mt-6 flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
                     <Clock3 className="size-3.5 shrink-0 text-brand" />
-                    Built-in daily usage limits per person and company keep budgets predictable.
+                    <span>
+                      Measured on real sessions. Built-in daily limits keep budgets predictable.{" "}
+                      <Link href="/pricing" className="font-medium text-brand-text underline-offset-4 hover:underline">
+                        See plans
+                      </Link>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -613,6 +618,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
             </Link>
             <Link href="/signup" className="py-2 hover:text-foreground">
               Get started
+            </Link>
+            <Link href="/pricing" className="py-2 hover:text-foreground">
+              Pricing
             </Link>
             <a
               href="https://github.com/Rubaraj/personastudio"
