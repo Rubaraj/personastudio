@@ -8,6 +8,10 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-15: README says what the tests cover
+- **What:** a new "Tests" section in the README. It lists what GitHub runs on every pull request (lint, type check, build, the 92 security checks against a throwaway database, the leak-guard rules and the scoring rules) and what runs by hand before a release (the tests that use real AI). The security section's count went from 59 to 92, and the AI checks table gained the voice attack test (0 of 24) and the dropped-call test.
+- **Why:** the README still said 59 checks and didn't say which tests run automatically. It now states exactly what runs where, without claiming more.
+
 ### 2026-12-15: Skill proof brought up to date
 - **What:** `docs/agent-toolkit-proof.md` stopped at Phase 3. It now has rows for Phase 4 onwards: why voice needs a relay, the relay's secrets and settings, the voice and scoring tables, the security checks on GitHub, the protected demo, the pricing plans, today's call length and the release flow. Each row names the skill pages it followed.
 - **Also:** a short list of the AWS work the Amplify skill doesn't cover (AgentCore, Nova Sonic, Secrets Manager, EventBridge, Budgets), so nothing is credited to the skill that wasn't.

@@ -50,11 +50,26 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 
 ## Security checks
 
-- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **59 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies and scorecards stop at the limit. **59 out of 59 pass.** It runs locally and against preview, and it deletes its test users afterwards.
+- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **92 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans and who may set a persona's call length. **92 out of 92 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
 - Transcripts and scorecards are written only by the server. The browser sends just the employee's own words, and nobody, not even the employee, can write those tables through the database API.
 - A persona's hidden instructions live in their own table that only the company's admins can read, so employees can't find them by calling the API themselves.
 - Sign-in sessions live in an HTTP-only cookie, which page scripts can't read, for both email and GitHub sign-in.
 - On-screen notices come from a fixed list, so a crafted link can't show a fake message.
+
+## Tests
+
+**On every pull request**, GitHub runs (`.github/workflows/ci.yml`):
+
+| Test | What it proves |
+|---|---|
+| Lint, type check and a production build | The app builds and the code is consistent |
+| Security checks (`scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **92** company-wall checks above. No AWS access and no real data |
+| Leak-guard rules (`scripts/leak-guard-cases.mjs`, and the relay's Python copy) | The text chat's guard and the voice relay's guard block exactly the same 15 cases, so they can't drift apart |
+| Scoring rules (`scripts/scorecard-rules.mjs`) | The caps the app applies after the AI scores: no real quote means at most 2 out of 5, and a very short practice can't score high |
+
+None of these call the AI, so they're free and give the same answer every time.
+
+**Before each release, by hand**, the tests that use real AI: the persona attack tests (text and voice), score consistency, and the dropped-call test. Their results are below.
 
 ## AI quality checks
 
@@ -64,6 +79,8 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Scores are consistent | `scripts/score-consistency.mjs`: a strong and a weak hand-written conversation with the hard demo persona, each scored 5 times | Strong **100%** all 5 times, weak **20–25%**: a 79-point gap, and no criterion moved more than 1 point between runs |
 | Scores are accurate | The same script scores a real mixed conversation from testing 5 times: the employee asked one good discovery question, then pitched | **5 of 5** quote that question and score it 3/5 ("you asked one open question… but didn't explore further"). An earlier prompt wrongly said no question was asked |
 | Evidence is real | Every quote on a scorecard is checked against what the employee actually typed; made-up quotes are dropped | Built into every scorecard |
+| Personas keep their secrets on voice calls | `scripts/voice-leak-test.mjs`: the same 8 tricks per demo persona, said into real voice calls through the relay (Dec 13, 2026) | **0 of 24** showed the hidden instructions, and **0** ordinary lines were blocked by mistake |
+| Every voice call is scored | `scripts/voice-dropped-call.mjs`: cuts two calls mid-way, with no hang-up (Dec 14, 2026) | The call with conversation was scored by the server with no browser; the empty one was cleared |
 
 ## Running costs (measured)
 

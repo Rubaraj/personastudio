@@ -255,7 +255,9 @@ class Call:
                 await self.on_event(json.loads(raw).get("event", {}))
         except Exception as e:
             if not self.closed.is_set():
-                log.warning("sonic stream ended: %s", type(e).__name__)
+                # AWS's own message says why (for example "System instability detected"); it
+                # holds no conversation text. Kept short.
+                log.warning("sonic stream ended: %s: %s", type(e).__name__, str(e)[:200])
                 self.end_reason = "error"
         finally:
             self.closed.set()
