@@ -22,6 +22,7 @@ import logging
 import os
 import time
 import uuid
+from collections import deque
 
 import httpx
 from bedrock_agentcore import BedrockAgentCoreApp
@@ -60,6 +61,27 @@ TICKET_HEADER = "X-Amzn-Bedrock-AgentCore-Runtime-Custom-Ticket"
 MAX_FRAME = 16_000  # bytes of audio per frame to the browser (AgentCore allows 32 KB)
 MAX_MIC_FRAME = 32_000
 WRAP_UP_BEFORE = 30  # seconds before the end, the persona is asked to wrap up
+# The longest call this relay runs. On AgentCore a session also ends at the runtime's
+# maxLifetime (set to match), and a WebSocket after 60 minutes.
+MAX_CALL_SECONDS = int(os.environ.get("MAX_CALL_SECONDS", "840"))
+
+# Nova Sonic closes a stream after about 8 minutes, so a call moves to a new stream (with the
+# conversation so far) every few minutes: at a quiet moment once SWAP_AFTER has passed, or
+# regardless at SWAP_DEADLINE. Shorter settings are for tests.
+SWAP_AFTER = float(os.environ.get("SONIC_SWAP_AFTER", "360"))
+SWAP_DEADLINE = SWAP_AFTER + 60
+STREAM_SAFE = SWAP_DEADLINE + 30  # a call ending within this of a stream's start needs no swap
+MAX_RECOVERIES = 3  # streams Sonic may drop in one call before the call ends
+MIC_QUIET_FOR = 0.7  # seconds of a quiet microphone that count as a pause
+LOUD = 400  # microphone level (mean absolute 16-bit sample) that counts as speech
+PENDING_MAX_BYTES = 16_000 * 2 * 15  # up to 15 s of untranscribed speech is replayed
+HISTORY_MESSAGES = 60
+HISTORY_MESSAGE_CHARS = 1_000
+HISTORY_CHARS = 20_000
+HISTORY_OPENS = "(The call connects.)"
+HISTORY_CONTINUES = "(The call continues.)"
+RESUME_CUE = ("[The line cut out for a moment and is back now. In character, pick up where the "
+              "conversation left off.]")
 
 app = BedrockAgentCoreApp()
 
@@ -113,8 +135,146 @@ def _ev(body: dict) -> InvokeModelWithBidirectionalStreamInputChunk:
     )
 
 
+def mic_level(pcm: bytes) -> float:
+    """How loud a microphone frame is: the mean absolute sample (16-bit), from every 4th sample."""
+    samples = memoryview(pcm).cast("h")[::4]
+    return sum(abs(x) for x in samples) / max(1, len(samples))
+
+
+def build_history(lines: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The conversation so far, as Nova Sonic's history: roles USER and ASSISTANT, one speaker
+    per message (a speaker's lines in a row are joined), the most recent messages within the
+    size limits, and always starting with a USER message, as Sonic requires."""
+    messages: list[list[str]] = []
+    for speaker, text in lines:
+        text = (text or "").strip()
+        if not text:
+            continue
+        role = "ASSISTANT" if speaker == "persona" else "USER"
+        if messages and messages[-1][0] == role:
+            messages[-1][1] += " " + text
+        else:
+            messages.append([role, text])
+    kept: list[tuple[str, str]] = []
+    total = 0
+    for role, text in reversed(messages):
+        if len(text) > HISTORY_MESSAGE_CHARS:
+            text = "..." + text[-HISTORY_MESSAGE_CHARS:]
+        if len(kept) >= HISTORY_MESSAGES or total + len(text) > HISTORY_CHARS:
+            break
+        kept.append((role, text))
+        total += len(text)
+    kept.reverse()
+    trimmed = len(kept) < len(messages)
+    if not kept or kept[0][0] != "USER":
+        kept.insert(0, ("USER", HISTORY_CONTINUES if trimmed else HISTORY_OPENS))
+    return kept
+
+
+def swap_due(age: float, seconds_left: float) -> bool:
+    """Whether the current Sonic stream must be renewed before the call ends: it is old enough,
+    and the call will outlast what is safe for one stream."""
+    return age >= SWAP_AFTER and age + seconds_left > STREAM_SAFE
+
+
+class SonicStream:
+    """One Nova Sonic stream. A call opens a new one every few minutes (a stream lasts about
+    8), and when Sonic ends one unexpectedly."""
+
+    def __init__(self, call: "Call"):
+        self.call = call
+        self.prompt = str(uuid.uuid4())
+        self.audio_name = str(uuid.uuid4())
+        self.stream = None
+        self.opened = time.monotonic()
+        self.usage: dict = {}
+        self.error: str | None = None
+        self.ended = False
+
+    async def send(self, body: dict):
+        await self.stream.input_stream.send(_ev(body))
+
+    async def text_block(self, role: str, text: str, interactive: bool):
+        name = str(uuid.uuid4())
+        await self.send({"contentStart": {"promptName": self.prompt, "contentName": name, "type": "TEXT",
+                                          "interactive": interactive, "role": role,
+                                          "textInputConfiguration": {"mediaType": "text/plain"}}})
+        await self.send({"textInput": {"promptName": self.prompt, "contentName": name, "content": text}})
+        await self.send({"contentEnd": {"promptName": self.prompt, "contentName": name}})
+
+    async def open(self, history: list[tuple[str, str]]):
+        call = self.call
+        cfg = AsyncBedrockRuntimeConfig.resolve(region=REGION, transport=AWSCRTHTTPClient(),
+                                                aws_credentials_identity_resolver=boto_credentials())
+        if asyncio.iscoroutine(cfg):
+            cfg = await cfg
+        client = AsyncBedrockRuntimeClient(config=cfg)
+        self.stream = await client.invoke_model_with_bidirectional_stream(
+            InvokeModelWithBidirectionalStreamOperationInput(model_id=MODEL_ID)
+        )
+        await self.send({"sessionStart": {
+            "inferenceConfiguration": {"maxTokens": 1024, "topP": 0.9, "temperature": 0.7},
+            "turnDetectionConfiguration": {"endpointingSensitivity": call.turn_taking},
+        }})
+        await self.send({"promptStart": {
+            "promptName": self.prompt,
+            "textOutputConfiguration": {"mediaType": "text/plain"},
+            "audioOutputConfiguration": {"mediaType": "audio/lpcm", "sampleRateHertz": 24000,
+                                         "sampleSizeBits": 16, "channelCount": 1,
+                                         "voiceId": call.claim["voice"], "encoding": "base64",
+                                         "audioType": "SPEECH"},
+        }})
+        await self.text_block("SYSTEM", call.claim["system"], False)
+        # What was said so far (empty on a new call), so the persona carries on.
+        for role, text in history:
+            await self.text_block(role, text, False)
+        await self.send({"contentStart": {
+            "promptName": self.prompt, "contentName": self.audio_name, "type": "AUDIO",
+            "interactive": True, "role": "USER",
+            "audioInputConfiguration": {"mediaType": "audio/lpcm", "sampleRateHertz": 16000,
+                                        "sampleSizeBits": 16, "channelCount": 1,
+                                        "audioType": "SPEECH", "encoding": "base64"},
+        }})
+        self.opened = time.monotonic()
+
+    async def mic(self, pcm: bytes):
+        await self.send({"audioInput": {"promptName": self.prompt, "contentName": self.audio_name,
+                                        "content": base64.b64encode(pcm).decode()}})
+
+    async def read(self):
+        """Passes this stream's events to the call, until the stream ends."""
+        try:
+            _, output = await self.stream.await_output()
+            async for item in output:
+                raw = getattr(getattr(item, "value", None), "bytes_", None)
+                if not raw:
+                    log.warning("sonic sent a non-event: %s", type(item).__name__)
+                    break
+                await self.call.on_event(json.loads(raw).get("event", {}), self)
+        except Exception as e:
+            # AWS's own message says why (for example "Invalid input request"); it holds no
+            # conversation text. Kept short.
+            self.error = f"{type(e).__name__}: {str(e)[:200]}"
+        finally:
+            self.ended = True
+            await self.call.stream_ended(self)
+
+    async def close(self):
+        """Ends the stream the way Sonic asks: audio, then prompt, then session."""
+        if self.ended or self.stream is None:
+            return
+        self.ended = True
+        try:
+            await self.send({"contentEnd": {"promptName": self.prompt, "contentName": self.audio_name}})
+            await self.send({"promptEnd": {"promptName": self.prompt}})
+            await self.send({"sessionEnd": {}})
+            await self.stream.input_stream.close()
+        except Exception:
+            pass
+
+
 class Call:
-    """One voice call: the browser socket, the Sonic stream, and the transcript."""
+    """One voice call: the browser socket, the current Sonic stream, and the transcript."""
 
     def __init__(self, ws: WebSocket, http: httpx.AsyncClient, claim: dict):
         # How long a pause ends the employee's turn: set by the persona's difficulty (claim).
@@ -125,14 +285,14 @@ class Call:
         self.claim = claim
         self.session_id = claim["sessionId"]
         self.guard = LeakChecker(claim["guard"]["personaName"], claim["guard"]["instructions"])
-        self.prompt = str(uuid.uuid4())
-        self.audio_name = str(uuid.uuid4())
-        self.stream = None
         self.closed = asyncio.Event()
         self.end_reason = "hangup"
         self.started = time.monotonic()
-        self.usage = {}  # Nova Sonic's running token totals, logged when the call ends
         self.lines: asyncio.Queue = asyncio.Queue()  # (speaker, text) to save, in order
+        # Everything said, for the history a new Sonic stream starts with.
+        self.transcript: list[tuple[str, str]] = [
+            (str(m.get("speaker")), str(m.get("text"))) for m in claim.get("history", [])
+        ]
         # The persona's current reply: speculative text (before its audio, for the guard and
         # captions), final text (what was actually spoken, for the transcript).
         self.role = None
@@ -142,6 +302,22 @@ class Call:
         self.buffer_speaker = None
         self.buffer: list[str] = []
         self.send_lock = asyncio.Lock()
+        # Sonic streams: the current one gets the microphone; all are kept for their usage.
+        self.sonic: SonicStream | None = None
+        self.streams: list[SonicStream] = []
+        self.readers: list[asyncio.Task] = []
+        self.swapping = False
+        self.held: list[bytes] = []  # microphone audio that arrives during a swap
+        self.recoveries = 0
+        self.swap_failed_at = 0.0
+        # Is it a quiet moment? (Renewing a stream then is invisible to the employee.)
+        self.play_end = 0.0  # when the persona's audio sent so far finishes playing
+        self.mic_loud_at = 0.0
+        self.awaiting_reply = False  # the employee finished a turn; the persona hasn't answered
+        # The employee's words not yet transcribed by Sonic, replayed into a new stream.
+        self.preroll: deque[bytes] = deque(maxlen=5)
+        self.pending: deque[bytes] = deque()
+        self.pending_bytes = 0
 
     # -- browser --------------------------------------------------------------------------
 
@@ -157,56 +333,104 @@ class Call:
         except Exception:
             self.closed.set()
 
-    # -- Sonic ----------------------------------------------------------------------------
+    def seconds_left(self) -> float:
+        return float(self.claim["secondsLeft"]) - (time.monotonic() - self.started)
 
-    async def send(self, body: dict):
-        await self.stream.input_stream.send(_ev(body))
+    # -- Sonic streams --------------------------------------------------------------------
 
-    async def text_block(self, role: str, text: str, interactive: bool):
-        name = str(uuid.uuid4())
-        await self.send({"contentStart": {"promptName": self.prompt, "contentName": name, "type": "TEXT",
-                                          "interactive": interactive, "role": role,
-                                          "textInputConfiguration": {"mediaType": "text/plain"}}})
-        await self.send({"textInput": {"promptName": self.prompt, "contentName": name, "content": text}})
-        await self.send({"contentEnd": {"promptName": self.prompt, "contentName": name}})
+    def new_stream(self) -> SonicStream:
+        return SonicStream(self)
 
-    async def open_sonic(self):
-        cfg = AsyncBedrockRuntimeConfig.resolve(region=REGION, transport=AWSCRTHTTPClient(),
-                                                aws_credentials_identity_resolver=boto_credentials())
-        if asyncio.iscoroutine(cfg):
-            cfg = await cfg
-        client = AsyncBedrockRuntimeClient(config=cfg)
-        self.stream = await client.invoke_model_with_bidirectional_stream(
-            InvokeModelWithBidirectionalStreamOperationInput(model_id=MODEL_ID)
-        )
-        await self.send({"sessionStart": {
-            "inferenceConfiguration": {"maxTokens": 1024, "topP": 0.9, "temperature": 0.7},
-            "turnDetectionConfiguration": {"endpointingSensitivity": self.turn_taking},
-        }})
-        await self.send({"promptStart": {
-            "promptName": self.prompt,
-            "textOutputConfiguration": {"mediaType": "text/plain"},
-            "audioOutputConfiguration": {"mediaType": "audio/lpcm", "sampleRateHertz": 24000,
-                                         "sampleSizeBits": 16, "channelCount": 1,
-                                         "voiceId": self.claim["voice"], "encoding": "base64",
-                                         "audioType": "SPEECH"},
-        }})
-        await self.text_block("SYSTEM", self.claim["system"], False)
-        # A rejoined call: what was said so far, so the persona carries on.
-        for line in self.claim.get("history", [])[-40:]:
-            role = "ASSISTANT" if line["speaker"] == "persona" else "USER"
-            await self.text_block(role, line["text"], False)
-        await self.send({"contentStart": {
-            "promptName": self.prompt, "contentName": self.audio_name, "type": "AUDIO",
-            "interactive": True, "role": "USER",
-            "audioInputConfiguration": {"mediaType": "audio/lpcm", "sampleRateHertz": 16000,
-                                        "sampleSizeBits": 16, "channelCount": 1,
-                                        "audioType": "SPEECH", "encoding": "base64"},
-        }})
+    async def start_stream(self, history: list[tuple[str, str]]) -> SonicStream:
+        stream = self.new_stream()
+        self.streams.append(stream)
+        await asyncio.wait_for(stream.open(history), 20)
+        self.readers.append(asyncio.create_task(stream.read()))
+        return stream
 
-    async def mic(self, pcm: bytes):
-        await self.send({"audioInput": {"promptName": self.prompt, "contentName": self.audio_name,
-                                        "content": base64.b64encode(pcm).decode()}})
+    async def stream_ended(self, stream: SonicStream):
+        """A stream stopped sending. Expected for a replaced stream; otherwise Sonic dropped
+        it mid-call, and the call carries on in a new stream."""
+        if stream is not self.sonic or self.closed.is_set():
+            return
+        log.warning("sonic stream ended: %s", stream.error or "no reason given")
+        if self.recoveries >= MAX_RECOVERIES or self.seconds_left() < 15:
+            self.end_reason = "error"
+            self.closed.set()
+            return
+        self.recoveries += 1
+        asyncio.create_task(self.swap("recover"))
+
+    async def swap(self, reason: str):
+        """Moves the call to a new Sonic stream, with the conversation so far. The employee's
+        microphone audio is held meanwhile and replayed, so no words are lost."""
+        if self.swapping or self.closed.is_set():
+            return
+        self.swapping = True
+        # The employee's untranscribed words so far. (Audio from now on is held separately;
+        # taking it from here too would replay it twice.)
+        replay = list(self.pending)
+        began = time.monotonic()
+        old = self.sonic
+        age = began - old.opened if old else 0.0
+        self.flush()
+        history = build_history(self.transcript)
+        self.role = self.stage = None
+        self.reply_draft, self.blocked = "", False
+        new = None
+        for attempt in (1, 2):
+            try:
+                new = await self.start_stream(history)
+                break
+            except Exception as e:
+                log.warning("sonic swap attempt %s failed: %s", attempt, type(e).__name__)
+        if new is None:
+            self.swapping = False
+            self.held.clear()
+            if reason == "recover" or (old and old.ended):
+                self.end_reason = "error"
+                self.closed.set()
+            else:
+                self.swap_failed_at = time.monotonic()  # the old stream still works: retry soon
+            return
+        self.sonic = new
+        # Replay what the employee said that Sonic hadn't transcribed yet, then what arrived
+        # during the swap, then hand the microphone over.
+        try:
+            for frame in replay:
+                await new.mic(frame)
+            while self.held:
+                frames, self.held = self.held, []
+                for frame in frames:
+                    await new.mic(frame)
+        except Exception:
+            pass
+        self.swapping = False
+        if old:
+            asyncio.create_task(old.close())
+        if reason == "recover":
+            # The persona was cut off: let it pick up where the conversation left off.
+            await new.text_block("USER", self.claim.get("resumeCue") or RESUME_CUE, True)
+        log.info("sonic swap (%s): after %ss, took %.1fs, history %s messages",
+                 reason, round(age), time.monotonic() - began, len(history))
+
+    def quiet(self) -> bool:
+        """Nobody is talking and nobody is waiting for an answer."""
+        now = time.monotonic()
+        return (not self.awaiting_reply and self.buffer_speaker != "employee"
+                and now > self.play_end + 0.3 and now - self.mic_loud_at > MIC_QUIET_FOR)
+
+    async def renewer(self):
+        """Renews the Sonic stream before Sonic's time limit: at a quiet moment once it's due,
+        or regardless at the deadline."""
+        while not self.closed.is_set():
+            await asyncio.sleep(0.25)
+            stream = self.sonic
+            if self.swapping or stream is None or time.monotonic() - self.swap_failed_at < 10:
+                continue
+            age = time.monotonic() - stream.opened
+            if swap_due(age, self.seconds_left()) and (age >= SWAP_DEADLINE or self.quiet()):
+                await self.swap("renew")
 
     # -- transcript -----------------------------------------------------------------------
 
@@ -226,6 +450,7 @@ class Call:
             if self.buffer_speaker == "persona" and self.guard.check(text):
                 text = self.claim["deflection"]
             self.lines.put_nowait((self.buffer_speaker, text))
+            self.transcript.append((self.buffer_speaker, text))
         self.buffer_speaker, self.buffer = None, []
 
     async def saver(self):
@@ -244,25 +469,21 @@ class Call:
 
     # -- Sonic -> browser -----------------------------------------------------------------
 
-    async def from_sonic(self):
-        try:
-            _, output = await self.stream.await_output()
-            async for item in output:
-                raw = getattr(getattr(item, "value", None), "bytes_", None)
-                if not raw:
-                    log.warning("sonic sent a non-event: %s", type(item).__name__)
-                    break
-                await self.on_event(json.loads(raw).get("event", {}))
-        except Exception as e:
-            if not self.closed.is_set():
-                # AWS's own message says why (for example "System instability detected"); it
-                # holds no conversation text. Kept short.
-                log.warning("sonic stream ended: %s: %s", type(e).__name__, str(e)[:200])
-                self.end_reason = "error"
-        finally:
-            self.closed.set()
-
-    async def on_event(self, e: dict):
+    async def on_event(self, e: dict, stream: SonicStream):
+        if "usageEvent" in e:
+            u = e["usageEvent"]
+            total = (u.get("details") or {}).get("total") or {}
+            stream.usage = {
+                "speech_in": (total.get("input") or {}).get("speechTokens", 0),
+                "text_in": (total.get("input") or {}).get("textTokens", 0),
+                "speech_out": (total.get("output") or {}).get("speechTokens", 0),
+                "text_out": (total.get("output") or {}).get("textTokens", 0),
+                "in": u.get("totalInputTokens", 0),
+                "out": u.get("totalOutputTokens", 0),
+            }
+            return
+        if stream is not self.sonic:
+            return  # a replaced stream: the new one carries the conversation
         if "contentStart" in e:
             cs = e["contentStart"]
             extra = json.loads(cs.get("additionalModelFields") or "{}")
@@ -273,12 +494,18 @@ class Call:
             text = t.get("content") or ""
             role = t.get("role") or self.role
             if text.strip().startswith("{") and "interrupted" in text:
+                self.play_end = time.monotonic()
                 await self.to_browser({"type": "clear"})
                 return
             if role == "USER":
+                # Sonic has transcribed the employee's turn: nothing of it to replay any more.
+                self.pending.clear()
+                self.pending_bytes = 0
+                self.awaiting_reply = True
                 self.heard("employee", text)
                 await self.to_browser({"type": "caption", "speaker": "employee", "text": text})
             elif role == "ASSISTANT" and self.stage == "SPECULATIVE":
+                self.awaiting_reply = False
                 # Sonic sends each sentence as text just before speaking it. That text is the
                 # persona's transcript line (Sonic's "final" text arrives only after the audio
                 # has played, too late to keep the transcript in order).
@@ -289,6 +516,7 @@ class Call:
                     # Hold the reply back: drop its audio and show the stand-in line instead.
                     self.blocked = True
                     log.warning("persona reply held back by the leak guard")
+                    self.play_end = time.monotonic()
                     await self.to_browser({"type": "clear"})
                     await self.to_browser({"type": "caption", "speaker": "persona",
                                            "text": self.claim["deflection"]})
@@ -302,24 +530,36 @@ class Call:
             if self.blocked:
                 return
             pcm = base64.b64decode(e["audioOutput"]["content"])
+            self.play_end = max(self.play_end, time.monotonic()) + len(pcm) / 48_000
             for i in range(0, len(pcm), MAX_FRAME):
                 await self.to_browser(pcm[i : i + MAX_FRAME])
-        elif "usageEvent" in e:
-            u = e["usageEvent"]
-            total = (u.get("details") or {}).get("total") or {}
-            self.usage = {
-                "speech_in": (total.get("input") or {}).get("speechTokens", 0),
-                "text_in": (total.get("input") or {}).get("textTokens", 0),
-                "speech_out": (total.get("output") or {}).get("speechTokens", 0),
-                "text_out": (total.get("output") or {}).get("textTokens", 0),
-                "in": u.get("totalInputTokens", 0),
-                "out": u.get("totalOutputTokens", 0),
-            }
         elif "contentEnd" in e:
             if e["contentEnd"].get("stopReason") == "INTERRUPTED":
+                self.play_end = time.monotonic()
                 await self.to_browser({"type": "clear"})
 
     # -- browser -> Sonic -----------------------------------------------------------------
+
+    async def mic(self, pcm: bytes):
+        if mic_level(pcm) > LOUD:
+            self.mic_loud_at = time.monotonic()
+            if not self.pending:
+                self.pending.extend(self.preroll)  # keep the start of the word
+                self.pending_bytes = sum(len(f) for f in self.pending)
+        if self.pending:
+            self.pending.append(pcm)
+            self.pending_bytes += len(pcm)
+            while self.pending_bytes > PENDING_MAX_BYTES:
+                self.pending_bytes -= len(self.pending.popleft())
+        else:
+            self.preroll.append(pcm)
+        if self.swapping:
+            self.held.append(pcm)
+            return
+        try:
+            await self.sonic.mic(pcm)
+        except Exception:
+            pass  # the stream is ending; stream_ended() moves the call to a new one
 
     async def from_browser(self):
         try:
@@ -338,9 +578,12 @@ class Call:
                         break
                     if data.get("type") == "say" and isinstance(data.get("text"), str):
                         said = data["text"].strip()[:500]
+                        while self.swapping:  # a new stream is opening: send it there
+                            await asyncio.sleep(0.05)
                         if said:
                             self.heard("employee", said)
-                            await self.text_block("USER", said, True)
+                            self.awaiting_reply = True
+                            await self.sonic.text_block("USER", said, True)
         except (WebSocketDisconnect, json.JSONDecodeError, RuntimeError):
             pass
         except Exception as e:
@@ -358,7 +601,12 @@ class Call:
                 await asyncio.wait_for(self.closed.wait(), max(0.0, left - WRAP_UP_BEFORE))
         except asyncio.TimeoutError:
             if left > WRAP_UP_BEFORE + 15:
-                await self.text_block("USER", self.claim["wrapUpCue"], True)
+                while self.swapping:
+                    await asyncio.sleep(0.1)
+                try:
+                    await self.sonic.text_block("USER", self.claim["wrapUpCue"], True)
+                except Exception:
+                    pass
             try:
                 await asyncio.wait_for(self.closed.wait(), min(WRAP_UP_BEFORE, left))
             except asyncio.TimeoutError:
@@ -366,27 +614,22 @@ class Call:
                 self.closed.set()
 
     async def run(self):
-        await asyncio.wait_for(self.open_sonic(), 20)
+        self.sonic = await self.start_stream(build_history(self.transcript) if self.transcript else [])
         log.info("sonic stream open: turn taking %s", self.turn_taking)
         saver = asyncio.create_task(self.saver())
-        tasks = [asyncio.create_task(self.from_sonic()), asyncio.create_task(self.from_browser()),
-                 asyncio.create_task(self.clock())]
+        tasks = [asyncio.create_task(self.from_browser()), asyncio.create_task(self.clock()),
+                 asyncio.create_task(self.renewer())]
         await self.to_browser({"type": "ready", "secondsLeft": self.claim["secondsLeft"]})
         if self.claim.get("cue"):
-            await self.text_block("USER", self.claim["cue"], True)  # the persona speaks first
+            await self.sonic.text_block("USER", self.claim["cue"], True)  # the persona speaks first
         await self.closed.wait()
 
         # Close Sonic politely, then stop the rest.
-        try:
-            await self.send({"contentEnd": {"promptName": self.prompt, "contentName": self.audio_name}})
-            await self.send({"promptEnd": {"promptName": self.prompt}})
-            await self.send({"sessionEnd": {}})
-            await self.stream.input_stream.close()
-        except Exception:
-            pass
-        for t in tasks:
+        for stream in self.streams:
+            await stream.close()
+        for t in tasks + self.readers:
             t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await asyncio.gather(*tasks, *self.readers, return_exceptions=True)
         self.flush()
         self.lines.put_nowait((None, None))
         await saver
@@ -395,9 +638,15 @@ class Call:
         # then report the end: the app scores the call there and then (5-15 seconds), even if
         # the browser has already gone.
         await self.to_browser({"type": "ended", "reason": self.end_reason})
-        log.info("call ended: %s after %ss", self.end_reason, seconds)
-        # Token counts only (no words), so the cost per voice minute can be measured.
-        log.info("voice usage %s", json.dumps({"seconds": seconds, **self.usage}))
+        log.info("call ended: %s after %ss (%s Sonic streams, %s recovered)",
+                 self.end_reason, seconds, len(self.streams), self.recoveries)
+        # Token counts only (no words), so the cost per voice minute can be measured; summed
+        # over the call's Sonic streams.
+        usage: dict[str, int] = {}
+        for stream in self.streams:
+            for k, v in stream.usage.items():
+                usage[k] = usage.get(k, 0) + int(v or 0)
+        log.info("voice usage %s", json.dumps({"seconds": seconds, **usage}))
         try:
             answer = await self.http.post(
                 f"{APP_URL}/api/relay/end", json={"sessionId": self.session_id, "seconds": seconds}, timeout=45
@@ -422,7 +671,10 @@ async def handler(websocket: WebSocket, context):
     await websocket.accept()
     async with httpx.AsyncClient(timeout=10, headers={"x-relay-secret": relay_secret()}) as http:
         try:
-            r = await http.post(f"{APP_URL}/api/relay/claim", json={"ticket": _ticket(websocket, context)})
+            # maxCallSeconds tells the app this relay renews Sonic streams, and how long a call
+            # it can run (an older relay doesn't say, and the app keeps its calls to 7 minutes).
+            r = await http.post(f"{APP_URL}/api/relay/claim",
+                                json={"ticket": _ticket(websocket, context), "maxCallSeconds": MAX_CALL_SECONDS})
         except Exception as e:
             log.warning("claim failed: %s", type(e).__name__)
             r = None

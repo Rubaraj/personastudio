@@ -1,7 +1,7 @@
 import { serviceClient } from "@/lib/backend";
 import { loadSessionForRelay, transcriptForRelay } from "@/lib/practice-server";
 import { scoreSession } from "@/lib/score-session";
-import { RELAY_MAX_CALL_SECONDS, fromRelay } from "@/lib/voice";
+import { OLD_RELAY_MAX_SECONDS, fromRelay } from "@/lib/voice";
 
 // POST /api/relay/end with {"sessionId", "seconds"}, from the voice relay only, once a call has
 // ended for any reason (hang-up, time, or a dropped connection). Records how long the call
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const session = await loadSessionForRelay(sessionId);
   if (!session || session.mode !== "voice") return Response.json({ ok: true, outcome: "gone" });
   // The relay ends the call at its limit; allow a few seconds for the goodbye to finish.
-  const limit = (session.callCapSeconds ?? RELAY_MAX_CALL_SECONDS) + 15;
+  const limit = (session.callCapSeconds ?? OLD_RELAY_MAX_SECONDS) + 15;
   const { error } = await db
     .from("practice_sessions")
     .update({ voice_seconds: Math.min(limit, 36000, Math.round(seconds)) })

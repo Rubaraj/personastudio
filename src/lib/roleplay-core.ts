@@ -68,6 +68,10 @@ ${
 }
 
 /** Said to the persona near the end of a voice call, so it wraps up the way a person would. */
+/** Sent to the persona when the voice model dropped the call's stream and the relay reopened it. */
+export const RESUME_CUE =
+  "[The line cut out for a moment and is back now. In character, pick up where the conversation left off.]";
+
 export const WRAP_UP_CUE =
   "[Only about 30 seconds of this call are left. In character, start wrapping up naturally: say what you will do next, or what you still need, and say goodbye. Don't mention time limits.]";
 

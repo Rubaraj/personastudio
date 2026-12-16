@@ -217,6 +217,13 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - So we split it into what the *customer* chooses and what the *platform* imposes. The admin now sets each persona's longest call, in any number of minutes, and daily voice use is a minute budget per employee and per company.
 - The platform limit gets an engineering fix, not a product rule: the relay will open a fresh Sonic stream mid-call and carry the conversation over, the pattern AWS itself recommends.
 - A minute budget beats a call count: one 60-minute call costs as much as twelve 5-minute ones. A call in progress holds its whole limit, so two calls at once can't overspend; when it ends, only its real length counts.
+
+**Changing the engine mid-flight.**
+- The relay now swaps Nova Sonic streams every 6 minutes. The trick is *when*: it waits for a quiet moment, when nobody is talking and nobody is waiting for an answer. Then the switch takes half a second and nobody hears it.
+- Nothing said may be lost. The new stream gets the conversation so far; words the employee is halfway through saying are replayed into it; audio that arrives during the switch is held and passed on.
+- One fix bought two. Sonic sometimes drops a stream early ("Invalid input request"); our Priya calls kept ending mid-sentence. The same switch code now reopens a dropped stream and the persona picks up where it left off.
+- Tests found the bugs before people did: fake streams caught a replay that would have sent the same words twice, and a scripted 5-minute call with a switch every minute proved every line arrived once and in order, including one real drop that recovered on its own.
+- Old and new parts must work together during a deploy: the relay tells the app how long a call it can run, and an old relay that says nothing keeps the old 7-minute limit.
 ---
 
 ## Tips for other builders (collected as we go)
