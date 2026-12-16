@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-16: Faster public pages, a proper 404 title, and tidy-ups
+- **Faster home and pricing pages:**
+  - **What:** Amplify's CDN (its worldwide cache) can now serve the home and pricing pages. Before, every visit went to our server, and a first visit after a quiet spell took about 1.6 seconds.
+  - **How:**
+    - The home page's "the demo isn't available" notice now reads the address bar in the browser, so the page itself is the same for everyone and is built ahead of time.
+    - The pricing page is built ahead of time with the plans in it, and rebuilt in the background at most every 5 minutes. A price change still shows at once: `scripts/pricing.mjs` clears the page's cache.
+  - **Safety net:** if a build can't reach the database (for example GitHub's test build), the pricing page shows "Our plans are being updated" and tries again a minute later.
+- **404 tab title:** the "page not found" page's browser tab now says "Page not found · PersonaStudio" instead of the full site title.
+- **README:** the security check count now says 93 out of 93.
+- **Skill proof:** `docs/agent-toolkit-proof.md` gains rows for security headers, CDN caching, diagnosing the phone echo from logs and the database, and the production release.
+
 ### 2026-12-16: The persona no longer hears itself on a phone speaker
 - **What happened:** on Android Chrome with the speaker on, the microphone picked up Emily's own voice. The AI took it for the employee. In a test call she heard her words read back ("why are you repeating me") and got angry at the employee for "mocking" her.
 - **Why:** browsers have echo cancelling, but Chrome only cancels sound that comes in through its video-call machinery (WebRTC). We played the persona's voice another way, so Chrome didn't know to take it out of the microphone. On a laptop it worked by luck (headphones, or the computer's own echo cancelling).

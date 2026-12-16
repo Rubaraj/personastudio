@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { connection } from "next/server";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -124,7 +123,6 @@ export default function PricingPage() {
 }
 
 async function Plans() {
-  await connection(); // load the plans when someone visits, never while building
   const plans = await getPricingPlans();
   if (!plans || plans.length === 0) {
     return (
