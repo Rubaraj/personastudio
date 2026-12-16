@@ -1,21 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { endPractice } from "@/app/practice-actions";
 import { EndPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { MessageBubble } from "@/components/transcript";
 import { Button } from "@/components/ui/button";
 import { VoiceWave } from "@/components/ui/loader";
+import { type VoiceOutput, createVoiceOutput } from "@/lib/echo-safe-output";
 import {
   type Microphone,
+  isPhoneLike,
   isSoftwareInput,
   listMicrophones,
   microphoneFor,
   microphoneProblem,
+  onHeadphonesChange,
   openMicrophone,
   rememberMicrophone,
   savedMicrophone,
+  setUsingHeadphones,
+  usingHeadphones,
 } from "@/lib/microphones";
 import type { ChatMessage } from "@/lib/practice";
 
@@ -29,7 +34,8 @@ type RelayEvent =
   | { type: "clear" }
   | { type: "ended"; reason: "time" | "hangup" | "error" }
   | { type: "error"; message: string }
-  | { type: "handover" };
+  | { type: "handover" }
+  | { type: "drop-caption"; text: string };
 
 /** How long a new connection may take to be ready before a handover is given up (and retried). */
 const HANDOVER_TIMEOUT_MS = 20_000;
@@ -38,6 +44,18 @@ const HOLD_MAX_CHUNKS = 300;
 
 const selectClass =
   "h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 sm:h-8 sm:max-w-sm md:text-sm dark:bg-input/30";
+
+/**
+ * The speaker guard (phones without headphones): while the persona's voice plays, and this
+ * long after, the microphone sends silence, so the persona can't hear itself from the speaker.
+ */
+const GUARD_TAIL_S = 0.3;
+/** ...unless the employee is clearly talking over it: louder than this (peak, 0..1)... */
+const BARGE_MIN_PEAK = 0.3;
+/** ...and this many times the echo heard so far... */
+const BARGE_RATIO = 2;
+/** ...for this many 100 ms chunks in a row. */
+const BARGE_CHUNKS = 3;
 
 /** Below this, a microphone is sending pure silence: almost always a software input. */
 const DEAD_SILENCE = 0.0005;
@@ -51,6 +69,23 @@ function clock(seconds: number) {
   const s = Math.max(0, Math.round(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+const squash = (t: string) => t.replace(/\s+/g, " ").trim();
+
+/** Takes back the employee caption the relay found to be the persona's own echo. */
+function dropCaption(lines: Line[], text: string): Line[] {
+  const t = squash(text);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].speaker !== "employee") continue;
+    const line = squash(lines[i].text);
+    if (line === t) return [...lines.slice(0, i), ...lines.slice(i + 1)];
+    if (line.endsWith(t)) return lines.map((l, j) => (j === i ? { ...l, text: squash(line.slice(0, -t.length)) } : l));
+    return lines;
+  }
+  return lines;
+}
+
+const noSubscription = () => () => {};
 
 /** Adds a caption, joining it to the last line when the same person is still talking. */
 function addCaption(lines: Line[], speaker: Line["speaker"], text: string): Line[] {
@@ -131,6 +166,13 @@ export function VoiceCall({
   const [finishing, startFinishing] = useTransition();
   // Set once the call has connected: from then on it can only end, never be joined again.
   const [callOver, setCallOver] = useState(alreadyStarted);
+  // Phones: the speaker guard is on unless the employee says they use headphones.
+  const phone = useSyncExternalStore(noSubscription, isPhoneLike, () => false);
+  const headphones = useSyncExternalStore(onHeadphonesChange, usingHeadphones, () => false);
+  const guardOn = useRef(false);
+  useEffect(() => {
+    guardOn.current = phone && !headphones;
+  }, [phone, headphones]);
 
   const ws = useRef<WebSocket | null>(null);
   // The next connection while a handover is under way, and the microphone audio held
@@ -141,7 +183,11 @@ export function VoiceCall({
   const worklet = useRef<AudioWorkletNode | null>(null);
   const source = useRef<MediaStreamAudioSourceNode | null>(null);
   const stream = useRef<MediaStream | null>(null);
+  const output = useRef<VoiceOutput | null>(null);
   const playing = useRef<Set<AudioBufferSourceNode>>(new Set());
+  // The speaker guard: the echo level heard so far, loud chunks in a row, and whether the
+  // employee has broken through (until the persona stops).
+  const guard = useRef({ floor: 0, loud: [] as ArrayBuffer[], open: false });
   const playAt = useRef(0);
   const mutedRef = useRef(false);
   const quietSince = useRef<number | null>(null);
@@ -179,6 +225,7 @@ export function VoiceCall({
       stream.current?.getTracks().forEach((t) => t.stop());
       ws.current?.close();
       nextWs.current?.close();
+      output.current?.close();
       void audio.current?.close().catch(() => {});
     };
   }, []);
@@ -205,6 +252,8 @@ export function VoiceCall({
     nextWs.current?.close();
     nextWs.current = null;
     held.current = null;
+    output.current?.close();
+    output.current = null;
     void audio.current?.close().catch(() => {});
     audio.current = null;
     quietSince.current = null;
@@ -213,17 +262,53 @@ export function VoiceCall({
     setTesting(false);
   }
 
+  /**
+   * The speaker guard: what to send for this chunk on a phone speaker. Silence while the
+   * persona's voice plays, unless the employee is clearly talking over it; then the loud
+   * chunks so far are sent too, so their first words aren't lost.
+   */
+  function guarded(pcm: ArrayBuffer, peak: number): ArrayBuffer[] {
+    const ctx = audio.current;
+    const g = guard.current;
+    const personaAudible = ctx !== null && playAt.current > 0 && ctx.currentTime < playAt.current + GUARD_TAIL_S;
+    if (!personaAudible) {
+      g.open = false;
+      g.loud = [];
+      return [pcm];
+    }
+    if (g.open) return [pcm];
+    if (peak > Math.max(BARGE_MIN_PEAK, g.floor * BARGE_RATIO)) {
+      g.loud.push(pcm);
+      if (g.loud.length >= BARGE_CHUNKS) {
+        g.open = true;
+        const through = g.loud;
+        g.loud = [];
+        return through;
+      }
+    } else {
+      g.loud = [];
+      g.floor = g.floor * 0.9 + peak * 0.1;
+    }
+    return [new ArrayBuffer(pcm.byteLength)];
+  }
+
   /** Every 100 ms of microphone audio: send it to the call (if one is open) and update the meter. */
   function onMicChunk({ pcm, level: peak }: MicChunk) {
     const socket = ws.current;
     // Muted: keep sending silence, so the call stays open and the persona waits.
-    const chunk = mutedRef.current ? new ArrayBuffer(pcm.byteLength) : pcm;
-    if (held.current && held.current.length < HOLD_MAX_CHUNKS) {
-      // A handover is under way: hold what's said for the connection that carries on, and
-      // send the old one silence, so it doesn't start a reply it can't finish.
-      held.current.push(chunk);
-      if (socket?.readyState === WebSocket.OPEN) socket.send(new ArrayBuffer(pcm.byteLength));
-    } else if (socket?.readyState === WebSocket.OPEN) socket.send(chunk);
+    const chunks = mutedRef.current
+      ? [new ArrayBuffer(pcm.byteLength)]
+      : guardOn.current
+        ? guarded(pcm, peak)
+        : [pcm];
+    for (const chunk of chunks) {
+      if (held.current && held.current.length < HOLD_MAX_CHUNKS) {
+        // A handover is under way: hold what's said for the connection that carries on, and
+        // send the old one silence, so it doesn't start a reply it can't finish.
+        held.current.push(chunk);
+        if (socket?.readyState === WebSocket.OPEN) socket.send(new ArrayBuffer(chunk.byteLength));
+      } else if (socket?.readyState === WebSocket.OPEN) socket.send(chunk);
+    }
     setLevel(mutedRef.current ? 0 : peak);
     const now = Date.now();
     if (peak > DEAD_SILENCE) {
@@ -258,6 +343,8 @@ export function VoiceCall({
     node.connect(silence).connect(ctx.destination);
     node.port.onmessage = (m: MessageEvent<MicChunk>) => onMicChunk(m.data);
     worklet.current = node;
+    // The persona's voice plays where the echo cancelling can take it out of the microphone.
+    output.current = await createVoiceOutput(ctx);
     return true;
   }
 
@@ -349,7 +436,7 @@ export function VoiceCall({
     for (let i = 0; i < samples.length; i++) data[i] = samples[i] / 0x8000;
     const node = ctx.createBufferSource();
     node.buffer = buffer;
-    node.connect(ctx.destination);
+    node.connect(output.current?.node ?? ctx.destination);
     const at = Math.max(ctx.currentTime + 0.03, playAt.current);
     node.start(at);
     playAt.current = at + buffer.duration;
@@ -379,6 +466,8 @@ export function VoiceCall({
       setPhase("live");
     } else if (event.type === "caption") {
       setLines((l) => addCaption(l, event.speaker, event.text));
+    } else if (event.type === "drop-caption") {
+      setLines((l) => dropCaption(l, event.text));
     } else if (event.type === "clear") {
       stopPlayback();
     } else if (event.type === "ended") {
@@ -504,6 +593,7 @@ export function VoiceCall({
         try {
           const e2 = JSON.parse(m2.data) as RelayEvent;
           if (e2.type === "caption") setLines((l) => addCaption(l, e2.speaker, e2.text));
+          else if (e2.type === "drop-caption") setLines((l) => dropCaption(l, e2.text));
         } catch {}
       };
       if (old.readyState === WebSocket.OPEN) old.send(JSON.stringify({ type: "handover-done" }));
@@ -677,6 +767,26 @@ export function VoiceCall({
             ) : null}
           </div>
           {micOpen ? <LevelMeter level={level} /> : null}
+          {phone ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-primary"
+                checked={headphones}
+                onChange={(e) => setUsingHeadphones(e.target.checked)}
+              />
+              <span>
+                I&apos;m using headphones
+                <span className="block text-muted-foreground">
+                  {headphones
+                    ? "You can talk over " + personaName + " at any time."
+                    : "On speaker, your microphone pauses while " +
+                      personaName +
+                      " talks, so they don't hear themselves. Speak up firmly to interrupt."}
+                </span>
+              </span>
+            </label>
+          ) : null}
           {micOpen && silent ? (
             <p role="alert" className="text-sm text-destructive">
               This microphone is sending no sound at all, so {personaName} can&apos;t hear you. It may be a software

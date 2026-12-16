@@ -95,3 +95,41 @@ export function microphoneProblem(e: unknown) {
   }
   return "We couldn't find a microphone. Plug one in (or check your headset), then try again.";
 }
+
+// -- headphones (phones only) -----------------------------------------------------------
+
+const HEADPHONES_KEY = "personastudio.headphones";
+const headphoneListeners = new Set<() => void>();
+
+/** Phones and tablets: a touch screen and no mouse. Their speaker sits next to the microphone. */
+export function isPhoneLike() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: coarse)").matches &&
+    !window.matchMedia("(any-pointer: fine)").matches
+  );
+}
+
+/** Whether the employee said they use headphones on this device (then interrupting is allowed). */
+export function usingHeadphones() {
+  try {
+    return localStorage.getItem(HEADPHONES_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setUsingHeadphones(on: boolean) {
+  try {
+    if (on) localStorage.setItem(HEADPHONES_KEY, "1");
+    else localStorage.removeItem(HEADPHONES_KEY);
+  } catch {
+    // Private browsing: the choice lasts until the page is closed.
+  }
+  headphoneListeners.forEach((l) => l());
+}
+
+export function onHeadphonesChange(listener: () => void) {
+  headphoneListeners.add(listener);
+  return () => headphoneListeners.delete(listener);
+}

@@ -8,6 +8,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-16: The persona no longer hears itself on a phone speaker
+- **What happened:** on Android Chrome with the speaker on, the microphone picked up Emily's own voice. The AI took it for the employee. In a test call she heard her words read back ("why are you repeating me") and got angry at the employee for "mocking" her.
+- **Why:** browsers have echo cancelling, but Chrome only cancels sound that comes in through its video-call machinery (WebRTC). We played the persona's voice another way, so Chrome didn't know to take it out of the microphone. On a laptop it worked by luck (headphones, or the computer's own echo cancelling).
+- **The fix, in three layers:**
+  1. **Chrome now plays the persona's voice through its call machinery.** The audio goes through a WebRTC connection inside the page itself (nothing leaves the device) into a hidden audio player, so Chrome's echo cancelling removes it from the microphone. Safari and Firefox already did this. If it can't be set up, the voice plays the old way. (`src/lib/echo-safe-output.ts`)
+  2. **Speaker guard on phones.** While the persona talks, the phone's microphone sends silence, unless the employee speaks up firmly over her (louder than the echo, for a third of a second), so interrupting still works. A new "I'm using headphones" switch on phones turns the guard off, and it's remembered on the device.
+  3. **Echoes stay out of the score.** If an employee line is mostly the persona's recent words in the same order, and it was spoken while her voice was playing, the relay doesn't save it, and takes its caption back off the screen. A read-back after she finished ("so your order number is…") is kept. Log line: `echo dropped: N words`.
+- **Checked:**
+  - 9 new relay tests: exact and partial echoes, a real reply that shares words, short answers, timing. All 52 pass.
+  - A real local call in Chrome: both connections came up, Emily's voice played through them (about 34 ms of added delay), and hanging up closed everything.
+  - Still to do: your Android test on preview.
+
 ### 2026-12-16: Security headers
 - **What:** every page now tells the browser four extra safety rules:
   - **Content Security Policy:** the page may only load from our own site, and may only connect to our site, the voice relay on AWS and our sign-in backend (for "Continue with GitHub"). A script slipped into a page couldn't send data anywhere else;
