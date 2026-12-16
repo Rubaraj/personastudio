@@ -218,6 +218,15 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The platform limit gets an engineering fix, not a product rule: the relay will open a fresh Sonic stream mid-call and carry the conversation over, the pattern AWS itself recommends.
 - A minute budget beats a call count: one 60-minute call costs as much as twelve 5-minute ones. A call in progress holds its whole limit, so two calls at once can't overspend; when it ends, only its real length counts.
 
+**The persona that heard itself.**
+- **The bug:** the first phone test on speaker went wrong in a memorable way. Emily said "Why are you repeating me?", the phone's microphone heard it, and the AI took it as the employee saying it. So Emily heard her own words "read back" and accused the trainee of mocking her.
+- **The cause:** Chrome's echo cancelling only knows about sound from its own video-call machinery (WebRTC). Our persona's voice came in another way, so Chrome didn't subtract it. Laptops hid the problem: headphones, or the computer's own echo cancelling.
+- **The fix, in three layers:**
+  - route the persona's voice through a WebRTC connection that never leaves the page, so Chrome cancels it;
+  - on phones, pause the microphone while the persona talks, unless the trainee clearly talks over her;
+  - in the relay, drop any "employee" line that is just the persona's own words, spoken over her, so an echo can never cost anyone points.
+- **The lesson:** test voice apps on a phone speaker early. It's the hardest place for echo, and the way most people will first try it.
+
 **Handing over a live call.**
 - Two different AWS limits stood between us and long calls: the voice model's stream (about 8 minutes) and the relay's connection (60 minutes at most). Each got the same trick at a different layer: open the new one *before* the old one closes, carry the conversation over, then let go.
 - The browser does the second one, because it holds the connection: it opens a new link alongside, waits until it's ready, then moves the microphone across. If anything fails, it stays where it was and tries again later.

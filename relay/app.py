@@ -20,6 +20,7 @@ import base64
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from collections import deque
@@ -90,6 +91,12 @@ HISTORY_MESSAGE_CHARS = 1_000
 HISTORY_CHARS = 20_000
 HISTORY_OPENS = "(The call connects.)"
 HISTORY_CONTINUES = "(The call continues.)"
+# On a phone speaker the microphone can pick up the persona's own voice. An employee line
+# spoken while the persona's audio was playing, and mostly made of the persona's recent words
+# in the same order, is that echo: it's kept out of the transcript (and so the score).
+ECHO_WINDOW = 20  # seconds of the persona's recent lines an echo is compared with
+ECHO_MIN_WORDS = 3  # shorter lines ("yes", "okay sure") are never treated as echoes
+ECHO_SHARE = 0.7  # this share of the line's words, in order, among the persona's words
 RESUME_CUE = ("[The line cut out for a moment and is back now. In character, pick up where the "
               "conversation left off.]")
 
@@ -149,6 +156,29 @@ def mic_level(pcm: bytes) -> float:
     """How loud a microphone frame is: the mean absolute sample (16-bit), from every 4th sample."""
     samples = memoryview(pcm).cast("h")[::4]
     return sum(abs(x) for x in samples) / max(1, len(samples))
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9']+", text.lower())
+
+
+def is_echo(text: str, persona_recent: list[str]) -> bool:
+    """True if an employee line is mostly the persona's recent words, in the same order."""
+    said = _words(text)
+    if len(said) < ECHO_MIN_WORDS:
+        return False
+    heard = _words(" ".join(persona_recent))
+    if not heard:
+        return False
+    # Longest common subsequence of words (the lines are short: at most a few hundred words).
+    row = [0] * (len(heard) + 1)
+    for w in said:
+        prev_diag = 0
+        for j, h in enumerate(heard, 1):
+            keep = row[j]
+            row[j] = prev_diag + 1 if w == h else max(row[j], row[j - 1])
+            prev_diag = keep
+    return row[-1] >= ECHO_SHARE * len(said)
 
 
 def build_history(lines: list[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -339,6 +369,11 @@ class Call:
         self.handover_asked_at = 0.0
         self.handover_failed_at = 0.0
         self.handed_over = False
+        # Echo on a phone speaker: see is_echo().
+        self.persona_said: deque[tuple[float, str]] = deque(maxlen=20)  # (when, line)
+        self.loud_while_playing_at = 0.0  # the microphone was loud while the persona's audio played
+        self.employee_line_at = 0.0  # when the last employee line was finished
+        self.background: set[asyncio.Task] = set()
 
     # -- browser --------------------------------------------------------------------------
 
@@ -468,11 +503,35 @@ class Call:
     def flush(self):
         if self.buffer_speaker and self.buffer:
             text = " ".join(self.buffer)
+            now = time.monotonic()
             if self.buffer_speaker == "persona" and self.guard.check(text):
                 text = self.claim["deflection"]
-            self.lines.put_nowait((self.buffer_speaker, text))
-            self.transcript.append((self.buffer_speaker, text))
+            if self.buffer_speaker == "persona":
+                self.persona_said.append((now, text))
+            if self.buffer_speaker == "employee" and self.echoed(text):
+                # The microphone heard the persona: not the employee's words. Kept out of the
+                # transcript, the history and the score; the caption is taken back.
+                log.info("echo dropped: %s words", len(_words(text)))
+                self.notify({"type": "drop-caption", "text": text})
+            else:
+                self.lines.put_nowait((self.buffer_speaker, text))
+                self.transcript.append((self.buffer_speaker, text))
+            if self.buffer_speaker == "employee":
+                self.employee_line_at = now
         self.buffer_speaker, self.buffer = None, []
+
+    def echoed(self, text: str) -> bool:
+        """Was this employee line the persona's own voice, picked up by the microphone?"""
+        if self.loud_while_playing_at <= self.employee_line_at:
+            return False  # nothing was said over the persona's audio since the last line
+        since = time.monotonic() - ECHO_WINDOW
+        return is_echo(text, [t for when, t in self.persona_said if when >= since])
+
+    def notify(self, message: dict):
+        """Sends the browser a message from code that can't wait for it."""
+        task = asyncio.get_running_loop().create_task(self.to_browser(message))
+        self.background.add(task)
+        task.add_done_callback(self.background.discard)
 
     async def saver(self):
         """Posts finished lines to the app, one at a time, in order."""
@@ -600,6 +659,8 @@ class Call:
     async def mic(self, pcm: bytes):
         if mic_level(pcm) > LOUD:
             self.mic_loud_at = time.monotonic()
+            if self.mic_loud_at < self.play_end:
+                self.loud_while_playing_at = self.mic_loud_at
             if not self.pending:
                 self.pending.extend(self.preroll)  # keep the start of the word
                 self.pending_bytes = sum(len(f) for f in self.pending)
