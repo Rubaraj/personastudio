@@ -14,12 +14,21 @@ import { hasSecretHeader } from "@/lib/secret-header";
 // through the browser.
 
 /**
- * The longest any call lasts for now. Nova Sonic closes its stream after about 8 minutes, and
- * until the relay renews that stream mid-call, calls stop at 7. The persona's own limit and
- * the daily minutes apply within this. The relay asks the persona to wrap up 30 seconds
- * before the end.
+ * The longest call an older relay can run. Nova Sonic closes its stream after about 8
+ * minutes; a relay that renews the stream mid-call says how long a call it can run when it
+ * claims the call (`maxCallSeconds`), and one that doesn't is kept to 7 minutes. The relay
+ * asks the persona to wrap up 30 seconds before the end.
  */
-export const RELAY_MAX_CALL_SECONDS = 420;
+export const OLD_RELAY_MAX_SECONDS = 420;
+/** The most any relay may claim: 10 hours, the most a persona allows. */
+const RELAY_MAX_SECONDS_LIMIT = 36000;
+
+/** How long a call the relay can run, from what it sent with its claim. */
+export function relayMaxSeconds(claimed: unknown) {
+  return typeof claimed === "number" && Number.isFinite(claimed)
+    ? Math.max(60, Math.min(RELAY_MAX_SECONDS_LIMIT, Math.floor(claimed)))
+    : OLD_RELAY_MAX_SECONDS;
+}
 /** A call needs at least this much of today's voice minutes left to start. */
 export const MIN_CALL_SECONDS = 60;
 /**
@@ -131,7 +140,7 @@ export async function liveVoiceCalls() {
   ]);
   if (connected.error || connecting.error) throw new Error("Could not count live calls");
   const live = (connected.data ?? []).filter((c) => {
-    const ends = new Date(c.relay_started_at ?? 0).getTime() + ((c.call_cap_seconds ?? RELAY_MAX_CALL_SECONDS) + 120) * 1000;
+    const ends = new Date(c.relay_started_at ?? 0).getTime() + ((c.call_cap_seconds ?? OLD_RELAY_MAX_SECONDS) + 120) * 1000;
     return ends > now;
   }).length;
   return live + (connecting.count ?? 0);
@@ -145,14 +154,17 @@ export async function voiceSecondsLeftToday(userId: string) {
 }
 
 /** A call's limit in seconds: the persona's limit, within today's minutes and the relay's limit. */
-export function callCapSeconds(callMinutes: number, secondsLeftToday: number) {
-  return Math.max(0, Math.min(callMinutes * 60, secondsLeftToday, RELAY_MAX_CALL_SECONDS));
+export function callCapSeconds(callMinutes: number, secondsLeftToday: number, relayMax = RELAY_MAX_SECONDS_LIMIT) {
+  return Math.max(0, Math.min(callMinutes * 60, secondsLeftToday, relayMax));
 }
 
-/** A persona's longest call in words ("10 minutes"), within the relay's limit. */
+/** A persona's longest call in words ("10 minutes", "1 hour 30 minutes"). */
 export function callMinutesText(callMinutes: number) {
-  const minutes = Math.floor(callCapSeconds(callMinutes, Number.POSITIVE_INFINITY) / 60);
-  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+  const hours = Math.floor(callMinutes / 60);
+  const minutes = callMinutes % 60;
+  const h = hours ? `${hours} hour${hours === 1 ? "" : "s"}` : "";
+  const m = minutes ? `${minutes} minute${minutes === 1 ? "" : "s"}` : "";
+  return [h, m].filter(Boolean).join(" ") || "1 minute";
 }
 
 /** Seconds of the call already used (0 before the relay connects). */

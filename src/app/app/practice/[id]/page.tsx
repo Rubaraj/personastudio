@@ -18,7 +18,7 @@ import { formatWhen } from "@/lib/practice";
 import { isShortPractice } from "@/lib/scoring-core";
 import { loadPersonaForPractice } from "@/lib/practice-server";
 import {
-  RELAY_MAX_CALL_SECONDS,
+  OLD_RELAY_MAX_SECONDS,
   callCapSeconds,
   secondsUsed,
   voiceConfigured,
@@ -59,7 +59,7 @@ async function PracticeView({
   let callSecondsLeft = 0;
   if (session.mode === "voice" && session.status === "active" && isOwner) {
     callSecondsLeft = session.relayStartedAt
-      ? Math.max(0, (session.callCapSeconds ?? RELAY_MAX_CALL_SECONDS) - secondsUsed(session.relayStartedAt))
+      ? Math.max(0, (session.callCapSeconds ?? OLD_RELAY_MAX_SECONDS) - secondsUsed(session.relayStartedAt))
       : callCapSeconds(persona?.callMinutes ?? 0, await voiceSecondsLeftToday(user.id));
   }
   const notice = noticeFor(query.notice);

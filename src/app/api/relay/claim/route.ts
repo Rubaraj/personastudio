@@ -1,11 +1,12 @@
 import { serviceClient } from "@/lib/backend";
 import { loadPersonaForPractice, loadSessionForRelay, transcriptForRelay } from "@/lib/practice-server";
-import { DEFLECTION, WRAP_UP_CUE, openingCue, systemPrompt } from "@/lib/roleplay-core";
+import { DEFLECTION, RESUME_CUE, WRAP_UP_CUE, openingCue, systemPrompt } from "@/lib/roleplay-core";
 import {
   MIN_CALL_SECONDS,
   TURN_TAKING,
   callCapSeconds,
   fromRelay,
+  relayMaxSeconds,
   redeemTicket,
   voiceSecondsLeftToday,
 } from "@/lib/voice";
@@ -20,7 +21,7 @@ function refuse(status: number, error: string) {
 
 export async function POST(request: Request) {
   if (!fromRelay(request)) return refuse(401, "not the relay");
-  const body = (await request.json().catch(() => ({}))) as { ticket?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { ticket?: unknown; maxCallSeconds?: unknown };
   const sessionId = await redeemTicket(typeof body.ticket === "string" ? body.ticket : "");
   if (!sessionId) return refuse(403, "ticket invalid, used or expired");
 
@@ -30,7 +31,13 @@ export async function POST(request: Request) {
   if (!persona) return refuse(409, "persona gone");
 
   // The call's limit, fixed now: the persona's limit, within the minutes left today.
-  const capSeconds = callCapSeconds(persona.callMinutes, await voiceSecondsLeftToday(session.employeeId));
+  // ...and within what the relay can run (it renews Nova Sonic's stream mid-call; an older
+  // relay that can't is kept to 7 minutes).
+  const capSeconds = callCapSeconds(
+    persona.callMinutes,
+    await voiceSecondsLeftToday(session.employeeId),
+    relayMaxSeconds(body.maxCallSeconds),
+  );
   if (capSeconds < MIN_CALL_SECONDS) return refuse(409, "no voice minutes left today");
   // One session is one call: the first connection starts the clock, and there is no second.
   const { data: started } = await serviceClient()
@@ -53,6 +60,7 @@ export async function POST(request: Request) {
     history: history.map((m) => ({ speaker: m.speaker, text: m.text })),
     secondsLeft: capSeconds,
     wrapUpCue: WRAP_UP_CUE,
+    resumeCue: RESUME_CUE,
     deflection: DEFLECTION,
     guard: { personaName: persona.personaName, instructions: persona.instructions },
   });
