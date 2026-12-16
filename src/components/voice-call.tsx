@@ -28,13 +28,24 @@ type RelayEvent =
   | { type: "caption"; speaker: Line["speaker"]; text: string }
   | { type: "clear" }
   | { type: "ended"; reason: "time" | "hangup" | "error" }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "handover" };
+
+/** How long a new connection may take to be ready before a handover is given up (and retried). */
+const HANDOVER_TIMEOUT_MS = 20_000;
+/** Microphone audio held during a handover: at most 30 seconds (100 ms chunks). */
+const HOLD_MAX_CHUNKS = 300;
 
 const selectClass =
   "h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 sm:h-8 sm:max-w-sm md:text-sm dark:bg-input/30";
 
 /** Below this, a microphone is sending pure silence: almost always a software input. */
 const DEAD_SILENCE = 0.0005;
+
+/** When the call ends, as a time: seconds left from now. */
+function deadlineIn(seconds: number) {
+  return Date.now() + seconds * 1000;
+}
 
 function clock(seconds: number) {
   const s = Math.max(0, Math.round(seconds));
@@ -77,6 +88,12 @@ function LevelMeter({ level }: { level: number }) {
  * software input that records only silence. One session is one call: hanging up (or the
  * time running out) scores it, or clears it away if nothing was said. A dropped call can't
  * be rejoined; the employee gets the score for what they said, or starts a new call.
+ *
+ * A long call runs over several connections: AWS ends a relay connection after 60 minutes
+ * (or the relay's own session limit), so before then the relay asks for a handover. This
+ * page opens a new connection alongside, and once it's ready moves the microphone to it and
+ * lets the old one go. The persona carries on from the transcript; the employee doesn't
+ * notice.
  */
 export function VoiceCall({
   sessionId,
@@ -116,6 +133,10 @@ export function VoiceCall({
   const [callOver, setCallOver] = useState(alreadyStarted);
 
   const ws = useRef<WebSocket | null>(null);
+  // The next connection while a handover is under way, and the microphone audio held
+  // meanwhile (it goes to whichever connection carries the call on, so no words are lost).
+  const nextWs = useRef<WebSocket | null>(null);
+  const held = useRef<ArrayBuffer[] | null>(null);
   const audio = useRef<AudioContext | null>(null);
   const worklet = useRef<AudioWorkletNode | null>(null);
   const source = useRef<MediaStreamAudioSourceNode | null>(null);
@@ -157,6 +178,7 @@ export function VoiceCall({
       }
       stream.current?.getTracks().forEach((t) => t.stop());
       ws.current?.close();
+      nextWs.current?.close();
       void audio.current?.close().catch(() => {});
     };
   }, []);
@@ -180,6 +202,9 @@ export function VoiceCall({
     worklet.current = null;
     if (ws.current && ws.current.readyState <= WebSocket.OPEN) ws.current.close();
     ws.current = null;
+    nextWs.current?.close();
+    nextWs.current = null;
+    held.current = null;
     void audio.current?.close().catch(() => {});
     audio.current = null;
     quietSince.current = null;
@@ -192,7 +217,13 @@ export function VoiceCall({
   function onMicChunk({ pcm, level: peak }: MicChunk) {
     const socket = ws.current;
     // Muted: keep sending silence, so the call stays open and the persona waits.
-    if (socket?.readyState === WebSocket.OPEN) socket.send(mutedRef.current ? new ArrayBuffer(pcm.byteLength) : pcm);
+    const chunk = mutedRef.current ? new ArrayBuffer(pcm.byteLength) : pcm;
+    if (held.current && held.current.length < HOLD_MAX_CHUNKS) {
+      // A handover is under way: hold what's said for the connection that carries on, and
+      // send the old one silence, so it doesn't start a reply it can't finish.
+      held.current.push(chunk);
+      if (socket?.readyState === WebSocket.OPEN) socket.send(new ArrayBuffer(pcm.byteLength));
+    } else if (socket?.readyState === WebSocket.OPEN) socket.send(chunk);
     setLevel(mutedRef.current ? 0 : peak);
     const now = Date.now();
     if (peak > DEAD_SILENCE) {
@@ -343,7 +374,7 @@ export function VoiceCall({
   function onRelay(event: RelayEvent) {
     if (event.type === "ready") {
       setCallOver(true);
-      deadline.current = Date.now() + event.secondsLeft * 1000;
+      deadline.current = deadlineIn(event.secondsLeft);
       setSecondsLeft(event.secondsLeft);
       setPhase("live");
     } else if (event.type === "caption") {
@@ -369,7 +400,114 @@ export function VoiceCall({
       setProblem(event.message);
       setPhase("failed");
       stopEverything();
+    } else if (event.type === "handover") {
+      void handOver();
     }
+  }
+
+  /** Makes this the call's connection: its events drive the call, and a drop ends it. */
+  function listen(socket: WebSocket) {
+    socket.onmessage = (m) => {
+      if (typeof m.data === "string") {
+        try {
+          onRelay(JSON.parse(m.data) as RelayEvent);
+        } catch {}
+      } else {
+        play(m.data as ArrayBuffer);
+      }
+    };
+    socket.onclose = () => {
+      if (ws.current !== socket) return;
+      const p = phaseRef.current;
+      if (p !== "connecting" && p !== "live") return;
+      setProblem(p === "connecting" ? "We couldn't connect the call. Please try again in a moment." : "The call dropped.");
+      setPhase("failed");
+      stopEverything();
+    };
+  }
+
+  /**
+   * Moves the call to a new connection, when the relay asks. The old connection carries the
+   * call until the new one is ready; if anything goes wrong, the call stays on the old one
+   * and the relay asks again later.
+   */
+  async function handOver() {
+    const old = ws.current;
+    if (!old || nextWs.current || held.current || phaseRef.current !== "live") return;
+    held.current = [];
+    // Sends the held audio to the connection that carries the call on.
+    const release = (socket: WebSocket) => {
+      for (const chunk of held.current ?? []) if (socket.readyState === WebSocket.OPEN) socket.send(chunk);
+      held.current = null;
+    };
+    const giveUp = () => {
+      release(old);
+      if (old.readyState === WebSocket.OPEN) old.send(JSON.stringify({ type: "handover-failed" }));
+    };
+    let url: string;
+    try {
+      const r = await fetch(`/api/practice/${sessionId}/voice-link`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ continue: true }),
+      });
+      const body = (await r.json().catch(() => ({}))) as { url?: string };
+      if (!r.ok || !body.url) throw new Error("no link");
+      url = body.url;
+    } catch {
+      giveUp();
+      return;
+    }
+    if (ws.current !== old || phaseRef.current !== "live") {
+      held.current = null;
+      return;
+    }
+
+    const next = new WebSocket(url);
+    next.binaryType = "arraybuffer";
+    nextWs.current = next;
+    let settled = false;
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (nextWs.current === next) nextWs.current = null;
+      next.onclose = null;
+      next.close();
+      giveUp();
+    };
+    const timer = setTimeout(fail, HANDOVER_TIMEOUT_MS);
+    next.onclose = fail;
+    next.onmessage = (m) => {
+      if (typeof m.data !== "string") return; // nothing plays before the switch
+      let event: RelayEvent;
+      try {
+        event = JSON.parse(m.data) as RelayEvent;
+      } catch {
+        return;
+      }
+      if (event.type === "error") return fail();
+      if (event.type !== "ready" || settled || ws.current !== old) return;
+      // The new connection is ready: the microphone moves to it now (onMicChunk sends to
+      // ws.current), and the old one is let go. Audio already received keeps playing.
+      settled = true;
+      clearTimeout(timer);
+      nextWs.current = null;
+      release(next);
+      ws.current = next;
+      deadline.current = deadlineIn(event.secondsLeft);
+      listen(next);
+      // The old connection may still send the end of a line or of the persona's audio.
+      old.onclose = null;
+      old.onmessage = (m2) => {
+        if (typeof m2.data !== "string") return play(m2.data as ArrayBuffer);
+        try {
+          const e2 = JSON.parse(m2.data) as RelayEvent;
+          if (e2.type === "caption") setLines((l) => addCaption(l, e2.speaker, e2.text));
+        } catch {}
+      };
+      if (old.readyState === WebSocket.OPEN) old.send(JSON.stringify({ type: "handover-done" }));
+    };
   }
 
   async function start() {
@@ -403,25 +541,21 @@ export function VoiceCall({
     const socket = new WebSocket(url);
     socket.binaryType = "arraybuffer";
     ws.current = socket;
-    socket.onmessage = (m) => {
-      if (typeof m.data === "string") {
-        try {
-          onRelay(JSON.parse(m.data) as RelayEvent);
-        } catch {}
-      } else {
-        play(m.data as ArrayBuffer);
-      }
-    };
-    socket.onclose = () => {
-      const p = phaseRef.current;
-      if (p !== "connecting" && p !== "live") return;
-      setProblem(p === "connecting" ? "We couldn't connect the call. Please try again in a moment." : "The call dropped.");
-      setPhase("failed");
-      stopEverything();
-    };
+    listen(socket);
   }
 
   function hangUp() {
+    // A handover under way is dropped: the call ends on the connection it's on.
+    if (nextWs.current) {
+      const next = nextWs.current;
+      nextWs.current = null;
+      next.onclose = null;
+      next.close();
+    }
+    if (held.current && ws.current?.readyState === WebSocket.OPEN) {
+      for (const chunk of held.current) ws.current.send(chunk);
+    }
+    held.current = null;
     if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify({ type: "end" }));
     else {
       stopEverything();
@@ -472,7 +606,7 @@ export function VoiceCall({
             </p>
             {over || phase === "ended" ? null : (
               <p className="text-sm text-muted-foreground" aria-live="off">
-                {clock(timeLeft)} left of 7:00
+                {clock(timeLeft)} left
               </p>
             )}
           </div>

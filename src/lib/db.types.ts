@@ -345,6 +345,8 @@ export type Database = {
           id: string
           mode: string
           persona_id: string
+          relay_leg_at: string | null
+          relay_legs: number
           relay_started_at: string | null
           replies: number
           started_at: string
@@ -359,6 +361,8 @@ export type Database = {
           id?: string
           mode?: string
           persona_id: string
+          relay_leg_at?: string | null
+          relay_legs?: number
           relay_started_at?: string | null
           replies?: number
           started_at?: string
@@ -373,6 +377,8 @@ export type Database = {
           id?: string
           mode?: string
           persona_id?: string
+          relay_leg_at?: string | null
+          relay_legs?: number
           relay_started_at?: string | null
           replies?: number
           started_at?: string
@@ -503,18 +509,21 @@ export type Database = {
       }
       voice_tickets: {
         Row: {
+          continuation: boolean
           expires_at: string
           session_id: string
           ticket_hash: string
           used_at: string | null
         }
         Insert: {
+          continuation?: boolean
           expires_at: string
           session_id: string
           ticket_hash: string
           used_at?: string | null
         }
         Update: {
+          continuation?: boolean
           expires_at?: string
           session_id?: string
           ticket_hash?: string
@@ -560,6 +569,20 @@ export type Database = {
               p_persona_role: string
               p_rubric: Json
               p_title: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_briefing: string
+              p_difficulty: string
+              p_id: string
+              p_instructions: string
+              p_persona_name: string
+              p_persona_role: string
+              p_rubric: Json
+              p_title: string
+              p_voice: string
             }
             Returns: string
           }

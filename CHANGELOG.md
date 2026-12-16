@@ -8,6 +8,21 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-16: Voice calls of any length: the call moves to a new connection before AWS cuts it
+- **What:** AWS ends a connection to the voice relay after at most 60 minutes (and sooner: at the relay session's own limit, 15 minutes today). A longer call now moves to a fresh connection before that, without the employee noticing:
+  - at a quiet moment, the relay saves every line and asks the browser to **hand over**;
+  - the browser opens a new connection alongside the old one. While it gets ready (a second or two), anything the employee says is held, then passed to the new connection, so no words are lost;
+  - the new connection picks up from the transcript so far (no new greeting), with the same time limit and the same clock; the old one steps aside without ending the call;
+  - if anything goes wrong, the call simply stays on the old connection, and the relay asks again a minute later.
+- **So the only limits on a call's length are the persona's setting and the day's voice minutes.** For an app and relay that both support it; an older relay keeps the 7-minute limit.
+- **Safety:** only the call's own employee can get a link to continue it, only while the call is in progress, at most every 2 minutes, and at most one connection per 10 minutes of the call (plus two), so a call can't be split into many connections at once.
+- **Also fixed:** the call screen said "left of 7:00" whatever the real limit was. It now just says how much time is left.
+- **Where:** `src/components/voice-call.tsx` (the handover), `relay/app.py` (`handoverer`), `src/app/api/practice/[id]/voice-link/route.ts` and `src/app/api/relay/claim/route.ts` (continuation links), `migrations/20261216044216_voice_handover.sql`.
+- **Checked:**
+  - 8 new relay tests (43 in total): the relay asks only at a quiet moment and only after every line is saved, a failed handover is tried again later, the old connection doesn't end or score the call, an older app is never asked, a later connection reports the whole call's length;
+  - the scripted long-call test, now 7 minutes with a new connection every 2.5 minutes: two handovers, all 39 lines saved once and in order, every line answered, one end, 425 seconds recorded, scored. Its first run found a real gap (words said just as the handover started could go unanswered), which led to holding the audio during the switch;
+  - 93 of 93 security checks, including a new one: an employee can't reset their call's connection count.
+
 ### 2026-12-15: A picture when our link is shared, and a friendly "page not found"
 - **What:**
   - **Link preview card.** When someone shares our link on LinkedIn, Discord, Slack or Builder Center, it now shows a card: a 1200x630 picture with the name, the tagline "Rehearse the hard talks. Own the real ones." and the web address, plus a title and description. Before, it showed plain text.

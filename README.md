@@ -50,7 +50,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 
 ## Security checks
 
-- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **92 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans and who may set a persona's call length. **92 out of 92 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
+- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **93 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans and who may set a persona's call length. **92 out of 92 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
 - Transcripts and scorecards are written only by the server. The browser sends just the employee's own words, and nobody, not even the employee, can write those tables through the database API.
 - A persona's hidden instructions live in their own table that only the company's admins can read, so employees can't find them by calling the API themselves.
 - Sign-in sessions live in an HTTP-only cookie, which page scripts can't read, for both email and GitHub sign-in.
@@ -63,7 +63,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Test | What it proves |
 |---|---|
 | Lint, type check and a production build | The app builds and the code is consistent |
-| Security checks (`scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **92** company-wall checks above. No AWS access and no real data |
+| Security checks (`scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **93** company-wall checks above. No AWS access and no real data |
 | Leak-guard rules (`scripts/leak-guard-cases.mjs`, and the relay's Python copy) | The text chat's guard and the voice relay's guard block exactly the same 15 cases, so they can't drift apart |
 | Scoring rules (`scripts/scorecard-rules.mjs`) | The caps the app applies after the AI scores: no real quote means at most 2 out of 5, and a very short practice can't score high |
 
