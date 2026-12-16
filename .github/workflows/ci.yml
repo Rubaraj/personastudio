@@ -29,9 +29,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Leak guard (voice relay) against the same cases
+      - name: Voice relay tests (leak guard against the same cases, and the relay itself)
         run: |
-          python -m pip install --quiet pytest
+          python -m pip install --quiet pytest -r relay/requirements.txt
           python -m pytest -q relay/tests
 
   # The company-wall security checks, against a throwaway local stack started on this
