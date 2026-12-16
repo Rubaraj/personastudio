@@ -18,7 +18,10 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 - **Checked:**
   - 9 new relay tests: exact and partial echoes, a real reply that shares words, short answers, timing. All 52 pass.
   - A real local call in Chrome: both connections came up, Emily's voice played through them (about 34 ms of added delay), and hanging up closed everything.
-  - Still to do: your Android test on preview.
+  - **Tested on Android Chrome, on speaker, on preview:**
+    - with "I'm using headphones" ticked (only the new playback protecting the call), the call was clean, with no repeated words;
+    - with the speaker guard on, one 3-word echo got through at the very start (echo cancelling needs a few seconds to adjust), and the relay dropped it (`echo dropped: 3 words`). It isn't in the transcript or the score.
+- **Afterwards:** the preview relay's temporary "hand over after 3 minutes" test setting was removed. Preview now hands over about 5 minutes before each 60-minute connection ends.
 
 ### 2026-12-16: Security headers
 - **What:** every page now tells the browser four extra safety rules:
