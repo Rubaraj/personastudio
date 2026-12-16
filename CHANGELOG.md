@@ -8,6 +8,11 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-15: Skill proof brought up to date
+- **What:** `docs/agent-toolkit-proof.md` stopped at Phase 3. It now has rows for Phase 4 onwards: why voice needs a relay, the relay's secrets and settings, the voice and scoring tables, the security checks on GitHub, the protected demo, the pricing plans, today's call length and the release flow. Each row names the skill pages it followed.
+- **Also:** a short list of the AWS work the Amplify skill doesn't cover (AgentCore, Nova Sonic, Secrets Manager, EventBridge, Budgets), so nothing is credited to the skill that wasn't.
+- **Why:** the competition asks for proof that the Amplify skill was used to build the app.
+
 ### 2026-12-15: Admins choose how long a voice call can run
 - **What:**
   - each persona now has a "Longest voice call (minutes)" setting in the persona editor. Admins can type any whole number from 1 to 600; new personas start at 10;
