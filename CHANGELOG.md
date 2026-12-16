@@ -8,6 +8,26 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-15: README says what the tests cover
+- **What:** a new "Tests" section in the README. It lists what GitHub runs on every pull request (lint, type check, build, the 92 security checks against a throwaway database, the leak-guard rules and the scoring rules) and what runs by hand before a release (the tests that use real AI). The security section's count went from 59 to 92, and the AI checks table gained the voice attack test (0 of 24) and the dropped-call test.
+- **Why:** the README still said 59 checks and didn't say which tests run automatically. It now states exactly what runs where, without claiming more.
+
+### 2026-12-15: Skill proof brought up to date
+- **What:** `docs/agent-toolkit-proof.md` stopped at Phase 3. It now has rows for Phase 4 onwards: why voice needs a relay, the relay's secrets and settings, the voice and scoring tables, the security checks on GitHub, the protected demo, the pricing plans, today's call length and the release flow. Each row names the skill pages it followed.
+- **Also:** a short list of the AWS work the Amplify skill doesn't cover (AgentCore, Nova Sonic, Secrets Manager, EventBridge, Budgets), so nothing is credited to the skill that wasn't.
+- **Why:** the competition asks for proof that the Amplify skill was used to build the app.
+
+### 2026-12-15: Admins choose how long a voice call can run
+- **What:**
+  - each persona now has a "Longest voice call (minutes)" setting in the persona editor. Admins can type any whole number from 1 to 600; new personas start at 10;
+  - daily voice use is now counted in **minutes**, not calls: 60 minutes per employee and 600 per company each day (the shared demo company has 120). Before, it was 5 calls per employee;
+  - when a call connects, its limit is fixed: the persona's limit, or the minutes left today, whichever is smaller. A call in progress holds its whole limit, so two calls at once can't overspend; when it ends, only its real length counts;
+  - the persona page says how long the call can be.
+- **For now, every call still stops at 7 minutes.** That's a limit of the voice model, Nova Sonic: its stream closes after about 8 minutes. The next step teaches the relay to renew that stream mid-call; then the 7-minute ceiling goes away.
+- **Why:** real calls aren't 7 minutes long. The admin knows how long their scenario should take, and a minute budget limits cost better than a call count.
+- **Where:** `migrations/20261215221809_call_length.sql` (plus two small follow-ups: the previous save keeps working during a deploy, and admins may write the new column), `src/lib/voice.ts`, `src/app/api/relay/claim/route.ts`, `src/components/persona-editor.tsx`.
+- **Checked:** 92 of 92 company-wall checks pass, including 10 new ones (only admins set the call length, it must be 1 to 600, the budget function is server-only, a call in progress holds its limit, an ended call counts its real length). Tried in the browser: saved a persona with 25 minutes, reopened it, then deleted it.
+
 ### 2026-12-15: Pricing page shows prices only
 - **What:** removed the "What a practice costs us to run" panel from the pricing page. It now shows just the plans and the common questions.
 - **Also:** removed the "Text / Voice cost" stat from the top of the landing page, for the same reason. The two stats left are "Persona setup: ~15 sec" and "Workspace privacy: Private per team".

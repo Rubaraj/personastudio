@@ -23,7 +23,7 @@ import {
 import { noticeFor } from "@/lib/notices";
 import { DIFFICULTY_LABEL, formatDue, roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
-import { voiceConfigured } from "@/lib/voice";
+import { callMinutesText, voiceConfigured } from "@/lib/voice";
 import { PendingButton } from "@/components/pending-button";
 import { SessionBadge } from "@/components/session-badge";
 
@@ -156,7 +156,7 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
             : "Not assigned to you, but you're welcome to practise it."}{" "}
           {persona.personaName} speaks first.{" "}
           {voice
-            ? "Talk it through on a live voice call (up to 7 minutes; hanging up gets your scorecard), or reply by typing and end the conversation when you're done."
+            ? `Talk it through on a live voice call (up to ${callMinutesText(persona.callMinutes)}; hanging up gets your scorecard), or reply by typing and end the conversation when you're done.`
             : "Reply by typing, then end the conversation to get your scorecard."}
         </CardDescription>
       </CardHeader>

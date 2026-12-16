@@ -49,7 +49,19 @@ export type PersonaDraft = {
   rubric: Criterion[];
   instructions: string;
   voice: Voice;
+  /** The longest a voice call with this persona may run, in whole minutes. */
+  callMinutes: number;
 };
+
+/** Call lengths an admin may choose: any whole number of minutes in this range. */
+export const CALL_MINUTES = { min: 1, max: 600, default: 10 } as const;
+
+/** A call length from untrusted input, rounded and kept in range. */
+export function toCallMinutes(value: unknown): number {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : NaN;
+  if (!Number.isFinite(n)) return CALL_MINUTES.default;
+  return Math.min(CALL_MINUTES.max, Math.max(CALL_MINUTES.min, Math.round(n)));
+}
 
 export const EMPTY_DRAFT: PersonaDraft = {
   title: "",
@@ -60,6 +72,7 @@ export const EMPTY_DRAFT: PersonaDraft = {
   rubric: [{ name: "", description: "" }],
   instructions: "",
   voice: "tiffany",
+  callMinutes: CALL_MINUTES.default,
 };
 
 function clean(value: unknown, max: number) {
@@ -91,6 +104,7 @@ export function toDraft(input: unknown): PersonaDraft {
     rubric,
     instructions: clean(o.instructions, LIMITS.instructions),
     voice: isVoice(o.voice) ? o.voice : "tiffany",
+    callMinutes: toCallMinutes(o.callMinutes),
   };
 }
 

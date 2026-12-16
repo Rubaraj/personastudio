@@ -13,8 +13,21 @@ import { hasSecretHeader } from "@/lib/secret-header";
 // included) by calling /api/relay/claim with the relay secret, so those details never pass
 // through the browser.
 
-/** The longest a call lasts. The relay asks the persona to wrap up 30 seconds before. */
-export const VOICE_CAP_SECONDS = 420;
+/**
+ * The longest any call lasts for now. Nova Sonic closes its stream after about 8 minutes, and
+ * until the relay renews that stream mid-call, calls stop at 7. The persona's own limit and
+ * the daily minutes apply within this. The relay asks the persona to wrap up 30 seconds
+ * before the end.
+ */
+export const RELAY_MAX_CALL_SECONDS = 420;
+/** A call needs at least this much of today's voice minutes left to start. */
+export const MIN_CALL_SECONDS = 60;
+/**
+ * How long the employee must pause before the persona replies (Nova 2 Sonic's turn detection:
+ * HIGH 1.5 s, MEDIUM 1.75 s, LOW 2 s). An easy persona waits patiently; a hard one jumps in.
+ */
+export const TURN_TAKING = { easy: "LOW", medium: "MEDIUM", hard: "HIGH" } as const;
+
 /** Calls at once across all companies before new calls are turned away (the model allows 20). */
 export const VOICE_BUSY_AT = 15;
 const TICKET_SECONDS = 60;
@@ -94,8 +107,8 @@ export async function voiceLink(sessionId: string) {
 }
 
 /**
- * Voice calls happening now, across all companies: connected in the last 8 minutes, or
- * started in the last 2 minutes and still connecting.
+ * Voice calls happening now, across all companies: connected and still within their limit
+ * (plus 2 minutes' grace), or started in the last 2 minutes and still connecting.
  */
 export async function liveVoiceCalls() {
   const db = serviceClient();
@@ -103,10 +116,11 @@ export async function liveVoiceCalls() {
   const [connected, connecting] = await Promise.all([
     db
       .from("practice_sessions")
-      .select("id", { count: "exact", head: true })
+      .select("relay_started_at, call_cap_seconds")
       .eq("mode", "voice")
       .eq("status", "active")
-      .gt("relay_started_at", new Date(now - 8 * 60_000).toISOString()),
+      // No call is longer than 10 hours, so older ones can't be live.
+      .gt("relay_started_at", new Date(now - 10 * 3600_000).toISOString()),
     db
       .from("practice_sessions")
       .select("id", { count: "exact", head: true })
@@ -116,7 +130,29 @@ export async function liveVoiceCalls() {
       .gt("started_at", new Date(now - 2 * 60_000).toISOString()),
   ]);
   if (connected.error || connecting.error) throw new Error("Could not count live calls");
-  return (connected.count ?? 0) + (connecting.count ?? 0);
+  const live = (connected.data ?? []).filter((c) => {
+    const ends = new Date(c.relay_started_at ?? 0).getTime() + ((c.call_cap_seconds ?? RELAY_MAX_CALL_SECONDS) + 120) * 1000;
+    return ends > now;
+  }).length;
+  return live + (connecting.count ?? 0);
+}
+
+/** Seconds of voice practice this employee has left today (their own and their company's). */
+export async function voiceSecondsLeftToday(userId: string) {
+  const { data, error } = await serviceClient().rpc("voice_seconds_left", { p_user: userId });
+  if (error || typeof data !== "number") throw new Error(`Could not read today's voice minutes: ${error?.code ?? ""}`);
+  return data;
+}
+
+/** A call's limit in seconds: the persona's limit, within today's minutes and the relay's limit. */
+export function callCapSeconds(callMinutes: number, secondsLeftToday: number) {
+  return Math.max(0, Math.min(callMinutes * 60, secondsLeftToday, RELAY_MAX_CALL_SECONDS));
+}
+
+/** A persona's longest call in words ("10 minutes"), within the relay's limit. */
+export function callMinutesText(callMinutes: number) {
+  const minutes = Math.floor(callCapSeconds(callMinutes, Number.POSITIVE_INFINITY) / 60);
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
 }
 
 /** Seconds of the call already used (0 before the relay connects). */

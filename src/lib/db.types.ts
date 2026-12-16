@@ -275,6 +275,7 @@ export type Database = {
         Row: {
           archived_at: string | null
           briefing: string
+          call_minutes: number
           company_id: string
           created_at: string
           created_by: string
@@ -292,6 +293,7 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           briefing: string
+          call_minutes?: number
           company_id: string
           created_at?: string
           created_by?: string
@@ -309,6 +311,7 @@ export type Database = {
         Update: {
           archived_at?: string | null
           briefing?: string
+          call_minutes?: number
           company_id?: string
           created_at?: string
           created_by?: string
@@ -335,6 +338,7 @@ export type Database = {
       }
       practice_sessions: {
         Row: {
+          call_cap_seconds: number | null
           company_id: string
           employee_id: string
           ended_at: string | null
@@ -348,6 +352,7 @@ export type Database = {
           voice_seconds: number | null
         }
         Insert: {
+          call_cap_seconds?: number | null
           company_id: string
           employee_id: string
           ended_at?: string | null
@@ -361,6 +366,7 @@ export type Database = {
           voice_seconds?: number | null
         }
         Update: {
+          call_cap_seconds?: number | null
           company_id?: string
           employee_id?: string
           ended_at?: string | null
@@ -560,6 +566,7 @@ export type Database = {
         | {
             Args: {
               p_briefing: string
+              p_call_minutes: number
               p_difficulty: string
               p_id: string
               p_instructions: string
@@ -576,6 +583,7 @@ export type Database = {
         Args: { p_kind: string; p_user: string }
         Returns: boolean
       }
+      voice_seconds_left: { Args: { p_user: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never

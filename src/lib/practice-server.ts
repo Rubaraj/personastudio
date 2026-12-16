@@ -2,7 +2,7 @@ import "server-only";
 
 import { serviceClient } from "@/lib/backend";
 import type { PracticeSession } from "@/lib/data";
-import { isVoice, toDraft, type Criterion, type Voice } from "@/lib/personas";
+import { DIFFICULTIES, isVoice, toCallMinutes, toDraft, type Criterion, type Difficulty, type Voice } from "@/lib/personas";
 import type { Speaker } from "@/lib/practice";
 
 // Server-side writes for practice. These use serviceClient(), which bypasses row level
@@ -12,6 +12,8 @@ import type { Speaker } from "@/lib/practice";
 export type PersonaForPractice = {
   title: string;
   voice: Voice;
+  difficulty: Difficulty;
+  callMinutes: number;
   personaName: string;
   personaRole: string;
   briefing: string;
@@ -28,7 +30,7 @@ export async function loadPersonaForPractice(
   const [persona, secret] = await Promise.all([
     db
       .from("personas")
-      .select("title, persona_name, persona_role, briefing, rubric, voice")
+      .select("title, persona_name, persona_role, briefing, rubric, voice, difficulty, call_minutes")
       .eq("id", personaId)
       .eq("company_id", companyId)
       .maybeSingle(),
@@ -44,6 +46,8 @@ export async function loadPersonaForPractice(
   return {
     title: persona.data.title,
     voice: isVoice(persona.data.voice) ? persona.data.voice : "tiffany",
+    difficulty: DIFFICULTIES.includes(persona.data.difficulty as Difficulty) ? (persona.data.difficulty as Difficulty) : "medium",
+    callMinutes: toCallMinutes(persona.data.call_minutes),
     personaName: persona.data.persona_name,
     personaRole: persona.data.persona_role,
     briefing: persona.data.briefing,
@@ -129,7 +133,7 @@ export async function moveStatus(
 export async function loadSessionForRelay(sessionId: string): Promise<PracticeSession | null> {
   const { data, error } = await serviceClient()
     .from("practice_sessions")
-    .select("id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at, voice_seconds")
+    .select("id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at, voice_seconds, call_cap_seconds")
     .eq("id", sessionId)
     .maybeSingle();
   if (error) throw new Error(`Could not load the session: ${error.code ?? ""}`);
@@ -146,6 +150,7 @@ export async function loadSessionForRelay(sessionId: string): Promise<PracticeSe
     endedAt: data.ended_at,
     relayStartedAt: data.relay_started_at,
     voiceSeconds: data.voice_seconds,
+    callCapSeconds: data.call_cap_seconds,
   };
 }
 
