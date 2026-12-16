@@ -275,6 +275,7 @@ export type Database = {
         Row: {
           archived_at: string | null
           briefing: string
+          call_minutes: number
           company_id: string
           created_at: string
           created_by: string
@@ -292,6 +293,7 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           briefing: string
+          call_minutes?: number
           company_id: string
           created_at?: string
           created_by?: string
@@ -309,6 +311,7 @@ export type Database = {
         Update: {
           archived_at?: string | null
           briefing?: string
+          call_minutes?: number
           company_id?: string
           created_at?: string
           created_by?: string
@@ -335,12 +338,15 @@ export type Database = {
       }
       practice_sessions: {
         Row: {
+          call_cap_seconds: number | null
           company_id: string
           employee_id: string
           ended_at: string | null
           id: string
           mode: string
           persona_id: string
+          relay_leg_at: string | null
+          relay_legs: number
           relay_started_at: string | null
           replies: number
           started_at: string
@@ -348,12 +354,15 @@ export type Database = {
           voice_seconds: number | null
         }
         Insert: {
+          call_cap_seconds?: number | null
           company_id: string
           employee_id: string
           ended_at?: string | null
           id?: string
           mode?: string
           persona_id: string
+          relay_leg_at?: string | null
+          relay_legs?: number
           relay_started_at?: string | null
           replies?: number
           started_at?: string
@@ -361,12 +370,15 @@ export type Database = {
           voice_seconds?: number | null
         }
         Update: {
+          call_cap_seconds?: number | null
           company_id?: string
           employee_id?: string
           ended_at?: string | null
           id?: string
           mode?: string
           persona_id?: string
+          relay_leg_at?: string | null
+          relay_legs?: number
           relay_started_at?: string | null
           replies?: number
           started_at?: string
@@ -497,18 +509,21 @@ export type Database = {
       }
       voice_tickets: {
         Row: {
+          continuation: boolean
           expires_at: string
           session_id: string
           ticket_hash: string
           used_at: string | null
         }
         Insert: {
+          continuation?: boolean
           expires_at: string
           session_id: string
           ticket_hash: string
           used_at?: string | null
         }
         Update: {
+          continuation?: boolean
           expires_at?: string
           session_id?: string
           ticket_hash?: string
@@ -571,11 +586,27 @@ export type Database = {
             }
             Returns: string
           }
+        | {
+            Args: {
+              p_briefing: string
+              p_call_minutes: number
+              p_difficulty: string
+              p_id: string
+              p_instructions: string
+              p_persona_name: string
+              p_persona_role: string
+              p_rubric: Json
+              p_title: string
+              p_voice: string
+            }
+            Returns: string
+          }
       use_ai_quota: { Args: { p_kind: string }; Returns: boolean }
       use_ai_quota_for: {
         Args: { p_kind: string; p_user: string }
         Returns: boolean
       }
+      voice_seconds_left: { Args: { p_user: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never

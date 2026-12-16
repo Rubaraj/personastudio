@@ -13,8 +13,46 @@ import { hasSecretHeader } from "@/lib/secret-header";
 // included) by calling /api/relay/claim with the relay secret, so those details never pass
 // through the browser.
 
-/** The longest a call lasts. The relay asks the persona to wrap up 30 seconds before. */
-export const VOICE_CAP_SECONDS = 420;
+/**
+ * The longest call an older relay can run. Nova Sonic closes its stream after about 8
+ * minutes; a relay that renews the stream mid-call says how long a call it can run when it
+ * claims the call (`maxCallSeconds`), and one that doesn't is kept to 7 minutes. The relay
+ * asks the persona to wrap up 30 seconds before the end.
+ */
+export const OLD_RELAY_MAX_SECONDS = 420;
+/** The most any call may last: 10 hours, the most a persona allows. */
+const RELAY_MAX_SECONDS_LIMIT = 36000;
+
+/**
+ * How long a call the relay can run, from what it sent with its claim. A relay that can hand
+ * the call over to a new connection (`handover`) has no limit of its own: the browser moves
+ * the call before AWS's connection limits. Otherwise it's what one connection can run
+ * (`maxCallSeconds`), or 7 minutes for a relay that doesn't say.
+ */
+export function relayMaxSeconds(claimed: unknown, handover?: unknown) {
+  if (handover === true) return RELAY_MAX_SECONDS_LIMIT;
+  return typeof claimed === "number" && Number.isFinite(claimed)
+    ? Math.max(60, Math.min(RELAY_MAX_SECONDS_LIMIT, Math.floor(claimed)))
+    : OLD_RELAY_MAX_SECONDS;
+}
+
+/**
+ * A long call runs over several connections ("legs"): AWS ends a relay WebSocket after 60
+ * minutes, and a relay session at its maxLifetime, so the browser moves the call to a new
+ * connection before then. These limits stop one call being split into many connections.
+ */
+export const HANDOVER_GAP_SECONDS = 120; // the least time between two legs starting
+export function maxCallLegs(capSeconds: number) {
+  return Math.ceil(capSeconds / 600) + 2; // a relay hands over at most every 10 minutes
+}
+/** A call needs at least this much of today's voice minutes left to start. */
+export const MIN_CALL_SECONDS = 60;
+/**
+ * How long the employee must pause before the persona replies (Nova 2 Sonic's turn detection:
+ * HIGH 1.5 s, MEDIUM 1.75 s, LOW 2 s). An easy persona waits patiently; a hard one jumps in.
+ */
+export const TURN_TAKING = { easy: "LOW", medium: "MEDIUM", hard: "HIGH" } as const;
+
 /** Calls at once across all companies before new calls are turned away (the model allows 20). */
 export const VOICE_BUSY_AT = 15;
 const TICKET_SECONDS = 60;
@@ -32,8 +70,11 @@ function sha256(text: string) {
   return createHash("sha256").update(text).digest("hex");
 }
 
-/** A new one-time ticket for a voice session; replaces any earlier ticket for it. */
-async function createTicket(sessionId: string) {
+/**
+ * A new one-time ticket for a voice session; replaces any earlier ticket for it. A
+ * continuation ticket joins the call already in progress (a new leg), instead of starting it.
+ */
+async function createTicket(sessionId: string, continuation: boolean) {
   const ticket = randomBytes(32).toString("base64url");
   const { error } = await serviceClient()
     .from("voice_tickets")
@@ -42,6 +83,7 @@ async function createTicket(sessionId: string) {
       ticket_hash: sha256(ticket),
       expires_at: new Date(Date.now() + TICKET_SECONDS * 1000).toISOString(),
       used_at: null,
+      continuation,
     });
   if (error) throw new Error(`Could not create the call ticket: ${error.code ?? ""}`);
   return ticket;
@@ -53,13 +95,16 @@ async function createTicket(sessionId: string) {
  * session id are part of what's signed, so the browser can't change them. On a laptop
  * (RELAY_LOCAL_URL) it points at the relay running locally.
  */
-export async function voiceLink(sessionId: string) {
-  const ticket = await createTicket(sessionId);
+export async function voiceLink(sessionId: string, leg = 1) {
+  const ticket = await createTicket(sessionId, leg > 1);
+  // Each leg gets its own relay session, so no session outlives AgentCore's maxLifetime.
+  // (Session ids must be at least 33 characters; a session id is 36.)
+  const runtimeSession = leg > 1 ? `${sessionId}-leg${leg}` : sessionId;
   const local = process.env.RELAY_LOCAL_URL;
   if (local) {
     const url = new URL(local);
     url.searchParams.set(TICKET_HEADER, ticket);
-    url.searchParams.set("X-Amzn-Bedrock-AgentCore-Runtime-Session-Id", sessionId);
+    url.searchParams.set("X-Amzn-Bedrock-AgentCore-Runtime-Session-Id", runtimeSession);
     return url.toString();
   }
 
@@ -79,7 +124,7 @@ export async function voiceLink(sessionId: string) {
       hostname,
       path: `/runtimes/${encodeURIComponent(arn)}/ws`,
       query: {
-        "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": sessionId,
+        "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": runtimeSession,
         [TICKET_HEADER]: ticket,
       },
       headers: { host: hostname },
@@ -94,8 +139,8 @@ export async function voiceLink(sessionId: string) {
 }
 
 /**
- * Voice calls happening now, across all companies: connected in the last 8 minutes, or
- * started in the last 2 minutes and still connecting.
+ * Voice calls happening now, across all companies: connected and still within their limit
+ * (plus 2 minutes' grace), or started in the last 2 minutes and still connecting.
  */
 export async function liveVoiceCalls() {
   const db = serviceClient();
@@ -103,10 +148,11 @@ export async function liveVoiceCalls() {
   const [connected, connecting] = await Promise.all([
     db
       .from("practice_sessions")
-      .select("id", { count: "exact", head: true })
+      .select("relay_started_at, call_cap_seconds")
       .eq("mode", "voice")
       .eq("status", "active")
-      .gt("relay_started_at", new Date(now - 8 * 60_000).toISOString()),
+      // No call is longer than 10 hours, so older ones can't be live.
+      .gt("relay_started_at", new Date(now - 10 * 3600_000).toISOString()),
     db
       .from("practice_sessions")
       .select("id", { count: "exact", head: true })
@@ -116,7 +162,32 @@ export async function liveVoiceCalls() {
       .gt("started_at", new Date(now - 2 * 60_000).toISOString()),
   ]);
   if (connected.error || connecting.error) throw new Error("Could not count live calls");
-  return (connected.count ?? 0) + (connecting.count ?? 0);
+  const live = (connected.data ?? []).filter((c) => {
+    const ends = new Date(c.relay_started_at ?? 0).getTime() + ((c.call_cap_seconds ?? OLD_RELAY_MAX_SECONDS) + 120) * 1000;
+    return ends > now;
+  }).length;
+  return live + (connecting.count ?? 0);
+}
+
+/** Seconds of voice practice this employee has left today (their own and their company's). */
+export async function voiceSecondsLeftToday(userId: string) {
+  const { data, error } = await serviceClient().rpc("voice_seconds_left", { p_user: userId });
+  if (error || typeof data !== "number") throw new Error(`Could not read today's voice minutes: ${error?.code ?? ""}`);
+  return data;
+}
+
+/** A call's limit in seconds: the persona's limit, within today's minutes and the relay's limit. */
+export function callCapSeconds(callMinutes: number, secondsLeftToday: number, relayMax = RELAY_MAX_SECONDS_LIMIT) {
+  return Math.max(0, Math.min(callMinutes * 60, secondsLeftToday, relayMax));
+}
+
+/** A persona's longest call in words ("10 minutes", "1 hour 30 minutes"). */
+export function callMinutesText(callMinutes: number) {
+  const hours = Math.floor(callMinutes / 60);
+  const minutes = callMinutes % 60;
+  const h = hours ? `${hours} hour${hours === 1 ? "" : "s"}` : "";
+  const m = minutes ? `${minutes} minute${minutes === 1 ? "" : "s"}` : "";
+  return [h, m].filter(Boolean).join(" ") || "1 minute";
 }
 
 /** Seconds of the call already used (0 before the relay connects). */
@@ -131,8 +202,8 @@ export function fromRelay(request: Request) {
 }
 
 /**
- * Uses a ticket: returns its session id if the ticket is valid, unused and not expired,
- * and marks it used, so it works exactly once.
+ * Uses a ticket: returns its session id (and whether it continues a call in progress) if the
+ * ticket is valid, unused and not expired, and marks it used, so it works exactly once.
  */
 export async function redeemTicket(ticket: string) {
   if (!ticket || ticket.length > 100) return null;
@@ -142,7 +213,8 @@ export async function redeemTicket(ticket: string) {
     .eq("ticket_hash", sha256(ticket))
     .is("used_at", null)
     .gt("expires_at", new Date().toISOString())
-    .select("session_id");
+    .select("session_id, continuation");
   if (error) throw new Error(`Could not check the call ticket: ${error.code ?? ""}`);
-  return data?.[0]?.session_id ?? null;
+  const row = data?.[0];
+  return row ? { sessionId: row.session_id, continuation: row.continuation } : null;
 }

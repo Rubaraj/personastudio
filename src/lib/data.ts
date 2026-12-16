@@ -2,7 +2,7 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
-import { isVoice, toDraft, type Criterion, type Difficulty, type Voice } from "./personas";
+import { isVoice, toCallMinutes, toDraft, type Criterion, type Difficulty, type Voice } from "./personas";
 import type { ChatMessage, CriterionScore, Scorecard, SessionStatus } from "./practice";
 import { cleanText, splitLeakedTips } from "./scoring-core";
 
@@ -115,6 +115,8 @@ export type Persona = PersonaSummary & {
   briefing: string;
   rubric: Criterion[];
   voice: Voice;
+  /** The longest a voice call with this persona may run. */
+  callMinutes: number;
 };
 
 export type Assignment = {
@@ -173,7 +175,7 @@ export async function getPersona(user: CurrentUser, id: string): Promise<Persona
   if (!isUuid(id)) return null;
   const { data, error } = await clientAs(user)
     .from("personas")
-    .select(`${SUMMARY_COLUMNS}, briefing, rubric, voice`)
+    .select(`${SUMMARY_COLUMNS}, briefing, rubric, voice, call_minutes`)
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not load persona: ${error.code ?? ""} ${error.message}`);
@@ -183,6 +185,7 @@ export async function getPersona(user: CurrentUser, id: string): Promise<Persona
     briefing: data.briefing,
     rubric: toDraft({ rubric: data.rubric }).rubric,
     voice: isVoice(data.voice) ? data.voice : "tiffany",
+    callMinutes: toCallMinutes(data.call_minutes),
   };
 }
 
@@ -262,6 +265,7 @@ export type PracticeSession = {
   endedAt: string | null;
   relayStartedAt: string | null; // voice: when the call connected
   voiceSeconds: number | null; // voice: recorded by the relay when the call ends
+  callCapSeconds: number | null; // voice: this call's limit, set when it connects
 };
 
 export type SessionSummary = PracticeSession & {
@@ -270,7 +274,7 @@ export type SessionSummary = PracticeSession & {
 };
 
 const SESSION_COLUMNS =
-  "id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at, voice_seconds";
+  "id, company_id, persona_id, employee_id, mode, status, replies, started_at, ended_at, relay_started_at, voice_seconds, call_cap_seconds";
 
 type SessionRow = {
   id: string;
@@ -284,6 +288,7 @@ type SessionRow = {
   ended_at: string | null;
   relay_started_at: string | null;
   voice_seconds: number | null;
+  call_cap_seconds: number | null;
 };
 
 function toSession(s: SessionRow): PracticeSession {
@@ -299,6 +304,7 @@ function toSession(s: SessionRow): PracticeSession {
     endedAt: s.ended_at,
     relayStartedAt: s.relay_started_at,
     voiceSeconds: s.voice_seconds,
+    callCapSeconds: s.call_cap_seconds,
   };
 }
 

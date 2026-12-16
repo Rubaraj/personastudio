@@ -8,6 +8,84 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-16: The persona no longer hears itself on a phone speaker
+- **What happened:** on Android Chrome with the speaker on, the microphone picked up Emily's own voice. The AI took it for the employee. In a test call she heard her words read back ("why are you repeating me") and got angry at the employee for "mocking" her.
+- **Why:** browsers have echo cancelling, but Chrome only cancels sound that comes in through its video-call machinery (WebRTC). We played the persona's voice another way, so Chrome didn't know to take it out of the microphone. On a laptop it worked by luck (headphones, or the computer's own echo cancelling).
+- **The fix, in three layers:**
+  1. **Chrome now plays the persona's voice through its call machinery.** The audio goes through a WebRTC connection inside the page itself (nothing leaves the device) into a hidden audio player, so Chrome's echo cancelling removes it from the microphone. Safari and Firefox already did this. If it can't be set up, the voice plays the old way. (`src/lib/echo-safe-output.ts`)
+  2. **Speaker guard on phones.** While the persona talks, the phone's microphone sends silence, unless the employee speaks up firmly over her (louder than the echo, for a third of a second), so interrupting still works. A new "I'm using headphones" switch on phones turns the guard off, and it's remembered on the device.
+  3. **Echoes stay out of the score.** If an employee line is mostly the persona's recent words in the same order, and it was spoken while her voice was playing, the relay doesn't save it, and takes its caption back off the screen. A read-back after she finished ("so your order number is…") is kept. Log line: `echo dropped: N words`.
+- **Checked:**
+  - 9 new relay tests: exact and partial echoes, a real reply that shares words, short answers, timing. All 52 pass.
+  - A real local call in Chrome: both connections came up, Emily's voice played through them (about 34 ms of added delay), and hanging up closed everything.
+  - Still to do: your Android test on preview.
+
+### 2026-12-16: Security headers
+- **What:** every page now tells the browser four extra safety rules:
+  - **Content Security Policy:** the page may only load from our own site, and may only connect to our site, the voice relay on AWS and our sign-in backend (for "Continue with GitHub"). A script slipped into a page couldn't send data anywhere else;
+  - **no framing:** another site can't show ours inside a frame to trick people into clicking (`X-Frame-Options` and the policy's `frame-ancestors`);
+  - **referrer policy:** other sites see only our address, never the page path;
+  - **permissions policy:** the microphone is for our own voice calls; camera, location and payments are switched off.
+- **Why:** production already sent two security headers (from Amplify), but not these. They're cheap hardening that reviewers look for.
+- **How:** in `next.config.ts`, following the Next.js guide's "without nonces" pattern. Nonces need every page rendered on each request, which this app's partial prerendering rules out, so inline scripts stay allowed; everything else is locked to the exact origins the app uses.
+- **Checked on the laptop:** the headers are sent; home, pricing, sign-in, 404, demo sign-in and dashboard load with nothing blocked; the microphone's audio processor loads; a connection to the voice relay's address is allowed, and one to any other site is refused by the policy.
+
+### 2026-12-16: Voice calls of any length: the call moves to a new connection before AWS cuts it
+- **What:** AWS ends a connection to the voice relay after at most 60 minutes (and sooner: at the relay session's own limit, 15 minutes today). A longer call now moves to a fresh connection before that, without the employee noticing:
+  - at a quiet moment, the relay saves every line and asks the browser to **hand over**;
+  - the browser opens a new connection alongside the old one. While it gets ready (a second or two), anything the employee says is held, then passed to the new connection, so no words are lost;
+  - the new connection picks up from the transcript so far (no new greeting), with the same time limit and the same clock; the old one steps aside without ending the call;
+  - if anything goes wrong, the call simply stays on the old connection, and the relay asks again a minute later.
+- **So the only limits on a call's length are the persona's setting and the day's voice minutes.** For an app and relay that both support it; an older relay keeps the 7-minute limit.
+- **Safety:** only the call's own employee can get a link to continue it, only while the call is in progress, at most every 2 minutes, and at most one connection per 10 minutes of the call (plus two), so a call can't be split into many connections at once.
+- **Also fixed:** the call screen said "left of 7:00" whatever the real limit was. It now just says how much time is left.
+- **Where:** `src/components/voice-call.tsx` (the handover), `relay/app.py` (`handoverer`), `src/app/api/practice/[id]/voice-link/route.ts` and `src/app/api/relay/claim/route.ts` (continuation links), `migrations/20261216044216_voice_handover.sql`.
+- **Checked:**
+  - 8 new relay tests (43 in total): the relay asks only at a quiet moment and only after every line is saved, a failed handover is tried again later, the old connection doesn't end or score the call, an older app is never asked, a later connection reports the whole call's length;
+  - the scripted long-call test, now 7 minutes with a new connection every 2.5 minutes: two handovers, all 39 lines saved once and in order, every line answered, one end, 425 seconds recorded, scored. Its first run found a real gap (words said just as the handover started could go unanswered), which led to holding the audio during the switch;
+  - 93 of 93 security checks, including a new one: an employee can't reset their call's connection count.
+
+### 2026-12-15: A picture when our link is shared, and a friendly "page not found"
+- **What:**
+  - **Link preview card.** When someone shares our link on LinkedIn, Discord, Slack or Builder Center, it now shows a card: a 1200x630 picture with the name, the tagline "Rehearse the hard talks. Own the real ones." and the web address, plus a title and description. Before, it showed plain text.
+  - **Branded 404 page.** A mistyped link used to show a bare black-and-white "404: This page could not be found." It now shows a page in the app's style ("This line went quiet", with a broken voice-wave picture), with "Go home" and "Try live demo" buttons.
+- **Why:** a card with a picture gets more clicks than a bare link, and the 404 page is small polish judges notice.
+- **Where:** `src/app/opengraph-image.jpg` (with its alt text), the link-card settings in `src/app/layout.tsx`, and `src/app/not-found.tsx`.
+- **Checked on preview:** a made-up address returns the new page (still with status 404, so search engines know it's missing); the picture loads (1200x630); the card tags are on the home page. The card points at the production address, so it shows up when shared once this reaches production.
+
+### 2026-12-15: Voice calls can run past 8 minutes, and survive a dropped stream
+- **What:** the voice model, Nova Sonic, closes its stream after about 8 minutes. The relay now moves a call to a fresh stream every 6 minutes, carrying the conversation over, so the employee doesn't notice:
+  - it waits for a **quiet moment** (nobody talking, no question waiting for an answer), or switches anyway at 7 minutes;
+  - the new stream gets everything said so far, so the persona carries on in character;
+  - anything the employee says during the switch (about half a second) is held and passed on, so no words are lost.
+- **Dropped streams recover too.** Sometimes Sonic ends a stream early with "Invalid input request" (it dropped three of our Priya test calls). The relay now reopens it straight away and asks the persona to pick up where it left off. Up to 3 times a call; after that the call ends and is scored, as before.
+- **The 7-minute ceiling goes away** once the new relay is running: the relay tells the app how long a call it can run. For now that's 14 minutes (the relay's AWS session limit is 15; raising it is the next step and needs your yes). An older relay that doesn't say is kept to 7 minutes, so the app and the relay can be updated in either order.
+- **Also:** GitHub's checks now install the relay's packages, so the relay's own tests run there (they were failing on #28 and #29).
+- **Where:** `relay/app.py` (`SonicStream`, `Call.swap`, `build_history`), `src/app/api/relay/claim/route.ts`, `src/lib/voice.ts`.
+- **Checked:**
+  - 15 new relay tests with fake streams (35 in total): the history starts with the employee as AWS requires, untranscribed words are replayed once, a failed switch keeps the old stream, a dropped stream recovers, too many drops end the call;
+  - a new scripted test, `scripts/voice-long-call.mjs`: a 5-minute call on the laptop with a switch every minute. It passed every check: 6 streams (one of them a recovery after Sonic dropped it), all 29 typed lines saved once and in order, the persona answered each one, and the call was scored. Cost about 6 cents.
+
+### 2026-12-15: README says what the tests cover
+- **What:** a new "Tests" section in the README. It lists what GitHub runs on every pull request (lint, type check, build, the 92 security checks against a throwaway database, the leak-guard rules and the scoring rules) and what runs by hand before a release (the tests that use real AI). The security section's count went from 59 to 92, and the AI checks table gained the voice attack test (0 of 24) and the dropped-call test.
+- **Why:** the README still said 59 checks and didn't say which tests run automatically. It now states exactly what runs where, without claiming more.
+
+### 2026-12-15: Skill proof brought up to date
+- **What:** `docs/agent-toolkit-proof.md` stopped at Phase 3. It now has rows for Phase 4 onwards: why voice needs a relay, the relay's secrets and settings, the voice and scoring tables, the security checks on GitHub, the protected demo, the pricing plans, today's call length and the release flow. Each row names the skill pages it followed.
+- **Also:** a short list of the AWS work the Amplify skill doesn't cover (AgentCore, Nova Sonic, Secrets Manager, EventBridge, Budgets), so nothing is credited to the skill that wasn't.
+- **Why:** the competition asks for proof that the Amplify skill was used to build the app.
+
+### 2026-12-15: Admins choose how long a voice call can run
+- **What:**
+  - each persona now has a "Longest voice call (minutes)" setting in the persona editor. Admins can type any whole number from 1 to 600; new personas start at 10;
+  - daily voice use is now counted in **minutes**, not calls: 60 minutes per employee and 600 per company each day (the shared demo company has 120). Before, it was 5 calls per employee;
+  - when a call connects, its limit is fixed: the persona's limit, or the minutes left today, whichever is smaller. A call in progress holds its whole limit, so two calls at once can't overspend; when it ends, only its real length counts;
+  - the persona page says how long the call can be.
+- **For now, every call still stops at 7 minutes.** That's a limit of the voice model, Nova Sonic: its stream closes after about 8 minutes. The next step teaches the relay to renew that stream mid-call; then the 7-minute ceiling goes away.
+- **Why:** real calls aren't 7 minutes long. The admin knows how long their scenario should take, and a minute budget limits cost better than a call count.
+- **Where:** `migrations/20261215221809_call_length.sql` (plus two small follow-ups: the previous save keeps working during a deploy, and admins may write the new column), `src/lib/voice.ts`, `src/app/api/relay/claim/route.ts`, `src/components/persona-editor.tsx`.
+- **Checked:** 92 of 92 company-wall checks pass, including 10 new ones (only admins set the call length, it must be 1 to 600, the budget function is server-only, a call in progress holds its limit, an ended call counts its real length). Tried in the browser: saved a persona with 25 minutes, reopened it, then deleted it.
+
 ### 2026-12-15: Pricing page shows prices only
 - **What:** removed the "What a practice costs us to run" panel from the pricing page. It now shows just the plans and the common questions.
 - **Also:** removed the "Text / Voice cost" stat from the top of the landing page, for the same reason. The two stats left are "Persona setup: ~15 sec" and "Workspace privacy: Private per team".

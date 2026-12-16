@@ -211,6 +211,38 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - We planned a 5-minute cache. Testing on preview showed the deployed site reads the plans fresh on every visit anyway: one tiny database read, and a price change is live on the next page view. A test that changes a price *without* clearing the cache is what revealed it.
 - Prices from measurement, not guesswork: at $9 a month, a Team employee who uses every voice minute costs us about 75 cents to serve.
 - A caching trap, caught by testing it: Next.js also caches the database request *inside* a cached function. The 5-minute cache refreshed on time, but it read the old answer again. The fix was one option on the database client (`cache: "no-store"` for that request only), and a real test: change a price, wait 5 minutes, check the page.
+
+**A limit you didn't choose isn't a product decision.**
+- Every voice call stopped at 7 minutes. It looked like a setting, but it was the voice model's own limit: Nova Sonic closes its stream after about 8 minutes (it's in the AWS docs and the Bedrock API reference).
+- So we split it into what the *customer* chooses and what the *platform* imposes. The admin now sets each persona's longest call, in any number of minutes, and daily voice use is a minute budget per employee and per company.
+- The platform limit gets an engineering fix, not a product rule: the relay will open a fresh Sonic stream mid-call and carry the conversation over, the pattern AWS itself recommends.
+- A minute budget beats a call count: one 60-minute call costs as much as twelve 5-minute ones. A call in progress holds its whole limit, so two calls at once can't overspend; when it ends, only its real length counts.
+
+**The persona that heard itself.**
+- **The bug:** the first phone test on speaker went wrong in a memorable way. Emily said "Why are you repeating me?", the phone's microphone heard it, and the AI took it as the employee saying it. So Emily heard her own words "read back" and accused the trainee of mocking her.
+- **The cause:** Chrome's echo cancelling only knows about sound from its own video-call machinery (WebRTC). Our persona's voice came in another way, so Chrome didn't subtract it. Laptops hid the problem: headphones, or the computer's own echo cancelling.
+- **The fix, in three layers:**
+  - route the persona's voice through a WebRTC connection that never leaves the page, so Chrome cancels it;
+  - on phones, pause the microphone while the persona talks, unless the trainee clearly talks over her;
+  - in the relay, drop any "employee" line that is just the persona's own words, spoken over her, so an echo can never cost anyone points.
+- **The lesson:** test voice apps on a phone speaker early. It's the hardest place for echo, and the way most people will first try it.
+
+**Handing over a live call.**
+- Two different AWS limits stood between us and long calls: the voice model's stream (about 8 minutes) and the relay's connection (60 minutes at most). Each got the same trick at a different layer: open the new one *before* the old one closes, carry the conversation over, then let go.
+- The browser does the second one, because it holds the connection: it opens a new link alongside, waits until it's ready, then moves the microphone across. If anything fails, it stays where it was and tries again later.
+- The test caught what a demo wouldn't: words spoken in the second of the switch could go unanswered. Now the browser holds the microphone audio during the switch and hands it to whichever connection carries on.
+- A new kind of link means a new way to misuse it, so the server sets limits: only the call's own employee, only mid-call, at most every 2 minutes, and a capped number of connections per call.
+
+**First impressions happen outside the app.**
+- Most people will meet PersonaStudio as a link in a feed, not a visit. A link-preview card (picture, tagline, address) is a few lines of metadata and one image, and it decides whether the link gets clicked.
+- The same goes for dead ends: a branded "page not found" with a way back home turns a mistyped link into a second chance, not a bounce.
+
+**Changing the engine mid-flight.**
+- The relay now swaps Nova Sonic streams every 6 minutes. The trick is *when*: it waits for a quiet moment, when nobody is talking and nobody is waiting for an answer. Then the switch takes half a second and nobody hears it.
+- Nothing said may be lost. The new stream gets the conversation so far; words the employee is halfway through saying are replayed into it; audio that arrives during the switch is held and passed on.
+- One fix bought two. Sonic sometimes drops a stream early ("Invalid input request"); our Priya calls kept ending mid-sentence. The same switch code now reopens a dropped stream and the persona picks up where it left off.
+- Tests found the bugs before people did: fake streams caught a replay that would have sent the same words twice, and a scripted 5-minute call with a switch every minute proved every line arrived once and in order, including one real drop that recovered on its own.
+- Old and new parts must work together during a deploy: the relay tells the app how long a call it can run, and an old relay that says nothing keeps the old 7-minute limit.
 ---
 
 ## Tips for other builders (collected as we go)

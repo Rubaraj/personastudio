@@ -17,7 +17,13 @@ import { roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
 import { isShortPractice } from "@/lib/scoring-core";
 import { loadPersonaForPractice } from "@/lib/practice-server";
-import { VOICE_CAP_SECONDS, secondsUsed, voiceConfigured } from "@/lib/voice";
+import {
+  OLD_RELAY_MAX_SECONDS,
+  callCapSeconds,
+  secondsUsed,
+  voiceConfigured,
+  voiceSecondsLeftToday,
+} from "@/lib/voice";
 
 export const metadata = { title: "Practice · PersonaStudio" };
 
@@ -49,6 +55,13 @@ async function PracticeView({
   ]);
   const isOwner = session.employeeId === user.id;
   const personaName = persona?.personaName ?? "The persona";
+  // The call's time left: fixed once it has connected; before that, what it would get now.
+  let callSecondsLeft = 0;
+  if (session.mode === "voice" && session.status === "active" && isOwner) {
+    callSecondsLeft = session.relayStartedAt
+      ? Math.max(0, (session.callCapSeconds ?? OLD_RELAY_MAX_SECONDS) - secondsUsed(session.relayStartedAt))
+      : callCapSeconds(persona?.callMinutes ?? 0, await voiceSecondsLeftToday(user.id));
+  }
   const notice = noticeFor(query.notice);
 
   let who = "You";
@@ -104,7 +117,7 @@ async function PracticeView({
               personaId={session.personaId}
               personaName={personaName}
               initialMessages={messages}
-              initialSecondsLeft={Math.max(0, VOICE_CAP_SECONDS - secondsUsed(session.relayStartedAt))}
+              initialSecondsLeft={callSecondsLeft}
               alreadyStarted={session.relayStartedAt !== null}
             />
           ) : (

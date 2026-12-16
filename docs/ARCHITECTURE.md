@@ -137,15 +137,15 @@ sequenceDiagram
   participant RL as Voice relay (AgentCore)
   participant SO as Nova 2 Sonic
   B->>N: start voice session
-  N->>BE: check assignment, daily limit, voices in use
+  N->>BE: check assignment, voice minutes left today, voices in use
   N->>BE: create session + one-time ticket (stored hashed)
   N-->>B: signed relay link (60 seconds, ticket inside)
   B->>RL: open WebSocket with the signed link
   RL->>N: ticket + relay secret
   N->>BE: check ticket (once, unexpired), load hidden persona
-  N-->>RL: hidden instructions, voice, 5-minute cap
+  N-->>RL: hidden instructions, voice, this call's limit
   RL->>SO: open stream: settings, voice, hidden instructions
-  loop until the employee ends or the 5-minute cap
+  loop until the employee ends or the call's limit
     B->>RL: microphone audio (16 kHz)
     RL->>SO: audio
     SO-->>RL: persona's voice (24 kHz) + text of both sides
@@ -157,7 +157,7 @@ sequenceDiagram
   N->>BE: close session, count voice minutes
 ```
 
-Our server checks the limits, then gives the browser a signed link to the voice relay that works once within 60 seconds. The relay trades the link's ticket for the hidden instructions in a server-to-server call and opens the stream to Nova 2 Sonic. From then on the browser sends only microphone audio and gets back only the persona's voice and captions. The relay saves each finished turn through our server, so the transcript for scoring never comes from the browser. If the employee talks over the persona, Sonic stops and the browser clears its audio. At 5 minutes the relay ends the conversation politely.
+Our server checks the limits, then gives the browser a signed link to the voice relay that works once within 60 seconds. The relay trades the link's ticket for the hidden instructions in a server-to-server call and opens the stream to Nova 2 Sonic. From then on the browser sends only microphone audio and gets back only the persona's voice and captions. The relay saves each finished turn through our server, so the transcript for scoring never comes from the browser. If the employee talks over the persona, Sonic stops and the browser clears its audio. When the call reaches its limit, the relay ends the conversation politely. Each persona has its own limit, set by the admin (any number of minutes); daily voice use is limited in minutes, per employee and per company. Until the relay renews Nova 2 Sonic's stream mid-call (next step), every call also stops at 7 minutes.
 
 ### 5. Scoring and the scorecard
 
@@ -213,11 +213,11 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 | companies | Name, created by, created at | Members of that company | Admin, at sign-up |
 | members | User id, company, role (admin or employee), display name | Admins: whole company. Employees: themselves. | Server, on sign-up or accepted invite |
 | invites | Email, company, status, expiry | Admins of that company | Admins, through the server |
-| personas | Name, role, scenario, public brief, voice, difficulty | Admins, and employees for assigned personas only | Admins |
+| personas | Name, role, scenario, public brief, voice, difficulty, longest voice call (minutes) | Admins, and employees for assigned personas only | Admins |
 | persona_secrets | Hidden instructions and goals the employee must not see | Admins only. The server reads them for roleplay. | Admins |
 | rubrics | Criteria with weights and descriptions, per persona | Admins, and employees for assigned rubrics | Admins |
 | assignments | Persona, employee, due date, status | Admins and the assigned employee | Admins |
-| practice_sessions | Persona, employee, mode (text or voice), status (active, scoring, scored, score failed), persona replies, start, end. Voice adds the hashed one-time ticket and its expiry in Phase 4 | The employee and company admins (never the ticket) | Server only (no insert, update or delete grants for users) |
+| practice_sessions | Persona, employee, mode (text or voice), status (active, scoring, scored, score failed), persona replies, start, end. Voice adds when the call connected, its limit and its length; the hashed one-time ticket and its expiry live in their own table | The employee and company admins (never the ticket) | Server only (no insert, update or delete grants for users) |
 | messages | Session, position, speaker (persona or employee), text (up to 1,000 characters), time | The employee and company admins | Server only |
 | scorecards | Overall %, score per criterion (1–5) with evidence quotes and feedback, summary, tips, model used | The employee and company admins | Server only |
 | usage | User, day, sessions started, voice minutes used | Nobody through the API | Server only |
@@ -231,7 +231,7 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 - **Hidden persona instructions stay hidden.** They sit in an admin-only table. For text, the server adds them to the prompt. For voice, only the relay receives them, server to server; they never pass through the browser.
 - **The voice relay gets a signed link, not keys.** Our server signs a WebSocket link to its own relay. It works once, expires in 60 seconds, and carries a one-time ticket inside its signed part. No AWS secret is in it.
 - **The relay and our server trust each other through a shared secret** kept in Amplify's secret store and in AWS Secrets Manager. The relay's own AWS role can only stream to Nova 2 Sonic, read that secret and write logs.
-- **Limits cap abuse and spending:** daily session limits per user, a 5-minute cap on voice (enforced by the relay), tighter limits for demo users, and a cap on voice sessions running at once.
+- **Limits cap abuse and spending:** daily session limits per user, daily voice minutes per employee and per company, a per-persona call limit (enforced by the relay), tighter limits for demo users, and a cap on voice sessions running at once.
 - **Spending without the project's hard limit:** after the region lock is lifted, the $80/month hard stop goes away. It is replaced by AWS budget alarms at $25/$50/$75 and an AWS Budgets action that blocks the app's and relay's AI access automatically at the top threshold.
 
 ## Costs (estimates from planning)
@@ -262,7 +262,7 @@ A text session with its scorecard comes to about **$0.01**. A voice session with
 | High | The voice relay is untested | Phase 4 starts with a test: signed link, relay on AgentCore, Sonic stream, microphone audio in Chrome, Edge and Safari. Measure the delay, check the persona stays in character and keeps its secrets. If it fails, use the Transcribe + Polly backup. |
 | Medium | Relay cold start | A new AgentCore session may take a few seconds to start. Open the relay when the practice page loads ("Getting ready…"), before the employee speaks. |
 | Medium | At most 20 Sonic conversations at once per AWS account and region (AWS won't raise it) | The server counts voice sessions in progress and offers text when voice is busy. Plenty for judging. |
-| Medium | Sonic's connection lasts about 8 minutes | Our 5-minute cap fits inside it. The relay ends the conversation at 5 minutes. |
+| Medium | Sonic's connection lasts about 8 minutes, and Sonic sometimes ends one early | The relay moves the call to a fresh Sonic stream every 6 minutes, at a quiet moment (at 7 regardless), with the conversation so far; a dropped stream is reopened the same way (up to 3 times a call). Longer than one relay connection (AgentCore's session maxLifetime, and its 60-minute WebSocket limit), the browser hands the call over to a new connection at a quiet moment, and the new one carries on from the transcript. |
 | Medium | Bedrock in Virginia said the account "is being verified" (Dec 12, 2026) | Check again after the region lock is lifted; call Nova 2 Sonic once before building. |
 | Medium | Free plan pauses the backend | It pauses after 7 idle days, or when the monthly compute allowance runs out. The keep-alive covers the first case, and usage caps protect against the second. |
 | Medium | Bedrock limits on a new account | Call each model once in the console and check quotas before the demo. |

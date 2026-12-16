@@ -272,10 +272,43 @@ try {
   expect("Admin A can change a persona's voice", (aVoice.data ?? [])[0]?.voice === "amy");
   const aBadVoice = await a.client.from("personas").update({ voice: "robot" }).eq("id", personaA).select("id");
   expect("A persona's voice must be one of the real voices", Boolean(aBadVoice.error));
-  const calls = [];
-  for (let i = 0; i < 6; i++) calls.push((await d.client.rpc("use_ai_quota", { p_kind: "voice" })).data);
-  expect("The daily limit allows 5 voice calls, then refuses",
-    calls.slice(0, 5).every((x) => x === true) && calls[5] === false);
+
+  // --- Call length: admins set each persona's longest call; daily voice use is in minutes.
+  const withLength = { ...personaArgs(personaA), p_voice: "amy", p_call_minutes: 25 };
+  const aLength = await a.client.rpc("save_persona", withLength);
+  const savedLength = (await service.from("personas").select("call_minutes").eq("id", personaA).single()).data;
+  expect("Admin A can set a persona's longest call", !aLength.error && savedLength?.call_minutes === 25, aLength.error?.message);
+  const aZero = await a.client.rpc("save_persona", { ...withLength, p_call_minutes: 0 });
+  const aHuge = await a.client.rpc("save_persona", { ...withLength, p_call_minutes: 601 });
+  expect("A call length must be 1 to 600 minutes", Boolean(aZero.error) && Boolean(aHuge.error));
+  const aOldSave = await a.client.rpc("save_persona", { ...personaArgs(personaA), p_voice: "amy" });
+  const keptLength = (await service.from("personas").select("call_minutes").eq("id", personaA).single()).data;
+  expect("The previous save (during a deploy) keeps the call length", !aOldSave.error && keptLength?.call_minutes === 25);
+  const cLength = await c.client.from("personas").update({ call_minutes: 600 }).eq("id", personaA).select("id");
+  expect("Employee C can't change a persona's call length", Boolean(cLength.error) || (cLength.data ?? []).length === 0);
+
+  const cBudget = await c.client.rpc("voice_seconds_left", { p_user: c.id });
+  const anonBudget = await anon.rpc("voice_seconds_left", { p_user: c.id });
+  expect("Users and visitors can't read the voice budget function", Boolean(cBudget.error) && Boolean(anonBudget.error));
+  const budgetLeft = async () => (await service.rpc("voice_seconds_left", { p_user: c.id })).data;
+  const fresh = await budgetLeft();
+  expect("An employee starts the day with 60 voice minutes", fresh === 3600, String(fresh));
+  const { data: call } = await service.from("practice_sessions").insert({
+    company_id: companyA, persona_id: personaA, employee_id: c.id, mode: "voice",
+    relay_started_at: new Date().toISOString(), call_cap_seconds: 600,
+  }).select("id").single();
+  const during = await budgetLeft();
+  expect("A call in progress holds its whole limit", during === 3000, String(during));
+  await service.from("practice_sessions").update({ status: "scored", voice_seconds: 125 }).eq("id", call.id);
+  const afterCall = await budgetLeft();
+  expect("An ended call uses only its real length", afterCall === 3475, String(afterCall));
+  await service.from("practice_sessions").update({ voice_seconds: 3600 }).eq("id", call.id);
+  expect("Once the minutes are used up, none are left", (await budgetLeft()) === 0);
+  const cCap = await c.client.from("practice_sessions").update({ call_cap_seconds: 36000, voice_seconds: 0 }).eq("id", call.id).select("id");
+  expect("Employee C can't change their call's limit or length", Boolean(cCap.error) || (cCap.data ?? []).length === 0);
+  const cLegs = await c.client.from("practice_sessions").update({ relay_legs: 0, relay_leg_at: null }).eq("id", call.id).select("id");
+  expect("Employee C can't reset their call's connection count", Boolean(cLegs.error) || (cLegs.data ?? []).length === 0);
+  await service.from("practice_sessions").delete().eq("id", call.id);
 
   await a.client.from("personas").update({ archived_at: new Date().toISOString() }).eq("id", personaA);
   const cArchived = (await c.client.from("personas").select("id")).data ?? [];
