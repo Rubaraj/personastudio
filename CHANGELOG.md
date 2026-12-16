@@ -8,6 +8,14 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-15: A picture when our link is shared, and a friendly "page not found"
+- **What:**
+  - **Link preview card.** When someone shares our link on LinkedIn, Discord, Slack or Builder Center, it now shows a card: a 1200x630 picture with the name, the tagline "Rehearse the hard talks. Own the real ones." and the web address, plus a title and description. Before, it showed plain text.
+  - **Branded 404 page.** A mistyped link used to show a bare black-and-white "404: This page could not be found." It now shows a page in the app's style ("This line went quiet", with a broken voice-wave picture), with "Go home" and "Try live demo" buttons.
+- **Why:** a card with a picture gets more clicks than a bare link, and the 404 page is small polish judges notice.
+- **Where:** `src/app/opengraph-image.jpg` (with its alt text), the link-card settings in `src/app/layout.tsx`, and `src/app/not-found.tsx`.
+- **Checked on preview:** a made-up address returns the new page (still with status 404, so search engines know it's missing); the picture loads (1200x630); the card tags are on the home page. The card points at the production address, so it shows up when shared once this reaches production.
+
 ### 2026-12-15: Voice calls can run past 8 minutes, and survive a dropped stream
 - **What:** the voice model, Nova Sonic, closes its stream after about 8 minutes. The relay now moves a call to a fresh stream every 6 minutes, carrying the conversation over, so the employee doesn't notice:
   - it waits for a **quiet moment** (nobody talking, no question waiting for an answer), or switches anyway at 7 minutes;

@@ -218,6 +218,10 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The platform limit gets an engineering fix, not a product rule: the relay will open a fresh Sonic stream mid-call and carry the conversation over, the pattern AWS itself recommends.
 - A minute budget beats a call count: one 60-minute call costs as much as twelve 5-minute ones. A call in progress holds its whole limit, so two calls at once can't overspend; when it ends, only its real length counts.
 
+**First impressions happen outside the app.**
+- Most people will meet PersonaStudio as a link in a feed, not a visit. A link-preview card (picture, tagline, address) is a few lines of metadata and one image, and it decides whether the link gets clicked.
+- The same goes for dead ends: a branded "page not found" with a way back home turns a mistyped link into a second chance, not a bounce.
+
 **Changing the engine mid-flight.**
 - The relay now swaps Nova Sonic streams every 6 minutes. The trick is *when*: it waits for a quiet moment, when nobody is talking and nobody is waiting for an answer. Then the switch takes half a second and nobody hears it.
 - Nothing said may be lost. The new stream gets the conversation so far; words the employee is halfway through saying are replayed into it; audio that arrives during the switch is held and passed on.
