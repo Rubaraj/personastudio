@@ -8,6 +8,16 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-16: Security headers
+- **What:** every page now tells the browser four extra safety rules:
+  - **Content Security Policy:** the page may only load from our own site, and may only connect to our site, the voice relay on AWS and our sign-in backend (for "Continue with GitHub"). A script slipped into a page couldn't send data anywhere else;
+  - **no framing:** another site can't show ours inside a frame to trick people into clicking (`X-Frame-Options` and the policy's `frame-ancestors`);
+  - **referrer policy:** other sites see only our address, never the page path;
+  - **permissions policy:** the microphone is for our own voice calls; camera, location and payments are switched off.
+- **Why:** production already sent two security headers (from Amplify), but not these. They're cheap hardening that reviewers look for.
+- **How:** in `next.config.ts`, following the Next.js guide's "without nonces" pattern. Nonces need every page rendered on each request, which this app's partial prerendering rules out, so inline scripts stay allowed; everything else is locked to the exact origins the app uses.
+- **Checked on the laptop:** the headers are sent; home, pricing, sign-in, 404, demo sign-in and dashboard load with nothing blocked; the microphone's audio processor loads; a connection to the voice relay's address is allowed, and one to any other site is refused by the policy.
+
 ### 2026-12-16: Voice calls of any length: the call moves to a new connection before AWS cuts it
 - **What:** AWS ends a connection to the voice relay after at most 60 minutes (and sooner: at the relay session's own limit, 15 minutes today). A longer call now moves to a fresh connection before that, without the employee noticing:
   - at a quiet moment, the relay saves every line and asks the browser to **hand over**;
