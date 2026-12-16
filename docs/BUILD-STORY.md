@@ -218,6 +218,12 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The platform limit gets an engineering fix, not a product rule: the relay will open a fresh Sonic stream mid-call and carry the conversation over, the pattern AWS itself recommends.
 - A minute budget beats a call count: one 60-minute call costs as much as twelve 5-minute ones. A call in progress holds its whole limit, so two calls at once can't overspend; when it ends, only its real length counts.
 
+**Handing over a live call.**
+- Two different AWS limits stood between us and long calls: the voice model's stream (about 8 minutes) and the relay's connection (60 minutes at most). Each got the same trick at a different layer: open the new one *before* the old one closes, carry the conversation over, then let go.
+- The browser does the second one, because it holds the connection: it opens a new link alongside, waits until it's ready, then moves the microphone across. If anything fails, it stays where it was and tries again later.
+- The test caught what a demo wouldn't: words spoken in the second of the switch could go unanswered. Now the browser holds the microphone audio during the switch and hands it to whichever connection carries on.
+- A new kind of link means a new way to misuse it, so the server sets limits: only the call's own employee, only mid-call, at most every 2 minutes, and a capped number of connections per call.
+
 **First impressions happen outside the app.**
 - Most people will meet PersonaStudio as a link in a feed, not a visit. A link-preview card (picture, tagline, address) is a few lines of metadata and one image, and it decides whether the link gets clicked.
 - The same goes for dead ends: a branded "page not found" with a way back home turns a mistyped link into a second chance, not a bounce.

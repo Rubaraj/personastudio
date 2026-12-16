@@ -306,6 +306,8 @@ try {
   expect("Once the minutes are used up, none are left", (await budgetLeft()) === 0);
   const cCap = await c.client.from("practice_sessions").update({ call_cap_seconds: 36000, voice_seconds: 0 }).eq("id", call.id).select("id");
   expect("Employee C can't change their call's limit or length", Boolean(cCap.error) || (cCap.data ?? []).length === 0);
+  const cLegs = await c.client.from("practice_sessions").update({ relay_legs: 0, relay_leg_at: null }).eq("id", call.id).select("id");
+  expect("Employee C can't reset their call's connection count", Boolean(cLegs.error) || (cLegs.data ?? []).length === 0);
   await service.from("practice_sessions").delete().eq("id", call.id);
 
   await a.client.from("personas").update({ archived_at: new Date().toISOString() }).eq("id", personaA);

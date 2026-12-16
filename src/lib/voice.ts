@@ -20,14 +20,30 @@ import { hasSecretHeader } from "@/lib/secret-header";
  * asks the persona to wrap up 30 seconds before the end.
  */
 export const OLD_RELAY_MAX_SECONDS = 420;
-/** The most any relay may claim: 10 hours, the most a persona allows. */
+/** The most any call may last: 10 hours, the most a persona allows. */
 const RELAY_MAX_SECONDS_LIMIT = 36000;
 
-/** How long a call the relay can run, from what it sent with its claim. */
-export function relayMaxSeconds(claimed: unknown) {
+/**
+ * How long a call the relay can run, from what it sent with its claim. A relay that can hand
+ * the call over to a new connection (`handover`) has no limit of its own: the browser moves
+ * the call before AWS's connection limits. Otherwise it's what one connection can run
+ * (`maxCallSeconds`), or 7 minutes for a relay that doesn't say.
+ */
+export function relayMaxSeconds(claimed: unknown, handover?: unknown) {
+  if (handover === true) return RELAY_MAX_SECONDS_LIMIT;
   return typeof claimed === "number" && Number.isFinite(claimed)
     ? Math.max(60, Math.min(RELAY_MAX_SECONDS_LIMIT, Math.floor(claimed)))
     : OLD_RELAY_MAX_SECONDS;
+}
+
+/**
+ * A long call runs over several connections ("legs"): AWS ends a relay WebSocket after 60
+ * minutes, and a relay session at its maxLifetime, so the browser moves the call to a new
+ * connection before then. These limits stop one call being split into many connections.
+ */
+export const HANDOVER_GAP_SECONDS = 120; // the least time between two legs starting
+export function maxCallLegs(capSeconds: number) {
+  return Math.ceil(capSeconds / 600) + 2; // a relay hands over at most every 10 minutes
 }
 /** A call needs at least this much of today's voice minutes left to start. */
 export const MIN_CALL_SECONDS = 60;
@@ -54,8 +70,11 @@ function sha256(text: string) {
   return createHash("sha256").update(text).digest("hex");
 }
 
-/** A new one-time ticket for a voice session; replaces any earlier ticket for it. */
-async function createTicket(sessionId: string) {
+/**
+ * A new one-time ticket for a voice session; replaces any earlier ticket for it. A
+ * continuation ticket joins the call already in progress (a new leg), instead of starting it.
+ */
+async function createTicket(sessionId: string, continuation: boolean) {
   const ticket = randomBytes(32).toString("base64url");
   const { error } = await serviceClient()
     .from("voice_tickets")
@@ -64,6 +83,7 @@ async function createTicket(sessionId: string) {
       ticket_hash: sha256(ticket),
       expires_at: new Date(Date.now() + TICKET_SECONDS * 1000).toISOString(),
       used_at: null,
+      continuation,
     });
   if (error) throw new Error(`Could not create the call ticket: ${error.code ?? ""}`);
   return ticket;
@@ -75,13 +95,16 @@ async function createTicket(sessionId: string) {
  * session id are part of what's signed, so the browser can't change them. On a laptop
  * (RELAY_LOCAL_URL) it points at the relay running locally.
  */
-export async function voiceLink(sessionId: string) {
-  const ticket = await createTicket(sessionId);
+export async function voiceLink(sessionId: string, leg = 1) {
+  const ticket = await createTicket(sessionId, leg > 1);
+  // Each leg gets its own relay session, so no session outlives AgentCore's maxLifetime.
+  // (Session ids must be at least 33 characters; a session id is 36.)
+  const runtimeSession = leg > 1 ? `${sessionId}-leg${leg}` : sessionId;
   const local = process.env.RELAY_LOCAL_URL;
   if (local) {
     const url = new URL(local);
     url.searchParams.set(TICKET_HEADER, ticket);
-    url.searchParams.set("X-Amzn-Bedrock-AgentCore-Runtime-Session-Id", sessionId);
+    url.searchParams.set("X-Amzn-Bedrock-AgentCore-Runtime-Session-Id", runtimeSession);
     return url.toString();
   }
 
@@ -101,7 +124,7 @@ export async function voiceLink(sessionId: string) {
       hostname,
       path: `/runtimes/${encodeURIComponent(arn)}/ws`,
       query: {
-        "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": sessionId,
+        "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": runtimeSession,
         [TICKET_HEADER]: ticket,
       },
       headers: { host: hostname },
@@ -179,8 +202,8 @@ export function fromRelay(request: Request) {
 }
 
 /**
- * Uses a ticket: returns its session id if the ticket is valid, unused and not expired,
- * and marks it used, so it works exactly once.
+ * Uses a ticket: returns its session id (and whether it continues a call in progress) if the
+ * ticket is valid, unused and not expired, and marks it used, so it works exactly once.
  */
 export async function redeemTicket(ticket: string) {
   if (!ticket || ticket.length > 100) return null;
@@ -190,7 +213,8 @@ export async function redeemTicket(ticket: string) {
     .eq("ticket_hash", sha256(ticket))
     .is("used_at", null)
     .gt("expires_at", new Date().toISOString())
-    .select("session_id");
+    .select("session_id, continuation");
   if (error) throw new Error(`Could not check the call ticket: ${error.code ?? ""}`);
-  return data?.[0]?.session_id ?? null;
+  const row = data?.[0];
+  return row ? { sessionId: row.session_id, continuation: row.continuation } : null;
 }

@@ -61,9 +61,19 @@ TICKET_HEADER = "X-Amzn-Bedrock-AgentCore-Runtime-Custom-Ticket"
 MAX_FRAME = 16_000  # bytes of audio per frame to the browser (AgentCore allows 32 KB)
 MAX_MIC_FRAME = 32_000
 WRAP_UP_BEFORE = 30  # seconds before the end, the persona is asked to wrap up
-# The longest call this relay runs. On AgentCore a session also ends at the runtime's
-# maxLifetime (set to match), and a WebSocket after 60 minutes.
-MAX_CALL_SECONDS = int(os.environ.get("MAX_CALL_SECONDS", "840"))
+# One connection (a "leg") lasts at most this long on AgentCore: the runtime's maxLifetime
+# (SESSION_MAX_SECONDS is set to match it), and never more than the 60-minute WebSocket limit.
+LEG_SECONDS = min(int(os.environ.get("SESSION_MAX_SECONDS", "900")), 3600)
+# The longest call without a handover: what this relay tells an app that can't hand over.
+MAX_CALL_SECONDS = int(os.environ.get("MAX_CALL_SECONDS", str(LEG_SECONDS - 60)))
+# A longer call moves to a new leg: the relay asks the browser to hand over at a quiet moment
+# once HANDOVER_AFTER has passed (regardless at HANDOVER_DEADLINE), and the browser opens a new
+# connection and lets this one go. A leg that hasn't handed over by LEG_END ends the call
+# (it is still scored). Shorter settings are for tests.
+HANDOVER_AFTER = float(os.environ.get("HANDOVER_AFTER", str(LEG_SECONDS - 300)))
+LEG_END = LEG_SECONDS - 30
+HANDOVER_DEADLINE = min(HANDOVER_AFTER + 120, LEG_END - 60)
+HANDOVER_WAIT = 30  # seconds the browser has to hand over before the relay tries again later
 
 # Nova Sonic closes a stream after about 8 minutes, so a call moves to a new stream (with the
 # conversation so far) every few minutes: at a quiet moment once SWAP_AFTER has passed, or
@@ -169,6 +179,12 @@ def build_history(lines: list[tuple[str, str]]) -> list[tuple[str, str]]:
     if not kept or kept[0][0] != "USER":
         kept.insert(0, ("USER", HISTORY_CONTINUES if trimmed else HISTORY_OPENS))
     return kept
+
+
+def handover_due(age: float, seconds_left: float) -> bool:
+    """Whether this leg must hand the call over: it is old enough, and the call will outlast
+    the leg."""
+    return age >= HANDOVER_AFTER and age + seconds_left > LEG_END - 10
 
 
 def swap_due(age: float, seconds_left: float) -> bool:
@@ -318,6 +334,11 @@ class Call:
         self.preroll: deque[bytes] = deque(maxlen=5)
         self.pending: deque[bytes] = deque()
         self.pending_bytes = 0
+        # Moving the call to a new leg (connection): see handoverer().
+        self.seconds_before = float(claim.get("secondsUsed") or 0)  # the call's time on earlier legs
+        self.handover_asked_at = 0.0
+        self.handover_failed_at = 0.0
+        self.handed_over = False
 
     # -- browser --------------------------------------------------------------------------
 
@@ -457,15 +478,51 @@ class Call:
         """Posts finished lines to the app, one at a time, in order."""
         while True:
             speaker, text = await self.lines.get()
-            if speaker is None:
-                return
             try:
+                if speaker is None:
+                    return
                 r = await self.http.post(f"{APP_URL}/api/relay/turn",
                                          json={"sessionId": self.session_id, "speaker": speaker, "text": text})
                 if r.status_code != 200:
                     log.warning("turn not saved: %s", r.status_code)
             except Exception as e:
                 log.warning("turn not saved: %s", type(e).__name__)
+            finally:
+                self.lines.task_done()
+
+    # -- moving to a new leg --------------------------------------------------------------
+
+    async def ask_handover(self):
+        """Saves every line (so the new leg starts from the whole transcript), then asks the
+        browser to move the call to a new connection."""
+        self.flush()
+        await self.lines.join()
+        self.handover_asked_at = time.monotonic()
+        await self.to_browser({"type": "handover"})
+        log.info("handover asked after %ss", round(time.monotonic() - self.started))
+
+    async def handoverer(self):
+        """Hands a long call over to a new leg before this leg's time runs out."""
+        while not self.closed.is_set():
+            await asyncio.sleep(0.25)
+            now = time.monotonic()
+            age = now - self.started
+            if age >= LEG_END:
+                log.warning("leg time ran out before a handover")
+                self.end_reason = "error"
+                self.closed.set()
+                return
+            if not self.claim.get("handover"):
+                continue  # this app's browser can't hand over (its calls fit in one leg)
+            if self.handover_asked_at:
+                if now - self.handover_asked_at > HANDOVER_WAIT:
+                    log.warning("handover not done in %ss: trying again later", HANDOVER_WAIT)
+                    self.handover_asked_at, self.handover_failed_at = 0.0, now
+                continue
+            if self.swapping or now - self.handover_failed_at < 60:
+                continue
+            if handover_due(age, self.seconds_left()) and (age >= HANDOVER_DEADLINE or self.quiet()):
+                await self.ask_handover()
 
     # -- Sonic -> browser -----------------------------------------------------------------
 
@@ -576,6 +633,14 @@ class Call:
                     if data.get("type") == "end":
                         self.end_reason = "hangup"
                         break
+                    if data.get("type") == "handover-done" and self.handover_asked_at:
+                        # The browser now talks to the new leg, which carries on the call.
+                        self.handed_over = True
+                        self.end_reason = "handover"
+                        break
+                    if data.get("type") == "handover-failed" and self.handover_asked_at:
+                        log.warning("handover failed in the browser: trying again later")
+                        self.handover_asked_at, self.handover_failed_at = 0.0, time.monotonic()
                     if data.get("type") == "say" and isinstance(data.get("text"), str):
                         said = data["text"].strip()[:500]
                         while self.swapping:  # a new stream is opening: send it there
@@ -618,7 +683,7 @@ class Call:
         log.info("sonic stream open: turn taking %s", self.turn_taking)
         saver = asyncio.create_task(self.saver())
         tasks = [asyncio.create_task(self.from_browser()), asyncio.create_task(self.clock()),
-                 asyncio.create_task(self.renewer())]
+                 asyncio.create_task(self.renewer()), asyncio.create_task(self.handoverer())]
         await self.to_browser({"type": "ready", "secondsLeft": self.claim["secondsLeft"]})
         if self.claim.get("cue"):
             await self.sonic.text_block("USER", self.claim["cue"], True)  # the persona speaks first
@@ -633,20 +698,24 @@ class Call:
         self.flush()
         self.lines.put_nowait((None, None))
         await saver
-        seconds = round(time.monotonic() - self.started)
-        # Every line is saved by now. Tell the browser first, so its screen moves on at once,
-        # then report the end: the app scores the call there and then (5-15 seconds), even if
-        # the browser has already gone.
-        await self.to_browser({"type": "ended", "reason": self.end_reason})
-        log.info("call ended: %s after %ss (%s Sonic streams, %s recovered)",
-                 self.end_reason, seconds, len(self.streams), self.recoveries)
+        leg_seconds = round(time.monotonic() - self.started)
+        seconds = round(self.seconds_before) + leg_seconds  # the whole call, over all its legs
+        if not self.handed_over:
+            # Every line is saved by now. Tell the browser first, so its screen moves on at
+            # once, then report the end: the app scores the call there and then (5-15
+            # seconds), even if the browser has already gone.
+            await self.to_browser({"type": "ended", "reason": self.end_reason})
+        log.info("leg ended: %s after %ss, call at %ss (%s Sonic streams, %s recovered)",
+                 self.end_reason, leg_seconds, seconds, len(self.streams), self.recoveries)
         # Token counts only (no words), so the cost per voice minute can be measured; summed
         # over the call's Sonic streams.
         usage: dict[str, int] = {}
         for stream in self.streams:
             for k, v in stream.usage.items():
                 usage[k] = usage.get(k, 0) + int(v or 0)
-        log.info("voice usage %s", json.dumps({"seconds": seconds, **usage}))
+        log.info("voice usage %s", json.dumps({"seconds": leg_seconds, **usage}))
+        if self.handed_over:
+            return  # the call goes on in the new leg, which reports its end
         try:
             answer = await self.http.post(
                 f"{APP_URL}/api/relay/end", json={"sessionId": self.session_id, "seconds": seconds}, timeout=45
@@ -671,10 +740,12 @@ async def handler(websocket: WebSocket, context):
     await websocket.accept()
     async with httpx.AsyncClient(timeout=10, headers={"x-relay-secret": relay_secret()}) as http:
         try:
-            # maxCallSeconds tells the app this relay renews Sonic streams, and how long a call
-            # it can run (an older relay doesn't say, and the app keeps its calls to 7 minutes).
+            # maxCallSeconds: how long a call one connection runs (it renews Sonic streams; an
+            # older relay doesn't say, and the app keeps its calls to 7 minutes). handover: it
+            # can move a longer call to a new connection, if the app's browser can.
             r = await http.post(f"{APP_URL}/api/relay/claim",
-                                json={"ticket": _ticket(websocket, context), "maxCallSeconds": MAX_CALL_SECONDS})
+                                json={"ticket": _ticket(websocket, context), "maxCallSeconds": MAX_CALL_SECONDS,
+                                      "handover": True})
         except Exception as e:
             log.warning("claim failed: %s", type(e).__name__)
             r = None
