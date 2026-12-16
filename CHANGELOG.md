@@ -8,6 +8,19 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-15: Voice calls can run past 8 minutes, and survive a dropped stream
+- **What:** the voice model, Nova Sonic, closes its stream after about 8 minutes. The relay now moves a call to a fresh stream every 6 minutes, carrying the conversation over, so the employee doesn't notice:
+  - it waits for a **quiet moment** (nobody talking, no question waiting for an answer), or switches anyway at 7 minutes;
+  - the new stream gets everything said so far, so the persona carries on in character;
+  - anything the employee says during the switch (about half a second) is held and passed on, so no words are lost.
+- **Dropped streams recover too.** Sometimes Sonic ends a stream early with "Invalid input request" (it dropped three of our Priya test calls). The relay now reopens it straight away and asks the persona to pick up where it left off. Up to 3 times a call; after that the call ends and is scored, as before.
+- **The 7-minute ceiling goes away** once the new relay is running: the relay tells the app how long a call it can run. For now that's 14 minutes (the relay's AWS session limit is 15; raising it is the next step and needs your yes). An older relay that doesn't say is kept to 7 minutes, so the app and the relay can be updated in either order.
+- **Also:** GitHub's checks now install the relay's packages, so the relay's own tests run there (they were failing on #28 and #29).
+- **Where:** `relay/app.py` (`SonicStream`, `Call.swap`, `build_history`), `src/app/api/relay/claim/route.ts`, `src/lib/voice.ts`.
+- **Checked:**
+  - 15 new relay tests with fake streams (35 in total): the history starts with the employee as AWS requires, untranscribed words are replayed once, a failed switch keeps the old stream, a dropped stream recovers, too many drops end the call;
+  - a new scripted test, `scripts/voice-long-call.mjs`: a 5-minute call on the laptop with a switch every minute. It passed every check: 6 streams (one of them a recovery after Sonic dropped it), all 29 typed lines saved once and in order, the persona answered each one, and the call was scored. Cost about 6 cents.
+
 ### 2026-12-15: README says what the tests cover
 - **What:** a new "Tests" section in the README. It lists what GitHub runs on every pull request (lint, type check, build, the 92 security checks against a throwaway database, the leak-guard rules and the scoring rules) and what runs by hand before a release (the tests that use real AI). The security section's count went from 59 to 92, and the AI checks table gained the voice attack test (0 of 24) and the dropped-call test.
 - **Why:** the README still said 59 checks and didn't say which tests run automatically. It now states exactly what runs where, without claiming more.
