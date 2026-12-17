@@ -29,7 +29,8 @@ const repair = (key) =>
   fetch(`${appUrl}/api/jobs/demo-repair`, { method: "POST", headers: key ? { "x-jobs-secret": key } : {} });
 
 const company = must("demo company", await db.from("companies").select("id").eq("is_demo", true).order("created_at").limit(1).single());
-const people = must("demo people", await db.from("members").select("user_id, role").eq("company_id", company.id).eq("protected", true));
+const people = must("demo people", await db.from("members").select("user_id, role").eq("company_id", company.id).eq("protected", true)
+  .not("user_id", "like", "demo-team-%")); // the sample team isn't Avery or Jordan
 const avery = people.find((p) => p.role === "admin")?.user_id;
 const jordan = people.find((p) => p.role === "employee")?.user_id;
 const ours = must("demo personas", await db.from("personas").select("id, demo_key, title").eq("company_id", company.id).not("demo_key", "is", null));
@@ -69,6 +70,8 @@ try {
   expect(`The repair answers well inside EventBridge's 5 seconds (${ms} ms)`, res.ok && ms < 3000, JSON.stringify(body));
   expect("It reports what it fixed", body.members_restored >= 1 && body.personas_restored >= 3 && body.assignments_restored >= 2 && body.sessions_cleared >= 1, JSON.stringify(body));
 
+  expect("The sample team's practice is rebuilt", body.team?.ok === true && body.team.sessions >= 20, JSON.stringify(body.team));
+
   const after = must("personas after", await db.from("personas")
     .select("id, demo_key, title, archived_at, protected").eq("company_id", company.id).not("demo_key", "is", null));
   const a = Object.fromEntries(after.map((p) => [p.demo_key, p]));
@@ -77,6 +80,9 @@ try {
   const secretAfter = must("Marcus secret", await db.from("persona_secrets").select("instructions").eq("persona_id", a.marcus.id).single());
   expect("Marcus's hidden instructions are back", secretAfter.instructions.startsWith("You are Marcus"));
   expect("Priya is re-created", a.priya?.title === byKey.priya.title && a.priya.protected);
+  const teamPriya = must("team on Priya", await db.from("practice_sessions").select("id")
+    .eq("persona_id", a.priya.id).like("employee_id", "demo-team-%"));
+  expect("The sample team's practice is back on the re-created Priya", teamPriya.length >= 1);
   const jordanBack = must("Jordan", await db.from("members").select("role, protected").eq("user_id", jordan).maybeSingle());
   expect("Jordan is back in the demo as the employee", jordanBack?.role === "employee" && jordanBack.protected);
   const assigned = must("assignments", await db.from("assignments").select("persona_id, protected").eq("employee_id", jordan));

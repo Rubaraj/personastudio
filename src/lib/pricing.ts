@@ -5,8 +5,8 @@ import { anonClient } from "@/lib/backend";
 
 // The pricing page's plans come from the database (public.pricing_plans), so they can change
 // without a deploy: scripts/pricing.mjs edits them, then clears the "pricing" cache tag.
-// On Amplify the plans are read fresh on each visit (tested on preview, Dec 15, 2026); the dev
-// server keeps them for up to 5 minutes.
+// The page is built ahead of time with the plans in it, so Amplify's CDN can serve it, and is
+// rebuilt in the background at most every 5 minutes (or at once when the tag is cleared).
 
 export const PRICING_CACHE_TAG = "pricing";
 
@@ -27,10 +27,17 @@ export type PricingPlan = {
 export async function getPricingPlans(): Promise<PricingPlan[] | null> {
   "use cache";
   cacheTag(PRICING_CACHE_TAG);
-  const { data, error } = await anonClient({ uncached: true })
-    .from("pricing_plans")
-    .select("id, name, tagline, price_cents, currency, price_unit, features, cta_label, cta_href, highlighted")
-    .order("sort_order", { ascending: true });
+  let result;
+  try {
+    result = await anonClient({ uncached: true })
+      .from("pricing_plans")
+      .select("id, name, tagline, price_cents, currency, price_unit, features, cta_label, cta_href, highlighted")
+      .order("sort_order", { ascending: true });
+  } catch (e) {
+    // No backend settings (a CI build): the page shows "being updated" and retries in a minute.
+    result = { data: null, error: { code: "", message: e instanceof Error ? e.message : "no backend" } };
+  }
+  const { data, error } = result;
   if (error || !data) {
     console.error("pricing plans unavailable:", error?.code ?? "", error?.message ?? "no data");
     cacheLife("minutes");

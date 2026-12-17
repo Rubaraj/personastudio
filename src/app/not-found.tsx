@@ -4,6 +4,10 @@ import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
+export const metadata = {
+  title: "Page not found · PersonaStudio",
+};
+
 export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-foreground">

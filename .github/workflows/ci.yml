@@ -26,6 +26,8 @@ jobs:
         run: node scripts/leak-guard-cases.mjs
       - name: Scoring caps (short practices, scores without evidence)
         run: node scripts/scorecard-rules.mjs
+      - name: Team report rules (statuses, pass mark, filters, CSV)
+        run: node scripts/report-rules.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"

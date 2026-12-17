@@ -26,6 +26,8 @@ import { noticeFor } from "@/lib/notices";
 import { formatWhen } from "@/lib/practice";
 import { PendingButton } from "@/components/pending-button";
 import { SessionBadge } from "@/components/session-badge";
+import { buildReport, parseFilters } from "@/lib/report-core";
+import { loadReportData } from "@/lib/reports";
 
 export const metadata = { title: "Dashboard · PersonaStudio" };
 
@@ -102,19 +104,48 @@ function NoCompany({ user }: { user: CurrentUser }) {
 }
 
 async function AdminHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
-  const [members, invites, personas, assignments, recent] = await Promise.all([
+  const [members, invites, personas, assignments, recent, reportData] = await Promise.all([
     listMembers(user),
     listActiveInvites(user),
     listPersonas(user),
     listAssignments(user),
     listSessions(user, { limit: 10 }),
+    loadReportData(user),
   ]);
+  const month = buildReport(reportData, parseFilters({}), new Date()).tiles;
   const names = new Map(members.map((m) => [m.userId, m.displayName || m.email]));
   const assignedCount = new Map<string, number>();
   for (const a of assignments) assignedCount.set(a.personaId, (assignedCount.get(a.personaId) ?? 0) + 1);
   return (
     <>
       <Greeting user={user} membership={membership} />
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
+          <div className="grid gap-1.5">
+            <CardTitle>Team report</CardTitle>
+            <CardDescription>
+              Last 30 days. Filter by period, scenario and person, set your pass mark, and download CSV.
+            </CardDescription>
+          </div>
+          <Button nativeButton={false} variant="outline" render={<Link href="/app/reports" />}>Open report</Button>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid grid-cols-3 gap-4">
+            <div>
+              <dt className="text-sm text-muted-foreground">Practised</dt>
+              <dd className="text-2xl font-semibold">{month.practised} of {month.teamSize}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">Average score</dt>
+              <dd className="text-2xl font-semibold">{month.averagePct === null ? "–" : `${month.averagePct}%`}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">Overdue</dt>
+              <dd className={`text-2xl font-semibold ${month.overdue ? "text-destructive" : ""}`}>{month.overdue}</dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>

@@ -8,6 +8,38 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-17: Team report for admins, with CSV downloads, and a demo team
+- **What:** admins get a **Team report** (`/app/reports`, and a card at the top of the dashboard) that answers "how is my team doing?".
+  - **The admin chooses the report:** period (last 7, 30 or 90 days, all time, or custom dates), scenarios, people, text or voice, assigned only, and the **pass mark** (default 70%). The choices live in the address, so a view can be bookmarked or shared.
+  - **Headline numbers:** who practised, scored sessions, average score, voice minutes, assignments passed, overdue.
+  - **Four views:**
+    - **By person**, with people who never practised and overdue people at the top;
+    - **By scenario**, plus every assignment with its status: Not started, Practising, Passed, Passed late or Overdue;
+    - **Skills grid:** people against the scenario's scorecard skills, each cell the average 1–5 score, in shades of blue with the number printed;
+    - **Attempts**, each linking to its scorecard.
+  - **Person page:** their score over time with the pass mark drawn in (hover a point for details, click to open the scorecard), their three weakest skills, their assignments and every attempt.
+  - **CSV downloads** match what's on screen: a **People** file (one row per person per scenario) and an **Attempts** file (one row per attempt per skill, with the quoted evidence and a link to the scorecard). They open cleanly in Excel, and a cell that starts like a formula can't run as one.
+- **Why:** most training tools treat reporting as an afterthought, or keep it in their priciest plan, and it's what a manager needs to show that practice is working (our market research, Dec 16).
+- **How it stays private:** the report reads the database as the signed-in admin, so the existing company walls (row-level security) decide what it can see. Employees are sent back to their dashboard, and the CSV links refuse them (403).
+- **A demo team:** the shared demo had one employee, so the report looked empty. Six sample employees now come with about four weeks of scored practice: a strong performer, one who improves, a voice-heavy one, one who struggles with an overdue assignment, one who only practises one scenario, and one who hasn't started. Their scorecards quote lines they really said in the stored transcripts. They can't sign in or be removed, and the nightly demo repair rebuilds their history so "last 30 days" always has data. Nothing a visitor made is touched. (`migrations/20261217021800_demo_team.sql`, plus a follow-up so a visitor's own assignments to them are kept.)
+- **Checked:**
+  - 41 new report rules in CI (`scripts/report-rules.mjs`): statuses, the pass mark, filters, the skills grid when a skill is renamed, and CSV escaping;
+  - the security checks: 94 out of 94, including "users can't rebuild the demo team";
+  - in Chrome on the local stack, light and dark: every view, the filters, hover and both CSVs (valid files, every row the same width);
+  - as the demo employee: the report redirects, and both CSVs return 403.
+
+### 2026-12-16: Faster public pages, a proper 404 title, and tidy-ups
+- **Faster home and pricing pages:**
+  - **What:** Amplify's CDN (its worldwide cache) can now serve the home and pricing pages. Before, every visit went to our server, and a first visit after a quiet spell took about 1.6 seconds.
+  - **How:**
+    - The home page's "the demo isn't available" notice now reads the address bar in the browser, so the page itself is the same for everyone and is built ahead of time.
+    - The pricing page is built ahead of time with the plans in it, and rebuilt in the background at most every 5 minutes. A price change still shows at once: `scripts/pricing.mjs` clears the page's cache.
+  - **Safety net:** if a build can't reach the database (for example GitHub's test build), the pricing page shows "Our plans are being updated" and tries again a minute later.
+- **404 tab title:** the "page not found" page's browser tab now says "Page not found · PersonaStudio" instead of the full site title.
+- **README:** the security check count now says 93 out of 93.
+- **robots.txt and sitemap:** search engines now get `/robots.txt`, which lets them index the public pages but not signed-in pages, the API or one-time links (invites, password resets), and `/sitemap.xml`, which lists the home, pricing and sign-up pages so they're found faster. Both point at the production address.
+- **Skill proof:** `docs/agent-toolkit-proof.md` gains rows for security headers, CDN caching, diagnosing the phone echo from logs and the database, and the production release.
+
 ### 2026-12-16: The persona no longer hears itself on a phone speaker
 - **What happened:** on Android Chrome with the speaker on, the microphone picked up Emily's own voice. The AI took it for the employee. In a test call she heard her words read back ("why are you repeating me") and got angry at the employee for "mocking" her.
 - **Why:** browsers have echo cancelling, but Chrome only cancels sound that comes in through its video-call machinery (WebRTC). We played the persona's voice another way, so Chrome didn't know to take it out of the microphone. On a laptop it worked by luck (headphones, or the computer's own echo cancelling).
@@ -18,7 +50,10 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 - **Checked:**
   - 9 new relay tests: exact and partial echoes, a real reply that shares words, short answers, timing. All 52 pass.
   - A real local call in Chrome: both connections came up, Emily's voice played through them (about 34 ms of added delay), and hanging up closed everything.
-  - Still to do: your Android test on preview.
+  - **Tested on Android Chrome, on speaker, on preview:**
+    - with "I'm using headphones" ticked (only the new playback protecting the call), the call was clean, with no repeated words;
+    - with the speaker guard on, one 3-word echo got through at the very start (echo cancelling needs a few seconds to adjust), and the relay dropped it (`echo dropped: 3 words`). It isn't in the transcript or the score.
+- **Afterwards:** the preview relay's temporary "hand over after 3 minutes" test setting was removed. Preview now hands over about 5 minutes before each 60-minute connection ends.
 
 ### 2026-12-16: Security headers
 - **What:** every page now tells the browser four extra safety rules:

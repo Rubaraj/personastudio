@@ -103,3 +103,7 @@ const repaired = await service.rpc("register_demo_people", { p_admin: adminId, p
 check("register demo people", repaired);
 console.log(`Demo company ready: "${DEMO_COMPANY_NAME}" with a demo admin, a demo employee and three demo personas.`);
 console.log("Repair:", JSON.stringify(repaired.data));
+// The six sample employees and their practice history, for the team report.
+const team = await service.rpc("refresh_demo_team");
+check("demo team", team);
+console.log("Demo team:", JSON.stringify(team.data));

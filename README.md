@@ -21,13 +21,13 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ Live |
 | 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | ✅ Live |
 | 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | ✅ Live |
-| 5 Polish | A protected demo repaired every night, measured running costs, pricing page | In progress |
+| 5 Polish | A protected demo repaired every night, measured running costs, pricing page, a team report for admins with CSV downloads | In progress |
 
 ## How it works
 
 | Who | What they do |
 |---|---|
-| Admin | Signs up a company, drafts personas with AI or by hand, invites employees with a link, assigns personas, tracks progress |
+| Admin | Signs up a company, drafts personas with AI or by hand, invites employees with a link, assigns personas, tracks progress in a team report (filters, pass mark, skills grid, CSV) |
 | Employee | Joins through an invite link, practices an assigned persona by voice or text, gets a scorecard after each session |
 | Judge or visitor | One click on "Try as Admin" or "Try as Employee" opens a shared sample company, no account needed |
 
@@ -50,7 +50,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 
 ## Security checks
 
-- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **93 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans and who may set a persona's call length. **92 out of 92 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
+- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **94 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans, who may set a persona's call length and who may rebuild the demo team. **94 out of 94 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
 - Transcripts and scorecards are written only by the server. The browser sends just the employee's own words, and nobody, not even the employee, can write those tables through the database API.
 - A persona's hidden instructions live in their own table that only the company's admins can read, so employees can't find them by calling the API themselves.
 - Sign-in sessions live in an HTTP-only cookie, which page scripts can't read, for both email and GitHub sign-in.
@@ -63,9 +63,10 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Test | What it proves |
 |---|---|
 | Lint, type check and a production build | The app builds and the code is consistent |
-| Security checks (`scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **93** company-wall checks above. No AWS access and no real data |
+| Security checks (`scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **94** company-wall checks above. No AWS access and no real data |
 | Leak-guard rules (`scripts/leak-guard-cases.mjs`, and the relay's Python copy) | The text chat's guard and the voice relay's guard block exactly the same 15 cases, so they can't drift apart |
 | Scoring rules (`scripts/scorecard-rules.mjs`) | The caps the app applies after the AI scores: no real quote means at most 2 out of 5, and a very short practice can't score high |
+| Team report rules (`scripts/report-rules.mjs`) | Assignment statuses and the pass mark, the report's filters, the skills grid, and CSV files that are safe to open in a spreadsheet |
 
 None of these call the AI, so they're free and give the same answer every time.
 

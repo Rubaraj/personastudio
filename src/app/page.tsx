@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { DemoSubmitButton } from "@/components/landing/demo-button";
+import { DemoNotice } from "@/components/landing/demo-notice";
 import { MobileNav } from "@/components/landing/mobile-nav";
 import { ScenarioShowcase } from "@/components/landing/scenario-showcase";
 import { OAuthLanding } from "@/components/oauth-landing";
@@ -47,7 +48,7 @@ const STEPS = [
   },
 ];
 
-export default function Home({ searchParams }: PageProps<"/">) {
+export default function Home() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-foreground">
       <OAuthLanding />
@@ -252,7 +253,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
               </div>
 
               <Suspense fallback={null}>
-                <DemoNotice searchParams={searchParams} />
+                <DemoNotice />
               </Suspense>
             </div>
           </div>
@@ -494,12 +495,3 @@ export default function Home({ searchParams }: PageProps<"/">) {
   );
 }
 
-async function DemoNotice({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const { demo } = await searchParams;
-  if (demo !== "unavailable") return null;
-  return (
-    <p role="status" className="mt-4 text-sm font-medium text-destructive">
-      The demo isn&apos;t available right now. Please try again in a few minutes.
-    </p>
-  );
-}
