@@ -553,6 +553,7 @@ export type Database = {
           is_valid: boolean
         }[]
       }
+      refresh_demo_team: { Args: never; Returns: Json }
       register_demo_people: {
         Args: { p_admin: string; p_employee: string }
         Returns: Json

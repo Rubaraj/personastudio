@@ -204,6 +204,12 @@ Amplify has no built-in scheduler, so an EventBridge rule calls the app through 
 
 The demo is protected rather than reset: the three demo personas, the demo admin and employee, and the employee's demo assignments are marked `protected`. A database trigger refuses any change or delete of a protected row by a user, and only the server can mark rows protected. The nightly repair puts that content back exactly as seeded (from the private `demo_seed` table) and clears voice sessions that never connected. Nothing a visitor created is changed or deleted.
 
+The demo also has a **sample team**: six employees with no sign-in account (they can't log in), protected like the rest. `refresh_demo_team()` (server only) rebuilds their practice from private templates (a transcript and scorecard per persona and level), dated relative to the moment it runs, so the team report always has recent data. The nightly job calls it after the repair. It deletes and rebuilds only the sample team's own sessions and protected assignments.
+
+### 7. Team report and CSV
+
+Admins open `/app/reports`; employees are redirected to `/app`. The page and the two CSV routes (`/api/reports/people.csv`, `/api/reports/attempts.csv`, 403 for anyone but an admin) load the company's members, personas, assignments and scored sessions with their scorecards **as the signed-in admin**, so row-level security limits them to that company (newest 5,000 scored sessions). All the sums happen in `src/lib/report-core.ts`, a pure module tested in CI: the filters (period, scenarios, people, text or voice, assigned only, pass mark), assignment statuses (from every attempt; scores follow the period), the tables, the skills grid and CSV building, which defuses cells that start with `=`, `+`, `-` or `@`.
+
 ## Data model
 
 All tables live in Postgres's `public` schema. Accounts and password hashes live in the platform's separate `auth` schema, which our code can't read. Each migration that creates a table also adds its grants and row-level security rules.
