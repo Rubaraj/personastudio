@@ -245,6 +245,15 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - Old and new parts must work together during a deploy: the relay tells the app how long a call it can run, and an old relay that says nothing keeps the old 7-minute limit.
 ---
 
+**A report the admin shapes, not one we guess.**
+- The plan was a fixed 70% pass mark. The owner pushed back: managers want to ask their own questions ("who reached 80%?", "how did voice practice go last week?"). So the pass mark became a control on the report, next to the period, scenarios, people and practice type, and nothing about it is stored.
+- Every choice lives in the page address. A view can be bookmarked or sent to a colleague, and the CSV buttons download exactly what's on screen.
+- One subtle rule: an assignment's status looks at every attempt ever made, but the scores follow the chosen period. Otherwise someone who passed in November would show as "Not started" in a December report.
+- No new database access was needed. The report reads as the signed-in admin, so the same row-level security that keeps companies apart keeps the report honest.
+- An empty report sells nothing. The demo now has a sample team with a month of practice, rebuilt every night so the dates stay fresh, and every quote on their scorecards really appears in their transcripts.
+
+---
+
 ## Tips for other builders (collected as we go)
 
 1. **Check what your AWS account can actually use, before you design.**

@@ -355,6 +355,9 @@ try {
   const aRepair = await a.client.rpc("repair_demo");
   const anonRepair = await anon.rpc("repair_demo");
   expect("Users and visitors can't run the demo repair", Boolean(aRepair.error) && Boolean(anonRepair.error));
+  const aTeam = await a.client.rpc("refresh_demo_team");
+  const anonTeam = await anon.rpc("refresh_demo_team");
+  expect("Users and visitors can't rebuild the demo team", Boolean(aTeam.error) && Boolean(anonTeam.error));
   const aRegister = await a.client.rpc("register_demo_people", { p_admin: a.id, p_employee: c.id });
   expect("Users can't register themselves as the demo people", Boolean(aRegister.error));
   await service.from("members").update({ protected: false }).eq("user_id", c.id);
