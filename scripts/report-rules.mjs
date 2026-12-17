@@ -1,5 +1,6 @@
 // Checks the admin team report's rules on hand-made data (no database, runs in CI):
-// statuses and the pass mark, filters, the tables, the skills grid, weakest skills and CSV.
+// statuses and the pass mark, filters, the tables, the skills grid, weakest skills, CSV and
+// compliance (pass rates, the filter, most-missed rules and admin corrections).
 //   node scripts/report-rules.mjs
 import {
   attemptsCsv,
@@ -8,6 +9,7 @@ import {
   csvFileName,
   filtersToQuery,
   gridScenario,
+  missedRules,
   parseFilters,
   peopleCsv,
   skillsGrid,
@@ -15,6 +17,7 @@ import {
   toCsv,
   weakestSkills,
 } from "../src/lib/report-core.ts";
+import { applyReviews } from "../src/lib/compliance.ts";
 
 let failed = 0;
 function check(name, ok, detail = "") {
@@ -164,6 +167,54 @@ const data = {
   check("attempts CSV: one row per attempt per skill", attempts.length === 1 + skillRows, `${attempts.length} vs ${1 + skillRows}`);
   check("attempts CSV links the scorecard", attempts[1].includes("https://example.com/app/practice/"));
   check("file name", csvFileName("Northwind Support (Demo)", "people", NOW) === "northwind-support-demo-people-2026-12-17.csv");
+}
+
+// -- compliance ---------------------------------------------------------------------------
+{
+  const rule = (text, kind, verdict, quote = null) => ({ text, kind, tip: "", verdict, quote, note: "" });
+  const rec = "Tell the customer the call is recorded";
+  const promise = "Never promise a refund date";
+  const results = (a, b) => applyReviews([rule(rec, "must_say", a, a === "followed" ? "this call is recorded" : null), rule(promise, "must_not_say", b, b === "not_followed" ? "=refund by Friday, \"promise\"" : null)], []);
+  const withRules = [
+    attempt(ana, refund, 3, 80, [4, 4, 4], { compliance: results("followed", "followed") }), // pass
+    attempt(ana, refund, 2, 70, [4, 3, 4], { compliance: results("followed", "not_followed") }), // fail
+    attempt(ben, refund, 2, 60, [3, 3, 3], { compliance: results("needs_review", "followed") }), // review
+    attempt(ben, refund, 1, 65, [3, 3, 4], { compliance: results("not_followed", "not_followed") }), // fail
+  ];
+  const d2 = { ...data, attempts: [...data.attempts, ...withRules] };
+  const r = buildReport(d2, parseFilters({}), NOW);
+  check("tile counts sessions with rules by result", eq(r.tiles.compliance, { checked: 4, passed: 1, failed: 2, review: 1 }), JSON.stringify(r.tiles.compliance));
+  const anaRow = r.people.find((x) => x.person.id === ana.id);
+  check("person pass rate: 1 of 2", anaRow.compliancePassRate === 50, String(anaRow.compliancePassRate));
+  const cara = r.people.find((x) => x.person.id === "u-cara");
+  check("no rules: pass rate blank", cara.compliancePassRate === null);
+  const refundRow = r.scenarios.find((x) => x.scenario.id === refund.id);
+  check("scenario pass rate: 1 of 4", refundRow.compliancePassRate === 25, String(refundRow.compliancePassRate));
+  check("filter: failed only", buildReport(d2, parseFilters({ compliance: "fail" }), NOW).attempts.length === 2);
+  check("filter: needs review only", buildReport(d2, parseFilters({ compliance: "review" }), NOW).attempts.length === 1);
+  check("filter round trip", filtersToQuery(parseFilters({ compliance: "review" })) === "compliance=review");
+  check("filter: bad value falls back", parseFilters({ compliance: "maybe" }).compliance === "all");
+  const missed = missedRules(r, ben.id);
+  check("most-missed rules: ties by name", eq(missed.map((m) => [m.rule, m.missed, m.checked]), [[promise, 1, 2], [rec, 1, 2]]), JSON.stringify(missed));
+  check("most-missed rules: counts", eq(missedRules(r, ana.id).map((m) => [m.rule, m.missed, m.checked]), [[promise, 1, 2]]), JSON.stringify(missedRules(r, ana.id)));
+  // An admin correction turns Ben's review into a pass.
+  const corrected = { ...withRules[2], compliance: applyReviews(withRules[2].compliance.map((x) => ({ text: x.text, kind: x.kind, tip: x.tip, verdict: x.aiVerdict, quote: x.quote, note: x.note })), [{ ruleIndex: 0, verdict: "followed", reason: "Said it, paraphrased", reviewedAt: daysAgo(0) }]) };
+  const r2 = buildReport({ ...d2, attempts: d2.attempts.map((a) => (a.sessionId === corrected.sessionId ? corrected : a)) }, parseFilters({}), NOW);
+  check("a correction changes the result", eq(r2.tiles.compliance, { checked: 4, passed: 2, failed: 2, review: 0 }), JSON.stringify(r2.tiles.compliance));
+  // CSVs
+  const people = peopleCsv(r).replace("\uFEFF", "").trim().split("\r\n");
+  check("people CSV has compliance columns", people[0].includes("Compliance passed,Compliance failed,Compliance needs review"));
+  const anaRefund = people.find((l) => l.startsWith("Ana Lopez") && l.includes(refund.title));
+  check("people CSV counts Ana's results", anaRefund.includes(",1,1,0,70,"), anaRefund);
+  const csv = attemptsCsv(r2, "https://example.com");
+  const lines = csv.replace("\uFEFF", "").trim().split("\r\n");
+  const header = lines[0].split(",");
+  const ruleRows = r2.attempts.reduce((k, a) => k + (a.compliance?.length ?? 0), 0);
+  const skillRows = r2.attempts.reduce((k, a) => k + a.criteria.length, 0);
+  check("attempts CSV: a row per skill and per rule", lines.length === 1 + skillRows + ruleRows, `${lines.length} vs ${1 + skillRows + ruleRows}`);
+  check("attempts CSV: rule rows show the result and quote, defused", csv.includes("Not followed,\"'=refund by Friday, \"\"promise\"\"\""));
+  check("attempts CSV: correction reason shown", csv.includes("Said it, paraphrased"));
+  check("attempts CSV header has rule columns", header.includes("Rule result") && header.at(-1) === "Scorecard");
 }
 
 if (failed) {

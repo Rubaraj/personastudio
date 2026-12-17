@@ -6,6 +6,7 @@ import { ReportFilterBar } from "@/components/report-filters";
 import { HeatCell, HeatLegend, ReportTiles, StatusBadge, dayText, minutesText, pct } from "@/components/report-parts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ComplianceBadge } from "@/components/compliance";
 import { formatWhen } from "@/lib/practice";
 import {
   STATUS_LABEL,
@@ -83,7 +84,10 @@ async function TeamReport({ searchParams }: { searchParams: PageProps<"/app/repo
         </p>
       ) : null}
 
-      <ReportTiles tiles={report.tiles} />
+      <ReportTiles
+        tiles={report.tiles}
+        reviewHref={`/app/reports?${filtersToQuery(filters, { compliance: "review", view: "attempts" })}`}
+      />
 
       <nav aria-label="Report views" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b">
         {TABS.map((t) => (
@@ -109,6 +113,7 @@ async function TeamReport({ searchParams }: { searchParams: PageProps<"/app/repo
 const th = "px-3 py-2 text-left text-xs font-medium text-muted-foreground";
 const thNum = `${th} text-right`;
 const td = "px-3 py-2.5";
+const rate = (n: number | null) => (n === null ? "–" : `${n}%`);
 const tdNum = `${td} text-right tabular-nums`;
 
 function Table({ children }: { children: React.ReactNode }) {
@@ -146,6 +151,7 @@ function ByPerson({ report, q }: { report: Report; q: string }) {
           <th className={thNum}>Average</th>
           <th className={thNum}>Assignments passed</th>
           <th className={thNum}>Overdue</th>
+          {report.tiles.compliance.checked ? <th className={thNum}>Compliance pass rate</th> : null}
         </tr>
       </thead>
       <tbody className="divide-y">
@@ -166,6 +172,11 @@ function ByPerson({ report, q }: { report: Report; q: string }) {
             <td className={tdNum}>{pct(r.averagePct)}</td>
             <td className={tdNum}>{r.assigned ? `${r.passed} of ${r.assigned}` : "–"}</td>
             <td className={tdNum}>{r.overdue ? <span className="font-medium text-destructive">{r.overdue}</span> : "–"}</td>
+            {report.tiles.compliance.checked ? (
+              <td className={tdNum} title={r.compliance.checked ? `${r.compliance.passed} of ${r.compliance.checked} sessions with rules passed` : undefined}>
+                {rate(r.compliancePassRate)}
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>
@@ -188,6 +199,7 @@ function ByScenario({ report }: { report: Report }) {
             <th className={thNum}>First try</th>
             <th className={thNum}>Best</th>
             <th className={thNum}>Average</th>
+            {report.tiles.compliance.checked ? <th className={thNum}>Compliance pass rate</th> : null}
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -209,6 +221,11 @@ function ByScenario({ report }: { report: Report }) {
               <td className={tdNum}>{pct(s.firstPct)}</td>
               <td className={tdNum}>{pct(s.bestPct)}</td>
               <td className={tdNum}>{pct(s.averagePct)}</td>
+              {report.tiles.compliance.checked ? (
+                <td className={tdNum} title={s.compliance.checked ? `${s.compliance.passed} of ${s.compliance.checked} sessions passed` : undefined}>
+                  {rate(s.compliancePassRate)}
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>
@@ -327,6 +344,7 @@ function Attempts({ report }: { report: Report }) {
   const people = new Map(report.people.map((r) => [r.person.id, r.person.name]));
   const scenarios = new Map(report.scenarios.map((s) => [s.scenario.id, s.scenario.title]));
   const shown = report.attempts.slice(0, 300);
+  const anyRules = report.attempts.some((a) => a.compliance);
   return (
     <div className="grid gap-2">
       <Table>
@@ -338,6 +356,7 @@ function Attempts({ report }: { report: Report }) {
             <th className={th}>Practice</th>
             <th className={thNum}>Score</th>
             <th className={th}>Pass mark</th>
+            {anyRules ? <th className={th}>Compliance</th> : null}
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -357,6 +376,11 @@ function Attempts({ report }: { report: Report }) {
               <td className={td}>
                 {a.overallPct >= report.filters.passMark ? STATUS_LABEL.passed : <span className="text-muted-foreground">Below</span>}
               </td>
+              {anyRules ? (
+                <td className={td}>
+                  {a.compliance ? <ComplianceBadge results={a.compliance} short /> : <span className="text-muted-foreground">–</span>}
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>

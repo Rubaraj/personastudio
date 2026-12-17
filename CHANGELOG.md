@@ -8,6 +8,23 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-17: Compliance rules on the scorecard and in the team report
+- **What:** a persona can now have up to 6 **compliance rules**: things the employee must say, or must never say (for example "Tell the customer the call is recorded", "Never promise next year's price"). Each rule can have a "try instead" tip.
+  - **Admins** add, edit and remove rules in the persona editor. When the AI drafts a persona for a scenario that needs them (money, personal data, promises, regulated advice) it suggests up to 3, with a note to check them with a compliance team. Plain soft-skills scenarios get none.
+  - **Employees** see the rules under the briefing before they start.
+  - **Every scorecard** gets a separate **Compliance** badge next to the score: **Pass**, **Fail** (any rule not followed) or **Needs review**. The overall % doesn't change. Below the skills, each rule shows Followed, Not followed or Needs review, the employee's exact words, and the tip when it wasn't followed. A footer says it's practice feedback, not a legal compliance check.
+  - **Admins can correct** any verdict with a required reason. The correction shows on the scorecard with the date, what the AI said and why it changed, and the badge and report follow it.
+  - **Team report:** a "Compliance passed" tile with a link to the sessions that need review, a compliance pass rate by person and by scenario, a compliance filter (failed only, needs review only), a badge on each attempt, and "Compliance rules missed" on each person's page. The **People CSV** gains passed, failed and needs-review counts; the **Attempts CSV** gains one row per rule with its result, the employee's words and any correction.
+  - **Demo:** Emily's refund persona has two rules, and the sample team's scorecards for it show all three results.
+- **Why:** regulated teams (insurance, finance, collections, healthcare) must train exact wording, and few practice tools check it outside their priciest plans (our market research, Dec 16).
+- **How it stays honest:** the rules are judged in the same AI scoring call (no extra cost). A verdict that needs evidence only stands with words the employee really said; otherwise the rule says Needs review instead of guessing. Old scorecards and personas without rules look exactly as before.
+- **How it stays private:** corrections live in a new table, `compliance_reviews`, with row-level security: only the company's admins can write them (signed as themselves), and only those admins and the employee whose session it is can read them. (`migrations/20261217052005_compliance_rules.sql`, `20261217052009_compliance_reviews.sql`, `20261217053720_demo_compliance.sql`.) The old way of saving a persona still works, so a deploy can't break an open editor.
+- **Checked:**
+  - scoring rules 33 out of 33 and report rules 58 out of 58 in CI, including fake quotes, a negation ("I can't promise a date"), quotes from the persona's lines not counting, and corrections changing Pass or Fail;
+  - the security checks: 106 out of 106, including "an employee can't correct their own verdict", "another company can't see or change corrections" and "no more than 6 rules";
+  - the real AI model (`scripts/compliance-consistency.mjs`): 9 out of 9 right on three conversations scored three times each;
+  - in Chrome on the local stack, light and dark: an AI draft of an insurance scenario suggested two sensible rules; a text practice that promised a lower price got "Fail, 2 rules not followed" with the quote; two corrections saved and changed the badge; the report filters and both CSVs (every row the same width); the employee sees the rules on the briefing.
+
 ### 2026-12-17: Team report for admins, with CSV downloads, and a demo team
 - **What:** admins get a **Team report** (`/app/reports`, and a card at the top of the dashboard) that answers "how is my team doing?".
   - **The admin chooses the report:** period (last 7, 30 or 90 days, all time, or custom dates), scenarios, people, text or voice, assigned only, and the **pass mark** (default 70%). The choices live in the address, so a view can be bookmarked or shared.

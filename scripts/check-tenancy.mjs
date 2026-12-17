@@ -232,6 +232,45 @@ try {
     (await b.client.from("scorecards").select("overall_pct")).data,
   ]);
   expect("B can't see A's sessions, transcripts or scores", !bLeak.includes(sessionC.id) && !bLeak.includes(SAID));
+
+  // --- Compliance rules on personas, and admin corrections of compliance verdicts.
+  const rulesArgs = { ...personaArgs(null), p_voice: "tiffany", p_call_minutes: 10 };
+  const rule = (text, kind = "must_say") => ({ text, kind, tip: "" });
+  const tooMany = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: Array.from({ length: 7 }, (_, i) => rule(`Rule ${i}`)) });
+  expect("save_persona refuses more than 6 compliance rules", Boolean(tooMany.error));
+  const badKind = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [rule("Say hello", "maybe")] });
+  expect("save_persona refuses a rule of an unknown kind", Boolean(badKind.error));
+  const { data: rulesPersona, error: er } = await a.client.rpc("save_persona", {
+    ...rulesArgs, p_compliance: [rule("Tell the customer the call is recorded")],
+  });
+  expect("Admin A can save a persona with compliance rules", !er && Boolean(rulesPersona), er?.message);
+  const cRules = (await c.client.from("personas").select("compliance").eq("id", rulesPersona)).data ?? [];
+  expect("Employee C can read the rules (they're on the briefing)", cRules[0]?.compliance?.length === 1);
+  const cSetRules = await c.client.from("personas").update({ compliance: [] }).eq("id", rulesPersona).select("id");
+  expect("Employee C can't change the rules", Boolean(cSetRules.error) || (cSetRules.data ?? []).length === 0);
+
+  await service.from("scorecards").update({
+    compliance: [{ ...rule("Tell the customer the call is recorded"), verdict: "not_followed", quote: null, note: "" }],
+  }).eq("session_id", sessionC.id);
+  const correct = (client, by, extra = {}) => client.from("compliance_reviews").insert({
+    session_id: sessionC.id, company_id: companyA, rule_index: 0, verdict: "followed", reason: "Said it", reviewed_by: by, ...extra,
+  }).select("session_id");
+  const cCorrect = await correct(c.client, c.id);
+  expect("Employee C can't correct a verdict, even on their own session", Boolean(cCorrect.error) || (cCorrect.data ?? []).length === 0);
+  const bCorrect = await correct(b.client, b.id);
+  expect("B can't correct A's verdicts", Boolean(bCorrect.error) || (bCorrect.data ?? []).length === 0);
+  const aSpoof = await correct(a.client, c.id);
+  expect("Admin A can't sign a correction as someone else", Boolean(aSpoof.error));
+  const aBlank = await correct(a.client, a.id, { reason: "   " });
+  expect("A correction needs a reason", Boolean(aBlank.error));
+  const aCorrect = await correct(a.client, a.id);
+  expect("Admin A can correct a verdict, with a reason", !aCorrect.error && (aCorrect.data ?? []).length === 1, aCorrect.error?.message);
+  const seen = async (client) => ((await client.from("compliance_reviews").select("reason").eq("session_id", sessionC.id)).data ?? []).length;
+  expect("C sees the correction on their own session; D and B don't",
+    (await seen(c.client)) === 1 && (await seen(d.client)) === 0 && (await seen(b.client)) === 0);
+  const cEditCorrection = await c.client.from("compliance_reviews").update({ verdict: "not_followed" }).eq("session_id", sessionC.id).select("session_id");
+  expect("Employee C can't change a correction", Boolean(cEditCorrection.error) || (cEditCorrection.data ?? []).length === 0);
+  await service.from("personas").delete().eq("id", rulesPersona); // keeps the persona counts below as they were
   const anonLeak = await anon.from("messages").select("text");
   expect("Signed-out visitor can't read transcripts", Boolean(anonLeak.error) || (anonLeak.data ?? []).length === 0);
 

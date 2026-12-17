@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { EndPracticeButton, StartPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { PracticeChat } from "@/components/practice-chat";
 import { ScorecardView } from "@/components/scorecard";
+import { RulesList } from "@/components/compliance";
 import { Transcript } from "@/components/transcript";
 import { VoiceCall } from "@/components/voice-call";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BrandLoader } from "@/components/ui/loader";
 import { RefreshWhileScoring } from "@/components/refresh-while-scoring";
-import { getPracticeSession, getScorecard, listMembers, listMessages, requireUser } from "@/lib/data";
+import { getMembership, getPracticeSession, getScorecard, listMembers, listMessages, requireUser } from "@/lib/data";
 import { noticeFor } from "@/lib/notices";
 import { roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
@@ -48,11 +49,13 @@ async function PracticeView({
   const session = await getPracticeSession(user, id);
   if (!session) notFound();
 
-  const [persona, messages, card] = await Promise.all([
+  const [persona, messages, card, membership] = await Promise.all([
     loadPersonaForPractice(session.personaId, session.companyId),
     listMessages(user, session.id),
     session.status === "scored" ? getScorecard(user, session.id) : Promise.resolve(null),
+    getMembership(user),
   ]);
+  const isAdmin = membership?.role === "admin" && membership.companyId === session.companyId;
   const isOwner = session.employeeId === user.id;
   const personaName = persona?.personaName ?? "The persona";
   // The call's time left: fixed once it has connected; before that, what it would get now.
@@ -109,6 +112,11 @@ async function PracticeView({
             <details className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">
               <summary className="cursor-pointer font-medium">Your briefing</summary>
               <p className="mt-2 whitespace-pre-line leading-relaxed text-muted-foreground">{persona.briefing}</p>
+              {persona.rules.length ? (
+                <div className="mt-3">
+                  <RulesList rules={persona.rules} compact />
+                </div>
+              ) : null}
             </details>
           ) : null}
           {session.mode === "voice" ? (
@@ -133,7 +141,7 @@ async function PracticeView({
 
       {session.status === "scored" && card ? (
         <>
-          <ScorecardView card={card} short={isShortPractice(messages)} />
+          <ScorecardView card={card} short={isShortPractice(messages)} sessionId={session.id} canCorrect={isAdmin} />
           {isOwner ? (
             <div className="flex flex-wrap gap-2">
               <StartPracticeButton

@@ -102,6 +102,13 @@ export function ReportFilterBar({
           <option value="voice">Voice only</option>
         </select>
       </Field>
+      <Field label="Compliance">
+        <select name="compliance" defaultValue={f.compliance} className={control}>
+          <option value="all">Any result</option>
+          <option value="fail">Failed only</option>
+          <option value="review">Needs review only</option>
+        </select>
+      </Field>
       <Field label="Pass mark %">
         <input type="number" name="pass" min={50} max={100} step={5} defaultValue={f.passMark} className={`${control} w-20 tabular-nums`} />
       </Field>

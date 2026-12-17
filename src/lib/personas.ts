@@ -35,9 +35,39 @@ export const LIMITS = {
   criterionDescription: 300,
   criteria: 6,
   brief: 600,
+  ruleText: 200,
+  ruleTip: 200,
+  rules: 6,
 } as const;
 
 export type Criterion = { name: string; description: string };
+
+/** Compliance: something the employee must say, or must never say, in this scenario. */
+export const RULE_KINDS = ["must_say", "must_not_say"] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
+
+export const RULE_KIND_LABEL: Record<RuleKind, string> = {
+  must_say: "Must say",
+  must_not_say: "Must not say",
+};
+
+/** `tip` is what to say instead, shown on the scorecard when the rule isn't followed. */
+export type ComplianceRule = { text: string; kind: RuleKind; tip: string };
+
+/** Rules from untrusted input (a form, the AI's answer, a database row), trimmed to the limits. */
+export function toRules(value: unknown): ComplianceRule[] {
+  return (Array.isArray(value) ? value : [])
+    .map((r) => {
+      const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+      return {
+        text: clean(o.text, LIMITS.ruleText),
+        kind: RULE_KINDS.includes(o.kind as RuleKind) ? (o.kind as RuleKind) : "must_say",
+        tip: clean(o.tip, LIMITS.ruleTip),
+      };
+    })
+    .filter((r) => r.text)
+    .slice(0, LIMITS.rules);
+}
 
 /** Everything an admin edits. `instructions` is the hidden part employees never see. */
 export type PersonaDraft = {
@@ -47,6 +77,8 @@ export type PersonaDraft = {
   briefing: string;
   difficulty: Difficulty;
   rubric: Criterion[];
+  /** Compliance rules: public, like the rubric. Employees see them on the briefing. */
+  compliance: ComplianceRule[];
   instructions: string;
   voice: Voice;
   /** The longest a voice call with this persona may run, in whole minutes. */
@@ -70,6 +102,7 @@ export const EMPTY_DRAFT: PersonaDraft = {
   briefing: "",
   difficulty: "medium",
   rubric: [{ name: "", description: "" }],
+  compliance: [],
   instructions: "",
   voice: "tiffany",
   callMinutes: CALL_MINUTES.default,
@@ -102,6 +135,7 @@ export function toDraft(input: unknown): PersonaDraft {
     briefing: clean(o.briefing, LIMITS.briefing),
     difficulty,
     rubric,
+    compliance: toRules(o.compliance),
     instructions: clean(o.instructions, LIMITS.instructions),
     voice: isVoice(o.voice) ? o.voice : "tiffany",
     callMinutes: toCallMinutes(o.callMinutes),

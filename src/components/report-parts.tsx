@@ -43,7 +43,7 @@ export const dayText = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-US", { dateStyle: "medium" }) : "–";
 export const minutesText = (m: number) => (m === 0 ? "–" : m < 10 ? `${m} min` : `${Math.round(m)} min`);
 
-function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
+function Tile({ label, value, note }: { label: string; value: string; note?: React.ReactNode }) {
   return (
     <div className="rounded-lg border bg-card p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
@@ -56,9 +56,10 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 const compact = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(1)}K` : n.toLocaleString("en-US"));
 
 /** The report's headline numbers for the chosen filters. */
-export function ReportTiles({ tiles: t }: { tiles: Tiles }) {
+export function ReportTiles({ tiles: t, reviewHref }: { tiles: Tiles; reviewHref?: string }) {
+  const c = t.compliance;
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+    <div className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${c.checked ? "lg:grid-cols-7" : "lg:grid-cols-6"}`}>
       <Tile label="Practised" value={`${t.practised} of ${t.teamSize}`} note="people in this period" />
       <Tile label="Scored sessions" value={compact(t.sessions)} />
       <Tile label="Average score" value={pct(t.averagePct)} />
@@ -69,6 +70,21 @@ export function ReportTiles({ tiles: t }: { tiles: Tiles }) {
         note={t.assignmentsTotal ? `${Math.round((t.assignmentsPassed / t.assignmentsTotal) * 100)}%` : undefined}
       />
       <Tile label="Overdue" value={String(t.overdue)} note={t.overdue ? "assignments past their due date" : undefined} />
+      {c.checked ? (
+        <Tile
+          label="Compliance passed"
+          value={`${c.passed} of ${c.checked}`}
+          note={
+            c.review && reviewHref ? (
+              <Link href={reviewHref} className="underline underline-offset-2 hover:text-foreground">
+                {c.review} {c.review === 1 ? "needs" : "need"} review
+              </Link>
+            ) : (
+              "sessions with rules"
+            )
+          }
+        />
+      ) : null}
     </div>
   );
 }

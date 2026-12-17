@@ -35,6 +35,7 @@ async function EditPersona({ params }: { params: PageProps<"/app/personas/[id]/e
           briefing: persona.briefing,
           difficulty: persona.difficulty,
           rubric: persona.rubric.length ? persona.rubric : [{ name: "", description: "" }],
+          compliance: persona.rules,
           instructions: instructions ?? "",
           voice: persona.voice,
           callMinutes: persona.callMinutes,

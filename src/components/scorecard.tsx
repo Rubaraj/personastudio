@@ -2,6 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { cn } from "@/lib/utils";
 import { scoreLabel, type Scorecard } from "@/lib/practice";
 import { SHORT_PRACTICE_MAX, SHORT_PRACTICE_REPLIES } from "@/lib/scoring-core";
+import { ComplianceBadge, ComplianceCard } from "@/components/compliance";
 
 /** Five small blocks, filled up to the score. */
 function ScoreBar({ score }: { score: number }) {
@@ -15,7 +16,18 @@ function ScoreBar({ score }: { score: number }) {
 }
 
 /** The result of a practice session: overall score, then each criterion with evidence. */
-export function ScorecardView({ card, short = false }: { card: Scorecard; short?: boolean }) {
+export function ScorecardView({
+  card,
+  short = false,
+  sessionId,
+  canCorrect = false,
+}: {
+  card: Scorecard;
+  short?: boolean;
+  sessionId: string;
+  /** Admins of the company can correct compliance verdicts. */
+  canCorrect?: boolean;
+}) {
   // Older scorecards were made before the caps: only say "capped" when the scores show it.
   const capped = short && card.criteria.every((c) => c.score <= SHORT_PRACTICE_MAX);
   return (
@@ -27,6 +39,11 @@ export function ScorecardView({ card, short = false }: { card: Scorecard; short?
             <p className="mt-1 text-sm font-medium text-muted-foreground">{scoreLabel(card.overallPct)}</p>
           </div>
           <div className="grid min-w-0 flex-1 gap-2">
+            {card.compliance ? (
+              <div className="flex justify-center sm:justify-start">
+                <ComplianceBadge results={card.compliance} />
+              </div>
+            ) : null}
             <p className="text-sm leading-relaxed">{card.summary}</p>
             {capped ? (
               <p className="text-sm text-muted-foreground">
@@ -63,6 +80,10 @@ export function ScorecardView({ card, short = false }: { card: Scorecard; short?
           </Card>
         ))}
       </div>
+
+      {card.compliance ? (
+        <ComplianceCard results={card.compliance} sessionId={sessionId} canCorrect={canCorrect} />
+      ) : null}
 
       {card.tips.length > 0 ? (
         <Card>

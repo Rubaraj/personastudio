@@ -48,6 +48,15 @@ Fields:
   one sentence describing what good looks like in THIS scenario. Score professional skill, such
   as listening, empathy, clear next steps and staying calm. Never reward simply giving the
   persona everything they demand.
+- compliance: 0 to 3 rules the employee must follow in THIS conversation, only when the scenario
+  clearly involves them: money, refunds or credit; personal or account data; health, insurance,
+  legal or financial advice; recorded calls; promises the company may not be able to keep.
+  Each rule has text (one short sentence, under 20 words, like "Tell the customer the call is
+  recorded" or "Never promise a refund date before it is approved"), kind ("must_say" for
+  something they must say or do, "must_not_say" for something they must never say), and tip
+  (what to say instead, one short sentence). Use generic good practice, never cite a specific
+  law. For a plain soft-skills conversation (feedback, a difficult colleague, a sales
+  discovery call with nothing regulated), give an empty list.
 
 Always answer by calling the save_persona_draft tool.`;
 
@@ -68,8 +77,20 @@ const DRAFT_SCHEMA = {
         required: ["name", "description"],
       },
     },
+    compliance: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          text: { type: "string" },
+          kind: { type: "string", enum: ["must_say", "must_not_say"] },
+          tip: { type: "string" },
+        },
+        required: ["text", "kind", "tip"],
+      },
+    },
   },
-  required: ["title", "personaName", "personaRole", "briefing", "difficulty", "instructions", "rubric"],
+  required: ["title", "personaName", "personaRole", "briefing", "difficulty", "instructions", "rubric", "compliance"],
 } as const;
 
 /**
@@ -97,7 +118,7 @@ export async function draftPersonaWithAI(brief: string, companyName: string): Pr
           {
             toolSpec: {
               name: "save_persona_draft",
-              description: "Save the drafted persona, briefing, hidden instructions and rubric.",
+              description: "Save the drafted persona, briefing, hidden instructions, rubric and any compliance rules.",
               inputSchema: { json: DRAFT_SCHEMA as unknown as Record<string, never> },
             },
           },
@@ -112,5 +133,6 @@ export async function draftPersonaWithAI(brief: string, companyName: string): Pr
   logAIUsage("draft", modelId, answer.usage);
   const toolUse = answer.output?.message?.content?.find((c) => c.toolUse)?.toolUse;
   if (!toolUse?.input) throw new Error("The model did not return a draft");
-  return toDraft(toolUse.input);
+  const draft = toDraft(toolUse.input);
+  return { ...draft, compliance: draft.compliance.slice(0, 3) };
 }

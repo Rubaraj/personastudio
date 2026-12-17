@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
 import { getMembership, requireUser, type Membership } from "./data";
 import { toDraft } from "./personas";
+import { applyReviews, toResults, type ComplianceReview } from "./compliance";
 import {
   attemptsCsv,
   buildReport,
@@ -50,26 +51,41 @@ function toCriteria(raw: unknown): ReportCriterion[] {
  */
 export async function loadReportData(user: CurrentUser): Promise<ReportData & { capped: boolean }> {
   const db = clientAs(user);
-  const [members, personas, assignments, sessions] = await Promise.all([
+  const [members, personas, assignments, sessions, reviews] = await Promise.all([
     db.from("members").select("user_id, display_name, email, role").order("display_name", { ascending: true }),
     db.from("personas").select("id, title, persona_name, rubric, archived_at").order("title", { ascending: true }),
     db.from("assignments").select("persona_id, employee_id, due_on"),
     db
       .from("practice_sessions")
-      .select("id, persona_id, employee_id, mode, started_at, ended_at, voice_seconds, scorecards(overall_pct, criteria)")
+      .select("id, persona_id, employee_id, mode, started_at, ended_at, voice_seconds, scorecards(overall_pct, criteria, compliance)")
       .eq("status", "scored")
       .order("started_at", { ascending: false })
       .limit(ATTEMPT_CAP + 1),
+    // Admin corrections of compliance verdicts (few; RLS limits them to this company).
+    db.from("compliance_reviews").select("session_id, rule_index, verdict, reason, reviewed_at").order("reviewed_at"),
   ]);
-  for (const [what, r] of [["members", members], ["personas", personas], ["assignments", assignments], ["sessions", sessions]] as const) {
+  for (const [what, r] of [["members", members], ["personas", personas], ["assignments", assignments], ["sessions", sessions], ["corrections", reviews]] as const) {
     if (r.error) throw new Error(`Could not load the report (${what}): ${r.error.code ?? ""} ${r.error.message}`);
+  }
+
+  const reviewsBySession = new Map<string, ComplianceReview[]>();
+  for (const r of reviews.data ?? []) {
+    const list = reviewsBySession.get(r.session_id) ?? [];
+    list.push({
+      ruleIndex: r.rule_index,
+      verdict: r.verdict === "followed" ? "followed" : "not_followed",
+      reason: r.reason,
+      reviewedAt: r.reviewed_at,
+    });
+    reviewsBySession.set(r.session_id, list);
   }
 
   const attempts: ReportAttempt[] = (sessions.data ?? []).slice(0, ATTEMPT_CAP).flatMap((s) => {
     const card = (Array.isArray(s.scorecards) ? s.scorecards[0] : s.scorecards) as
-      | { overall_pct: number; criteria: unknown }
+      | { overall_pct: number; criteria: unknown; compliance: unknown }
       | null;
     if (!card) return [];
+    const results = toResults(card.compliance);
     return [{
       sessionId: s.id,
       personaId: s.persona_id,
@@ -80,6 +96,7 @@ export async function loadReportData(user: CurrentUser): Promise<ReportData & { 
       voiceSeconds: s.voice_seconds,
       overallPct: card.overall_pct,
       criteria: toCriteria(card.criteria),
+      compliance: results ? applyReviews(results, reviewsBySession.get(s.id) ?? []) : null,
     }];
   });
 

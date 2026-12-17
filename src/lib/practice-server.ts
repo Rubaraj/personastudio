@@ -2,7 +2,17 @@ import "server-only";
 
 import { serviceClient } from "@/lib/backend";
 import type { PracticeSession } from "@/lib/data";
-import { DIFFICULTIES, isVoice, toCallMinutes, toDraft, type Criterion, type Difficulty, type Voice } from "@/lib/personas";
+import {
+  DIFFICULTIES,
+  isVoice,
+  toCallMinutes,
+  toDraft,
+  toRules,
+  type ComplianceRule,
+  type Criterion,
+  type Difficulty,
+  type Voice,
+} from "@/lib/personas";
 import type { Speaker } from "@/lib/practice";
 
 // Server-side writes for practice. These use serviceClient(), which bypasses row level
@@ -18,6 +28,8 @@ export type PersonaForPractice = {
   personaRole: string;
   briefing: string;
   rubric: Criterion[];
+  /** Compliance rules, for scoring. Public: employees see them on the briefing. */
+  rules: ComplianceRule[];
   instructions: string; // hidden: server only
 };
 
@@ -30,7 +42,7 @@ export async function loadPersonaForPractice(
   const [persona, secret] = await Promise.all([
     db
       .from("personas")
-      .select("title, persona_name, persona_role, briefing, rubric, voice, difficulty, call_minutes")
+      .select("title, persona_name, persona_role, briefing, rubric, compliance, voice, difficulty, call_minutes")
       .eq("id", personaId)
       .eq("company_id", companyId)
       .maybeSingle(),
@@ -52,6 +64,7 @@ export async function loadPersonaForPractice(
     personaRole: persona.data.persona_role,
     briefing: persona.data.briefing,
     rubric: toDraft({ rubric: persona.data.rubric }).rubric,
+    rules: toRules(persona.data.compliance),
     instructions: secret.data?.instructions ?? "",
   };
 }
