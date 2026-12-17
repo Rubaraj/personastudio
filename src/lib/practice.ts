@@ -1,5 +1,6 @@
 // Practice shapes and limits shared by the chat (browser) and the server.
 // The server enforces every limit; the browser uses them for friendly messages.
+import type { ComplianceShown } from "./compliance";
 
 /** A session ends after this many persona replies (the opening line counts). */
 export const MAX_REPLIES = 20;
@@ -23,6 +24,8 @@ export type Scorecard = {
   criteria: CriterionScore[];
   summary: string;
   tips: string[];
+  /** Compliance rules and how each went, after any admin correction; null when none. */
+  compliance: ComplianceShown[] | null;
   createdAt: string;
 };
 

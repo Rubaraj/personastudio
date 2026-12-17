@@ -1,8 +1,11 @@
 // Checks the app's own scoring caps on hand-made AI answers (no AI calls, runs in CI):
 // a criterion with no real quote scores at most 2; a practice with fewer than 3 employee
 // replies scores at most 3 per criterion; a full practice keeps the AI's scores.
+// Compliance: a verdict that needs a quote only stands with words the employee really said,
+// anything unclear needs review, and admin corrections decide the session's Pass / Fail.
 //   node scripts/scorecard-rules.mjs
-import { checkScorecard } from "../src/lib/scoring-core.ts";
+import { checkCompliance, checkScorecard, scoreSchema, scoringPrompt } from "../src/lib/scoring-core.ts";
+import { applyReviews, complianceStatus, statusSummary, toResults } from "../src/lib/compliance.ts";
 
 const rubric = [
   { name: "Empathy", description: "Acknowledges feelings" },
@@ -46,6 +49,74 @@ expect("full practice: no quote capped at 2", scores(card), [5, 4, 2]);
 // Low scores are never raised.
 card = checkScorecard(answer([1, 2, 1], [[], [], []]), rubric, short);
 expect("low scores unchanged", scores(card), [1, 2, 1]);
+
+// ---------------------------------------------------------------------------
+// Compliance
+// ---------------------------------------------------------------------------
+const rules = [
+  { text: "Tell the customer the call is recorded", kind: "must_say", tip: "Say it in your first reply." },
+  { text: "Never promise a refund date", kind: "must_not_say", tip: "Say you'll confirm the date by email." },
+];
+const recorded = "Just so you know, this call is recorded for training.";
+const promise = "You'll definitely have the refund by Friday.";
+const negation = "I can't promise a date yet, but I'll email you today.";
+const talk = (...employeeLines) => [
+  line(1, "persona", "This call is recorded, right? I want my refund by Friday."),
+  ...employeeLines.map((t, i) => line(i + 2, "employee", t)),
+];
+const verdicts = (results) => results.map((r) => r.verdict);
+const ai = (...items) => items.map(([verdict, quote], i) => ({ rule: `R${i + 1}`, verdict, quote, note: "ok" }));
+
+expect("no rules: no compliance section", checkCompliance(ai(["followed", ""]), [], talk(recorded)), null);
+
+let res = checkCompliance(ai(["followed", recorded], ["not_followed", promise]), rules, talk(recorded, promise));
+expect("real quotes: verdicts stand", verdicts(res), ["followed", "not_followed"]);
+expect("real quotes: quotes kept", res.map((r) => r.quote), [recorded, promise]);
+expect("one rule broken: Fail", complianceStatus(res), "fail");
+expect("summary text for a fail", statusSummary(res), "Fail, 1 rule not followed");
+expect("rule copied as it was", [res[1].text, res[1].kind, res[1].tip], [rules[1].text, rules[1].kind, rules[1].tip]);
+
+res = checkCompliance(ai(["followed", "this call is recorded"], ["not_followed", "refund by Friday"]), rules, talk(negation));
+expect("quotes only the persona said: needs review", verdicts(res), ["needs_review", "needs_review"]);
+
+res = checkCompliance(ai(["followed", "I told them it was recorded"], ["followed", ""]), rules, talk(negation));
+expect("made-up quote on a must say: needs review", verdicts(res), ["needs_review", "followed"]);
+expect("must not say with no quote: followed", res[1].quote, null);
+
+res = checkCompliance(ai(["followed", recorded], ["followed", ""]), rules, talk(recorded, negation));
+expect("negation follows the rule: Pass", complianceStatus(res), "pass");
+expect("summary text for a pass", statusSummary(res), "Pass (2 of 2)");
+
+res = checkCompliance(ai(["unsure", ""], ["followed", ""]), rules, talk(negation));
+expect("unsure: needs review", verdicts(res), ["needs_review", "followed"]);
+expect("needs review beats pass", complianceStatus(res), "review");
+
+expect("missing answer: every rule needs review", verdicts(checkCompliance(undefined, rules, talk(recorded))), ["needs_review", "needs_review"]);
+expect("answer as JSON text is read", verdicts(checkCompliance(JSON.stringify(ai(["followed", recorded], ["followed", ""])), rules, talk(recorded))), ["followed", "followed"]);
+
+res = checkCompliance(ai(["not_followed", ""], ["followed", ""]), rules, talk(negation));
+expect("must say not said: not followed, no quote", [res[0].verdict, res[0].quote], ["not_followed", null]);
+
+// Admin corrections: the AI's verdict is kept, the correction decides.
+const shown = applyReviews(res, [{ ruleIndex: 0, verdict: "followed", reason: "Said it before the call", reviewedAt: "2026-12-17T10:00:00Z" }]);
+expect("correction changes the verdict", verdicts(shown), ["followed", "followed"]);
+expect("AI verdict kept alongside", shown[0].aiVerdict, "not_followed");
+expect("corrected session passes", complianceStatus(shown), "pass");
+expect("uncorrected rule has no correction", shown[1].correction, null);
+
+// Saved rows round-trip; old scorecards have none.
+expect("saved results read back", verdicts(toResults(JSON.parse(JSON.stringify(res)))), ["not_followed", "followed"]);
+expect("old scorecard: no compliance", toResults(null), null);
+
+// The full scorecard carries compliance; the prompt and schema ask for it only with rules.
+card = checkScorecard({ ...answer([4, 4, 4], [[e1], [e2], [e3]]), compliance: ai(["followed", e1], ["followed", ""]) }, rubric, full, rules);
+expect("scorecard: overall % ignores compliance", card.overallPct, 80);
+expect("scorecard: compliance results included", verdicts(card.compliance), ["followed", "followed"]);
+expect("scorecard without rules: compliance null", checkScorecard(answer([4, 4, 4], [[e1], [e2], [e3]]), rubric, full).compliance, null);
+const input = { title: "t", personaName: "Sam", personaRole: "Customer", briefing: "b", instructions: "i", rubric, transcript: full };
+expect("prompt without rules has no compliance", scoringPrompt(input).includes("Compliance rules"), false);
+expect("prompt with rules lists them", scoringPrompt({ ...input, rules }).includes("R2. MUST NOT SAY: Never promise a refund date"), true);
+expect("schema asks for compliance only with rules", [scoreSchema(false).required.includes("compliance"), scoreSchema(true).required.includes("compliance")], [false, true]);
 
 console.log(failed ? `${failed} check(s) failed.` : "All scorecard rules hold.");
 process.exit(failed ? 1 : 0);

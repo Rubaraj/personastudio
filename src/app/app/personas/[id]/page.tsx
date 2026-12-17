@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { setPersonaArchived, unassign } from "@/app/persona-actions";
 import { AppShell } from "@/components/app-shell";
+import { RulesList } from "@/components/compliance";
 import { AssignForm, DeletePersonaButton } from "@/components/persona-manage";
 import { StartPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { Badge } from "@/components/ui/badge";
@@ -110,8 +111,9 @@ function PublicSide({ persona }: { persona: Persona }) {
           <CardTitle>Briefing</CardTitle>
           <CardDescription>Read this before you start.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="grid gap-5">
           <p className="whitespace-pre-line text-sm leading-relaxed">{persona.briefing}</p>
+          <RulesList rules={persona.rules} />
         </CardContent>
       </Card>
       <Card>

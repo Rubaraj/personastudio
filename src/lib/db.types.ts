@@ -125,6 +125,44 @@ export type Database = {
         }
         Relationships: []
       }
+      compliance_reviews: {
+        Row: {
+          company_id: string
+          reason: string
+          reviewed_at: string
+          reviewed_by: string
+          rule_index: number
+          session_id: string
+          verdict: string
+        }
+        Insert: {
+          company_id: string
+          reason: string
+          reviewed_at?: string
+          reviewed_by?: string
+          rule_index: number
+          session_id: string
+          verdict: string
+        }
+        Update: {
+          company_id?: string
+          reason?: string
+          reviewed_at?: string
+          reviewed_by?: string
+          rule_index?: number
+          session_id?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compliance_reviews_session_id_company_id_fkey"
+            columns: ["session_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "practice_sessions"
+            referencedColumns: ["id", "company_id"]
+          },
+        ]
+      }
       invites: {
         Row: {
           company_id: string
@@ -277,6 +315,7 @@ export type Database = {
           briefing: string
           call_minutes: number
           company_id: string
+          compliance: Json
           created_at: string
           created_by: string
           demo_key: string | null
@@ -295,6 +334,7 @@ export type Database = {
           briefing: string
           call_minutes?: number
           company_id: string
+          compliance?: Json
           created_at?: string
           created_by?: string
           demo_key?: string | null
@@ -313,6 +353,7 @@ export type Database = {
           briefing?: string
           call_minutes?: number
           company_id?: string
+          compliance?: Json
           created_at?: string
           created_by?: string
           demo_key?: string | null
@@ -463,6 +504,7 @@ export type Database = {
       scorecards: {
         Row: {
           company_id: string
+          compliance: Json | null
           created_at: string
           criteria: Json
           employee_id: string
@@ -475,6 +517,7 @@ export type Database = {
         }
         Insert: {
           company_id: string
+          compliance?: Json | null
           created_at?: string
           criteria: Json
           employee_id: string
@@ -487,6 +530,7 @@ export type Database = {
         }
         Update: {
           company_id?: string
+          compliance?: Json | null
           created_at?: string
           criteria?: Json
           employee_id?: string
@@ -591,6 +635,22 @@ export type Database = {
             Args: {
               p_briefing: string
               p_call_minutes: number
+              p_difficulty: string
+              p_id: string
+              p_instructions: string
+              p_persona_name: string
+              p_persona_role: string
+              p_rubric: Json
+              p_title: string
+              p_voice: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_briefing: string
+              p_call_minutes: number
+              p_compliance: Json
               p_difficulty: string
               p_id: string
               p_instructions: string

@@ -53,10 +53,12 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
   const { user } = await requireAdmin();
   const id = String(formData.get("id") ?? "");
   let rubric: unknown = [];
+  let compliance: unknown = [];
   try {
     rubric = JSON.parse(String(formData.get("rubric") ?? "[]"));
+    compliance = JSON.parse(String(formData.get("compliance") ?? "[]"));
   } catch {
-    return { error: "The scoring criteria couldn't be read. Please try again." };
+    return { error: "The scoring criteria or rules couldn't be read. Please try again." };
   }
   const draft = toDraft({
     title: formData.get("title"),
@@ -68,6 +70,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
     voice: formData.get("voice"),
     callMinutes: formData.get("callMinutes"),
     rubric,
+    compliance,
   });
   const problem = draftProblem(draft);
   if (problem) return { error: problem };
@@ -83,6 +86,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
     p_instructions: draft.instructions,
     p_voice: draft.voice,
     p_call_minutes: draft.callMinutes,
+    p_compliance: draft.compliance,
   });
   if (error?.message?.includes("shared demo")) {
     return { error: "This demo persona is shared by every visitor, so it can't be changed. Create your own to try editing." };

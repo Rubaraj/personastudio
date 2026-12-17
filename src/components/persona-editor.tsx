@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Sparkles, Plus, X } from "lucide-react";
+import { Sparkles, Plus, ShieldCheck, X } from "lucide-react";
 import { draftPersona, savePersona } from "@/app/persona-actions";
 import type { FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -15,10 +15,14 @@ import {
   DIFFICULTY_LABEL,
   EMPTY_DRAFT,
   LIMITS,
+  RULE_KIND_LABEL,
+  RULE_KINDS,
   VOICE_LABEL,
   VOICES,
+  type ComplianceRule,
   type Criterion,
   type Difficulty,
+  type RuleKind,
   type PersonaDraft,
   type Voice,
 } from "@/lib/personas";
@@ -39,14 +43,24 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
     setDraft((d) => ({ ...d, [key]: value }));
   // Kept as typed, so the field can be cleared and retyped; the server rounds it into range.
   const [minutesText, setMinutesText] = useState(String(draft.callMinutes));
+  // True when the rules came from an AI draft, so the editor asks the admin to check them.
+  const [aiRules, setAiRules] = useState(false);
 
   return (
     <div className="grid gap-8">
-      {id ? null : <AiDraftPanel onDraft={setDraft} />}
+      {id ? null : (
+        <AiDraftPanel
+          onDraft={(d) => {
+            setDraft(d);
+            setAiRules(d.compliance.length > 0);
+          }}
+        />
+      )}
 
       <form action={saveAction} className="grid gap-6">
         {id ? <input type="hidden" name="id" value={id} /> : null}
         <input type="hidden" name="rubric" value={JSON.stringify(draft.rubric)} />
+        <input type="hidden" name="compliance" value={JSON.stringify(draft.compliance)} />
 
         <section className="grid gap-4">
           <h2 className="text-lg font-semibold">The scenario</h2>
@@ -155,6 +169,12 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
 
         <RubricEditor rubric={draft.rubric} onChange={(r) => set("rubric", r)} />
 
+        <ComplianceEditor
+          rules={draft.compliance}
+          fromAi={aiRules}
+          onChange={(r) => set("compliance", r)}
+        />
+
         {state.error ? (
           <p role="alert" className="text-sm text-destructive">
             {state.error}
@@ -207,7 +227,8 @@ function AiDraftPanel({ onDraft }: { onDraft: (d: PersonaDraft) => void }) {
         </h2>
         <p className="text-sm text-muted-foreground">
           Describe the conversation you want your team to practise. AI drafts the persona, the
-          hidden instructions and a scoring rubric. You can change everything before saving.
+          hidden instructions, a scoring rubric and, when the scenario calls for them, compliance
+          rules. You can change everything before saving.
         </p>
       </div>
       <Textarea
@@ -306,6 +327,100 @@ function RubricEditor({
           onClick={() => onChange([...rubric, { name: "", description: "" }])}
         >
           <Plus /> Add criterion
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function ComplianceEditor({
+  rules,
+  fromAi,
+  onChange,
+}: {
+  rules: ComplianceRule[];
+  fromAi: boolean;
+  onChange: (r: ComplianceRule[]) => void;
+}) {
+  const update = (i: number, patch: Partial<ComplianceRule>) =>
+    onChange(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <section className="grid gap-4">
+      <div>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <ShieldCheck className="size-4" aria-hidden /> Compliance rules{" "}
+          <span className="text-sm font-normal text-muted-foreground">(optional)</span>
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Things your team must say, or must never say, in this conversation. Employees see them
+          before practising. Each scorecard shows whether every rule was followed, quoting their
+          words, as a Pass or Fail next to the score. Up to {LIMITS.rules}.
+        </p>
+      </div>
+      {fromAi && rules.length > 0 ? (
+        <p role="note" className="rounded-lg border border-dashed p-3 text-sm">
+          Suggested by AI. Check them with your compliance team before saving.
+        </p>
+      ) : null}
+      {rules.length > 0 ? (
+        <ol className="grid gap-3">
+          {rules.map((r, i) => (
+            <li key={i} className="grid gap-2 rounded-lg border p-3">
+              <div className="flex items-start gap-2">
+                <select
+                  aria-label={`Rule ${i + 1} type`}
+                  className={`${selectClass.replace("w-full", "w-36")} shrink-0`}
+                  value={r.kind}
+                  onChange={(e) => update(i, { kind: e.target.value as RuleKind })}
+                >
+                  {RULE_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {RULE_KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                <Input
+                  aria-label={`Rule ${i + 1}`}
+                  placeholder={
+                    r.kind === "must_say"
+                      ? "e.g. Tell the customer the call is recorded"
+                      : "e.g. Promise a refund date before it's approved"
+                  }
+                  value={r.text}
+                  maxLength={LIMITS.ruleText}
+                  onChange={(e) => update(i, { text: e.target.value })}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove rule ${i + 1}`}
+                  className="shrink-0"
+                  onClick={() => onChange(rules.filter((_, j) => j !== i))}
+                >
+                  <X />
+                </Button>
+              </div>
+              <Input
+                aria-label={`Rule ${i + 1}: what to say instead`}
+                placeholder="Optional: what to say instead, shown when the rule isn't followed"
+                value={r.tip}
+                maxLength={LIMITS.ruleTip}
+                onChange={(e) => update(i, { tip: e.target.value })}
+              />
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={rules.length >= LIMITS.rules}
+          onClick={() => onChange([...rules, { text: "", kind: "must_say", tip: "" }])}
+        >
+          <Plus /> Add rule
         </Button>
       </div>
     </section>

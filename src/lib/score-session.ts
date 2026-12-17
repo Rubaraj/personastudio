@@ -64,6 +64,7 @@ export async function scoreSession(
       criteria: result.criteria,
       summary: result.summary,
       tips: result.tips,
+      compliance: result.compliance,
       model: result.model,
     });
     if (saveError && saveError.code !== "23505") throw new Error(`save failed ${saveError.code}`);
