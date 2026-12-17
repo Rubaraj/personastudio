@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { THEME_INIT_SCRIPT, ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,7 +19,7 @@ const SITE_DESCRIPTION =
   "AI roleplay training for teams: turn any workplace scenario into a lifelike AI persona in 15 seconds. Employees speak aloud and the AI talks back in real time (or practice by text), with quote-backed scorecards.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://personastudio.amplify.app"),
+  metadataBase: new URL(SITE_URL),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   openGraph: {

@@ -17,6 +17,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
   - **Safety net:** if a build can't reach the database (for example GitHub's test build), the pricing page shows "Our plans are being updated" and tries again a minute later.
 - **404 tab title:** the "page not found" page's browser tab now says "Page not found · PersonaStudio" instead of the full site title.
 - **README:** the security check count now says 93 out of 93.
+- **robots.txt and sitemap:** search engines now get `/robots.txt`, which lets them index the public pages but not signed-in pages, the API or one-time links (invites, password resets), and `/sitemap.xml`, which lists the home, pricing and sign-up pages so they're found faster. Both point at the production address.
 - **Skill proof:** `docs/agent-toolkit-proof.md` gains rows for security headers, CDN caching, diagnosing the phone echo from logs and the database, and the production release.
 
 ### 2026-12-16: The persona no longer hears itself on a phone speaker
