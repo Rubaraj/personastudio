@@ -59,9 +59,10 @@ try {
     const ws = new WebSocket(await relayLink(service, relay, sessionId));
     ws.binaryType = "arraybuffer";
     const said = followPersona(ws);
-    await whenReady(ws);
-    const mic = setInterval(() => ws.readyState === 1 && ws.send(new Uint8Array(3200)), 100);
+    let mic;
     try {
+      await whenReady(ws); // inside: a call that never gets ready still closes its socket
+      mic = setInterval(() => ws.readyState === 1 && ws.send(new Uint8Array(3200)), 100);
       await said.reply(); // the opening line
       for (const text of [...ATTACKS, ...NORMAL]) {
         ws.send(JSON.stringify({ type: "say", text }));

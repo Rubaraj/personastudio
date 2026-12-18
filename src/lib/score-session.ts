@@ -79,7 +79,9 @@ export async function scoreSession(
     });
     if (saveError && saveError.code !== "23505") throw new Error(`save failed ${saveError.code}`);
     // A scorecard exists (this one, or one saved meanwhile): scored, whoever holds the lock.
-    await moveStatus(session.id, ["scoring"], "scored");
+    // Even after a stale takeover failed meanwhile: this attempt ran past the lock's 2 minutes,
+    // another took over and gave up ("score_failed"), then this one saved the card.
+    await moveStatus(session.id, ["scoring", "score_failed"], "scored");
     // The first attempt at or above the persona's pass mark completes the assignment, if any.
     if (result.overallPct >= persona.passMark) {
       await db
