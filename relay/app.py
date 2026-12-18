@@ -375,6 +375,12 @@ class Call:
         self.handover_asked_at = 0.0
         self.handover_failed_at = 0.0
         self.handed_over = False
+        # This connection's number in the call (from the app; an older app doesn't say). A new
+        # leg only carries the call once the browser has moved to it (sent it anything): one
+        # it never moved to (the handover was given up) must not end the call.
+        self.leg = claim.get("leg") if isinstance(claim.get("leg"), int) else None
+        self.adopted = not claim.get("continuation")
+        self.ready_sent = False
         # Echo on a phone speaker: see is_echo().
         self.persona_said: deque[tuple[float, str]] = deque(maxlen=20)  # (when, line)
         self.loud_while_playing_at = 0.0  # the microphone was loud while the persona's audio played
@@ -704,6 +710,7 @@ class Call:
                 msg = await self.ws.receive()
                 if msg.get("type") == "websocket.disconnect":
                     break
+                self.adopted = True
                 if msg.get("bytes") is not None:
                     pcm = msg["bytes"]
                     if 0 < len(pcm) <= MAX_MIC_FRAME and len(pcm) % 2 == 0:
@@ -769,16 +776,31 @@ class Call:
                 self.closed.set()
 
     async def run(self):
-        self.sonic = await self.start_stream(build_history(self.transcript) if self.transcript else [])
-        log.info("sonic stream open: turn taking %s", self.turn_taking)
         saver = asyncio.create_task(self.saver())
-        tasks = [asyncio.create_task(self.from_browser()), asyncio.create_task(self.clock()),
-                 asyncio.create_task(self.renewer()), asyncio.create_task(self.handoverer())]
-        await self.to_browser({"type": "ready", "secondsLeft": self.claim["secondsLeft"]})
-        if self.claim.get("cue"):
-            await self.sonic.text_block("USER", self.claim["cue"], True)  # the persona speaks first
-        await self.closed.wait()
+        tasks: list[asyncio.Task] = []
+        failed: Exception | None = None
+        try:
+            self.sonic = await self.start_stream(build_history(self.transcript) if self.transcript else [])
+            log.info("sonic stream open: turn taking %s", self.turn_taking)
+            tasks = [asyncio.create_task(self.from_browser()), asyncio.create_task(self.clock()),
+                     asyncio.create_task(self.renewer()), asyncio.create_task(self.handoverer())]
+            await self.to_browser({"type": "ready", "secondsLeft": self.claim["secondsLeft"]})
+            self.ready_sent = True
+            if self.claim.get("cue"):
+                await self.sonic.text_block("USER", self.claim["cue"], True)  # the persona speaks first
+            await self.closed.wait()
+        except Exception as e:
+            # The call couldn't start (or carry on): still stop everything and report the end,
+            # so the call doesn't hold its minutes and a live-call slot for the rest of its time.
+            failed = e
+            self.end_reason = "error"
+            self.closed.set()
+        await self.wind_up(tasks, saver)
+        if failed:
+            raise failed
 
+    async def wind_up(self, tasks: list[asyncio.Task], saver: asyncio.Task):
+        """Stops the leg's work, saves every line, and reports how the leg ended."""
         # Close Sonic politely, then stop the rest.
         for stream in self.streams:
             await stream.close()
@@ -790,7 +812,7 @@ class Call:
         await saver
         leg_seconds = round(time.monotonic() - self.started)
         seconds = round(self.seconds_before) + leg_seconds  # the whole call, over all its legs
-        if not self.handed_over:
+        if not self.handed_over and self.ready_sent and self.adopted:
             # Every line is saved by now. Tell the browser first, so its screen moves on at
             # once, then report the end: the app scores the call there and then (5-15
             # seconds), even if the browser has already gone.
@@ -806,10 +828,13 @@ class Call:
         log.info("voice usage %s", json.dumps({"seconds": leg_seconds, **usage}))
         if self.handed_over:
             return  # the call goes on in the new leg, which reports its end
+        report: dict = {"sessionId": self.session_id, "seconds": seconds}
+        if self.leg is not None:
+            report["leg"] = self.leg  # the app ignores an older leg's end once a newer one carries the call
+        if not self.adopted:
+            report["unused"] = True  # the browser never moved here: the call goes on in the leg before
         try:
-            answer = await self.http.post(
-                f"{APP_URL}/api/relay/end", json={"sessionId": self.session_id, "seconds": seconds}, timeout=45
-            )
+            answer = await self.http.post(f"{APP_URL}/api/relay/end", json=report, timeout=45)
             log.info("end reported: %s", (answer.json() or {}).get("outcome", answer.status_code))
         except Exception as e:
             log.warning("end not saved: %s", type(e).__name__)

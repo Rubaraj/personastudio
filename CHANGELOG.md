@@ -8,6 +8,30 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Long voice calls can't be cut off by their own handover (issue #43)
+- **What a handover is:** a long voice call moves to a new connection (a "leg") before AWS's connection limits.
+- **The end of an older leg no longer ends the call:**
+  - **What:** each leg now reports its end with its number. The app ignores the end of an older leg while a newer one carries the call, and only ever raises the call's recorded length.
+  - **Why:** before, if the old leg ran out or dropped in the middle of a handover, it ended and scored the call while the new leg was still running. Every line after that was refused.
+- **A new leg nobody moved to gives its place back:**
+  - **What:** if the browser gives up on a handover, the new leg says it was never used. The app gives back its place, and the call goes on in the leg before.
+  - **Why:** before, closing that unused leg could end and score the live call.
+- **A call that can't start still reports its end:**
+  - **What:** if the relay can't reach Nova Sonic or can't send the opening cue, it now stops everything and reports the end.
+  - **Why:** before, that call held its whole limit (up to 60 minutes) of the day's voice minutes, and a live-call slot, until its time ran out.
+- **Lost calls count what they used:**
+  - **What:** if a call's end is never reported (the relay stopped), it holds its whole limit only while it could still be live. After that it counts from when it connected to its last saved line.
+- **Where:**
+  - app: `src/app/api/relay/end/route.ts` and `src/app/api/relay/claim/route.ts` (the leg number);
+  - database: `migrations/20261218130030_voice_minutes_after_a_lost_call.sql`;
+  - relay: `relay/app.py` (`wind_up`, and `leg` / `unused` in the end report).
+- **Checked:**
+  - **Relay tests:** 4 new, in `relay/tests/test_call_lifecycle.py`, all 69 relay tests pass. On the old relay code all 4 fail.
+  - **On the local stack:** an older leg's end left the call active, and the newer leg's next line saved (before: 409). An unused leg gave its place back, and the current leg's end then scored the call.
+  - **Lost-call minutes:** a lost 5-minute call with no lines now costs 0 seconds instead of 300. With a line 2 minutes in, it costs about 2 minutes.
+  - **Test suites:** 111 out of 111 security checks; `npm test`, lint and build pass.
+- **Deploy:** the relay half goes live only with a relay deploy.
+
 ### 2026-12-18: No lost replies, no lost calls, no lost minutes (issue #45)
 - **One text reply at a time:**
   - **What:** a text conversation now takes a "turn lock" in the database while the persona answers. A second message meanwhile, from another tab or a fast double press, gets "Wait for the reply" instead of racing the first one.
