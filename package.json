@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "node scripts/leak-guard-cases.mjs && node scripts/scorecard-rules.mjs && node scripts/report-rules.mjs",
+    "test:security": "node scripts/check-tenancy.mjs",
     "db:types": "aws amplifygen3 local gen-types --output-file src/lib/db.types.ts"
   },
   "dependencies": {

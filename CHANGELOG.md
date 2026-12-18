@@ -8,6 +8,14 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-17: `npm test`, and a test gate in Amplify's build
+- **What:**
+  - `npm test` runs the quick rule tests in one go (leak guard, scoring and compliance, team report), and `npm run test:security` runs the 106 security checks against the local stack.
+  - GitHub's test workflow now uses the same two commands.
+  - **Amplify runs `npm test` before every build** (the build command in `amplify.jsonc`). If a test fails, the build fails and the site keeps serving the version before it, on preview and on production.
+- **Why:** an automated review noted there was "no root-level test runner": the tests existed, but nobody could find them with the standard `npm test`. And now that preview builds only `dev`, the Amplify gate makes sure a merge can't put code that fails its tests live, even if someone merges while GitHub's checks are red.
+- **Cost:** a few seconds per build. These tests use no AWS and no AI.
+
 ### 2026-12-17: Preview builds only the dev branch
 - **What:** the preview site (`preview-7jbj--personastudio.amplify.app`) now builds only the `dev` branch. Feature branches and pull requests no longer build there. Every merge into `dev` still goes live on preview automatically, and production still builds only `main`.
 - **Why:** each new branch builds on its own new, empty database (no demo accounts), and the newest build automatically became the live preview. So whenever a pull request was open, "Try as Admin" on preview said "The demo isn't available right now" until the merge. It happened with the team report and compliance pull requests.

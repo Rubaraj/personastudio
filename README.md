@@ -58,15 +58,25 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 
 ## Tests
 
+Two commands run them:
+
+- `npm test`: the quick rule tests (leak guard, scoring and compliance, team report). Seconds, no AWS, no AI.
+- `npm run test:security`: the 106 security checks. Start the local stack first (`aws amplifygen3 local run`), then set `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` and a throwaway `CHECK_PASSWORD` (see `.github/workflows/ci.yml`).
+
+**Amplify features used for testing:**
+
+- **A test gate in Amplify's own build.** The build command in `amplify.jsonc` is `npm test && npx @aws-amplifygen3/adapter-nextjs`, so Amplify runs the rule tests before every preview and production build. If one fails, the build fails, nothing new goes live, and the current version keeps serving.
+- **Amplify's local stack inside GitHub.** The security checks run against `aws amplifygen3 local run` on GitHub's machine: a full throwaway copy of the database and sign-in, with the same migrations and row-level security as the real ones, no AWS access and no real data.
+
 **On every pull request**, GitHub runs (`.github/workflows/ci.yml`):
 
 | Test | What it proves |
 |---|---|
 | Lint, type check and a production build | The app builds and the code is consistent |
-| Security checks (`scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **106** company-wall checks above. No AWS access and no real data |
-| Leak-guard rules (`scripts/leak-guard-cases.mjs`, and the relay's Python copy) | The text chat's guard and the voice relay's guard block exactly the same 15 cases, so they can't drift apart |
-| Scoring rules (`scripts/scorecard-rules.mjs`) | The caps the app applies after the AI scores: no real quote means at most 2 out of 5, and a very short practice can't score high. Compliance: a verdict that needs a quote only stands with words the employee really said (otherwise it needs review), and admin corrections decide Pass or Fail |
-| Team report rules (`scripts/report-rules.mjs`) | Assignment statuses and the pass mark, the report's filters, the skills grid, compliance pass rates and most-missed rules, and CSV files that are safe to open in a spreadsheet |
+| Security checks (`npm run test:security`, `scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **106** company-wall checks above. No AWS access and no real data |
+| Leak-guard rules (`scripts/leak-guard-cases.mjs` in `npm test`, and the relay's Python copy) | The text chat's guard and the voice relay's guard block exactly the same 15 cases, so they can't drift apart |
+| Scoring rules (`scripts/scorecard-rules.mjs` in `npm test`) | The caps the app applies after the AI scores: no real quote means at most 2 out of 5, and a very short practice can't score high. Compliance: a verdict that needs a quote only stands with words the employee really said (otherwise it needs review), and admin corrections decide Pass or Fail |
+| Team report rules (`scripts/report-rules.mjs` in `npm test`) | Assignment statuses and the pass mark, the report's filters, the skills grid, compliance pass rates and most-missed rules, and CSV files that are safe to open in a spreadsheet |
 
 None of these call the AI, so they're free and give the same answer every time.
 
