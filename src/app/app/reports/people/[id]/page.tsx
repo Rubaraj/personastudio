@@ -6,7 +6,16 @@ import { StatusBadge, dayText, minutesText, pct } from "@/components/report-part
 import { ScoreTrend } from "@/components/score-trend";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatWhen } from "@/lib/practice";
-import { buildReport, filtersToQuery, missedRules, parseFilters, periodLabel, weakestSkills } from "@/lib/report-core";
+import {
+  buildReport,
+  filtersToQuery,
+  markFor,
+  missedRules,
+  parseFilters,
+  passMarkLabel,
+  periodLabel,
+  weakestSkills,
+} from "@/lib/report-core";
 import { ComplianceBadge } from "@/components/compliance";
 import { loadReportData, requireReportAdmin } from "@/lib/reports";
 
@@ -42,8 +51,15 @@ async function PersonReport({
     at: a.startedAt,
     pct: a.overallPct,
     scenario: report.scenarios.find((s) => s.scenario.id === a.personaId)?.scenario.title ?? "",
+    passMark: (() => {
+      const s = report.scenarios.find((x) => x.scenario.id === a.personaId)?.scenario;
+      return s ? markFor(filters, s) : (filters.passMark ?? 70);
+    })(),
     href: `/app/practice/${a.sessionId}`,
   }));
+  // One pass-mark line when every point shares a mark; otherwise each point says its own.
+  const marks = new Set(points.map((p) => p.passMark));
+  const lineMark = marks.size === 1 ? [...marks][0] : null;
   const weak = weakestSkills(report, person.id);
   const missed = missedRules(report, person.id);
   const pairs = report.pairs.filter((p) => p.assigned || p.attempts > 0);
@@ -57,7 +73,7 @@ async function PersonReport({
         <h1 className="text-2xl font-semibold tracking-tight">{person.name}</h1>
         <p className="text-sm text-muted-foreground">
           {person.email ? `${person.email} · ` : ""}
-          {periodLabel(filters)} · pass mark {filters.passMark}%
+          {periodLabel(filters)} · {passMarkLabel(filters)}
         </p>
       </div>
 
@@ -96,7 +112,7 @@ async function PersonReport({
             {points.length === 0 ? (
               <p className="text-sm text-muted-foreground">No scored practice in this period.</p>
             ) : (
-              <ScoreTrend points={points} passMark={filters.passMark} />
+              <ScoreTrend points={points} passMark={lineMark} />
             )}
           </CardContent>
         </Card>

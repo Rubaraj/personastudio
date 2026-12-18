@@ -321,6 +321,7 @@ export type Database = {
           demo_key: string | null
           difficulty: string
           id: string
+          pass_mark: number
           persona_name: string
           persona_role: string
           protected: boolean
@@ -340,6 +341,7 @@ export type Database = {
           demo_key?: string | null
           difficulty?: string
           id?: string
+          pass_mark?: number
           persona_name: string
           persona_role: string
           protected?: boolean
@@ -359,6 +361,7 @@ export type Database = {
           demo_key?: string | null
           difficulty?: string
           id?: string
+          pass_mark?: number
           persona_name?: string
           persona_role?: string
           protected?: boolean
@@ -660,6 +663,23 @@ export type Database = {
               p_difficulty: string
               p_id: string
               p_instructions: string
+              p_persona_name: string
+              p_persona_role: string
+              p_rubric: Json
+              p_title: string
+              p_voice: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_briefing: string
+              p_call_minutes: number
+              p_compliance: Json
+              p_difficulty: string
+              p_id: string
+              p_instructions: string
+              p_pass_mark: number
               p_persona_name: string
               p_persona_role: string
               p_rubric: Json

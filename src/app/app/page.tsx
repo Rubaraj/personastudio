@@ -20,7 +20,7 @@ import {
   type Membership,
   type PersonaSummary,
 } from "@/lib/data";
-import { DIFFICULTY_LABEL, formatDue } from "@/lib/personas";
+import { DIFFICULTY_LABEL, assignmentStatusText } from "@/lib/personas";
 import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
 import { formatWhen } from "@/lib/practice";
@@ -124,7 +124,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
           <div className="grid gap-1.5">
             <CardTitle>Team report</CardTitle>
             <CardDescription>
-              Last 30 days. Filter by period, scenario and person, set your pass mark, and download CSV.
+              Last 30 days. Filter by period, scenario and person, and download CSV.
             </CardDescription>
           </div>
           <Button nativeButton={false} variant="outline" render={<Link href="/app/reports" />}>Open report</Button>
@@ -311,9 +311,7 @@ async function EmployeeHome({ user, membership }: { user: CurrentUser; membershi
               personas={open.map((a) => a.persona!)}
               detail={(p) => {
                 const a = open.find((x) => x.personaId === p.id);
-                const top = best.get(p.id);
-                const status = a?.completedAt ? "Completed" : a?.dueOn ? `Due ${formatDue(a.dueOn)}` : "No due date";
-                return top === undefined ? status : `${status} · Best ${top}%`;
+                return a ? assignmentStatusText(a, best.get(p.id)) : "";
               }}
             />
           )}

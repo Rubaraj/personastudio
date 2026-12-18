@@ -113,8 +113,18 @@ export function ReportFilterBar({
           <option value="review">Needs review only</option>
         </select>
       </Field>
-      <Field label="Pass mark %">
-        <input type="number" name="pass" min={50} max={100} step={5} defaultValue={f.passMark} className={`${control} w-20 tabular-nums`} />
+      <Field label="Pass mark % (override)">
+        <input
+          type="number"
+          name="pass"
+          min={50}
+          max={100}
+          step={1}
+          placeholder="Own"
+          title="Leave empty to judge each scenario by its own pass mark"
+          defaultValue={f.passMark ?? ""}
+          className={`${control} w-20 tabular-nums`}
+        />
       </Field>
       <label className="flex h-8 items-center gap-2 text-sm">
         <input type="checkbox" name="assigned" value="1" defaultChecked={f.assignedOnly} className="size-4" />

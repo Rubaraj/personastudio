@@ -8,6 +8,30 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Each persona has its own pass mark, and every page agrees (issue #50)
+- **What:**
+  - **Setting it:** admins set a **pass mark** (50–100%, default 70) for each persona, next to the call length in the editor.
+  - **Employees** see it under "How you'll be scored" and on the practice card ("A score of 70% or more passes it").
+  - **Completion:** an assignment is complete only when an attempt reaches that mark. A lower score no longer completes it.
+  - **Wording:** the dashboard and the persona page say **"Passed"**, **"Practised, best 40% · Overdue"**, "Due Jan 15, 2027" or "No due date", the same as the team report.
+  - **Team report:** each scenario is judged by its own mark. The report's pass mark field is now an optional override (empty means "each scenario's own"), and the CSV's "Pass mark %" column is per row.
+  - **Archived scenarios:** an assignment that wasn't passed shows as **"Closed (archived)"**. It no longer counts as assigned or overdue, because employees can't open the scenario any more.
+  - **Admins** who were assigned a scenario appear in the team report even before they practise.
+- **Why:** the first scored attempt used to complete an assignment whatever its score. So Ethan's 40% showed "Completed" on the persona page and "Overdue" in the report. Archived scenarios stayed overdue forever, and assigned admins were missing from the report's counts.
+- **Existing assignments:** recalculated by the migration. Each one is complete at its first attempt at or above the mark, otherwise open again. The demo team's history is rebuilt the same way.
+- **Where:**
+  - database: `migrations/20261218132532_pass_mark_per_persona.sql` (the `pass_mark` column, a 12-argument `save_persona`, the demo refresh, and the recalculation). The older `save_persona` keeps the stored mark;
+  - app: `src/lib/personas.ts` (`toPassMark`, `assignmentStatusText`), `src/lib/score-session.ts`, `src/lib/report-core.ts` (`markFor`, `reportPeople`, the "closed" status), the editor, dashboard, persona page, team report, person page and score chart.
+- **Checked:**
+  - **Security checks:** 4 new, 118 in all, all passing. A mark below 50 is refused; employees can read the mark but not change it; the older save keeps it.
+  - **Report tests:** 10 new (own marks, the override, per-row CSV marks, archived scenarios, assigned admins, the status words).
+  - **Chrome, local stack:**
+    - Ethan shows "Practised, best 40% · Overdue" on the persona page, matching the report (before: "Completed");
+    - the report reads "each scenario's pass mark", and `?pass=90` reads "pass mark 90% for every scenario";
+    - the employee sees "Pass mark 70% overall";
+    - the editor row lines up.
+  - `npm test`, lint, build and `local db lint` pass.
+
 ### 2026-12-18: The team report's filters always show what you're looking at (issue #48)
 - **What:**
   - the filter bar is drawn again whenever its filters change through a link: Reset, "N need review", the tabs, or a skills-grid scenario;

@@ -83,6 +83,8 @@ export type PersonaDraft = {
   voice: Voice;
   /** The longest a voice call with this persona may run, in whole minutes. */
   callMinutes: number;
+  /** The overall score (%) that passes: it completes an assignment, and the team report uses it. */
+  passMark: number;
 };
 
 /** Call lengths an admin may choose: any whole number of minutes in this range. */
@@ -93,6 +95,34 @@ export function toCallMinutes(value: unknown): number {
   const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : NaN;
   if (!Number.isFinite(n)) return CALL_MINUTES.default;
   return Math.min(CALL_MINUTES.max, Math.max(CALL_MINUTES.min, Math.round(n)));
+}
+
+/** Pass marks an admin may choose: whole percentages in this range. */
+export const PASS_MARK = { min: 50, max: 100, default: 70 } as const;
+
+/** A pass mark from untrusted input, rounded and kept in range. Blank means the default. */
+export function toPassMark(value: unknown): number {
+  const raw = typeof value === "string" ? value.trim() : value;
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw !== "" ? Number(raw) : NaN;
+  if (!Number.isFinite(n)) return PASS_MARK.default;
+  return Math.min(PASS_MARK.max, Math.max(PASS_MARK.min, Math.round(n)));
+}
+
+/**
+ * How an assignment stands, in words: "Passed", "Practised, best 40% · Overdue",
+ * "Due Jan 15, 2027"... `best` is the person's best score on the persona so far.
+ * An assignment is passed by an attempt at or above the persona's pass mark.
+ */
+export function assignmentStatusText(
+  a: { completedAt: string | null; dueOn: string | null },
+  best: number | null | undefined,
+  now = new Date(),
+): string {
+  if (a.completedAt) return best != null ? `Passed · best ${best}%` : "Passed";
+  const overdue = a.dueOn !== null && now.getTime() >= Date.parse(`${a.dueOn}T00:00:00Z`) + 86_400_000;
+  const due = a.dueOn ? (overdue ? "Overdue" : `Due ${formatDue(a.dueOn)}`) : null;
+  const practised = best != null ? `Practised, best ${best}%` : null;
+  return [practised, due].filter(Boolean).join(" · ") || "No due date";
 }
 
 export const EMPTY_DRAFT: PersonaDraft = {
@@ -106,6 +136,7 @@ export const EMPTY_DRAFT: PersonaDraft = {
   instructions: "",
   voice: "tiffany",
   callMinutes: CALL_MINUTES.default,
+  passMark: PASS_MARK.default,
 };
 
 function clean(value: unknown, max: number) {
@@ -139,6 +170,7 @@ export function toDraft(input: unknown): PersonaDraft {
     instructions: clean(o.instructions, LIMITS.instructions),
     voice: isVoice(o.voice) ? o.voice : "tiffany",
     callMinutes: toCallMinutes(o.callMinutes),
+    passMark: toPassMark(o.passMark),
   };
 }
 

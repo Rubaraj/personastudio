@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
 import { getMembership, requireUser, type Membership } from "./data";
-import { toDraft } from "./personas";
+import { toDraft, toPassMark } from "./personas";
 import { applyReviews, toResults, type ComplianceReview } from "./compliance";
 import {
   attemptsCsv,
@@ -10,6 +10,7 @@ import {
   csvFileName,
   parseFilters,
   peopleCsv,
+  reportPeople,
   type ReportAttempt,
   type ReportCriterion,
   type ReportData,
@@ -53,7 +54,7 @@ export async function loadReportData(user: CurrentUser): Promise<ReportData & { 
   const db = clientAs(user);
   const [members, personas, assignments, sessions, reviews] = await Promise.all([
     db.from("members").select("user_id, display_name, email, role").order("display_name", { ascending: true }),
-    db.from("personas").select("id, title, persona_name, rubric, archived_at").order("title", { ascending: true }),
+    db.from("personas").select("id, title, persona_name, rubric, archived_at, pass_mark").order("title", { ascending: true }),
     db.from("assignments").select("persona_id, employee_id, due_on"),
     db
       .from("practice_sessions")
@@ -100,22 +101,18 @@ export async function loadReportData(user: CurrentUser): Promise<ReportData & { 
     }];
   });
 
-  // Employees, plus any admin who has practised (admins often try their own personas).
-  const practised = new Set(attempts.map((a) => a.employeeId));
-  const people = (members.data ?? [])
-    .filter((m) => m.role === "employee" || practised.has(m.user_id))
-    .map((m) => ({ id: m.user_id, name: m.display_name || m.email || "Unnamed", email: m.email }));
-
+  const assigned = (assignments.data ?? []).map((a) => ({ personaId: a.persona_id, employeeId: a.employee_id, dueOn: a.due_on }));
   return {
-    people,
+    people: reportPeople(members.data ?? [], attempts, assigned),
     scenarios: (personas.data ?? []).map((p) => ({
       id: p.id,
       title: p.title,
       personaName: p.persona_name,
       archived: p.archived_at !== null,
       rubric: toDraft({ rubric: p.rubric }).rubric.map((c) => c.name),
+      passMark: toPassMark(p.pass_mark),
     })),
-    assignments: (assignments.data ?? []).map((a) => ({ personaId: a.persona_id, employeeId: a.employee_id, dueOn: a.due_on })),
+    assignments: assigned,
     attempts,
     capped: (sessions.data ?? []).length > ATTEMPT_CAP,
   };

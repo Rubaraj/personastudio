@@ -7,6 +7,7 @@ import {
   isVoice,
   toCallMinutes,
   toDraft,
+  toPassMark,
   toRules,
   type ComplianceRule,
   type Criterion,
@@ -24,6 +25,8 @@ export type PersonaForPractice = {
   voice: Voice;
   difficulty: Difficulty;
   callMinutes: number;
+  /** The overall score (%) that completes an assignment. */
+  passMark: number;
   personaName: string;
   personaRole: string;
   briefing: string;
@@ -42,7 +45,7 @@ export async function loadPersonaForPractice(
   const [persona, secret] = await Promise.all([
     db
       .from("personas")
-      .select("title, persona_name, persona_role, briefing, rubric, compliance, voice, difficulty, call_minutes")
+      .select("title, persona_name, persona_role, briefing, rubric, compliance, voice, difficulty, call_minutes, pass_mark")
       .eq("id", personaId)
       .eq("company_id", companyId)
       .maybeSingle(),
@@ -60,6 +63,7 @@ export async function loadPersonaForPractice(
     voice: isVoice(persona.data.voice) ? persona.data.voice : "tiffany",
     difficulty: DIFFICULTIES.includes(persona.data.difficulty as Difficulty) ? (persona.data.difficulty as Difficulty) : "medium",
     callMinutes: toCallMinutes(persona.data.call_minutes),
+    passMark: toPassMark(persona.data.pass_mark),
     personaName: persona.data.persona_name,
     personaRole: persona.data.persona_role,
     briefing: persona.data.briefing,

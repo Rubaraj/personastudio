@@ -12,12 +12,14 @@ import {
   missedRules,
   parseFilters,
   peopleCsv,
+  reportPeople,
   skillsGrid,
   statusFor,
   toCsv,
   weakestSkills,
 } from "../src/lib/report-core.ts";
 import { applyReviews } from "../src/lib/compliance.ts";
+import { assignmentStatusText } from "../src/lib/personas.ts";
 
 let failed = 0;
 function check(name, ok, detail = "") {
@@ -36,8 +38,8 @@ const ana = { id: "u-ana", name: "Ana Lopez", email: "ana@example.com" };
 const ben = { id: "u-ben", name: "Ben Ortiz", email: "ben@example.com" };
 const cara = { id: "u-cara", name: "Cara Diaz", email: "cara@example.com" };
 const dev = { id: "u-dev", name: "Dev Shah", email: "dev@example.com" };
-const refund = { id: "p-refund", title: "Refund for a cracked laptop", personaName: "Emily", archived: false, rubric: ["Empathy", "Ownership", "Next steps"] };
-const renewal = { id: "p-renewal", title: "Renewal pushback", personaName: "Marcus", archived: false, rubric: ["Discovery", "Value"] };
+const refund = { id: "p-refund", title: "Refund for a cracked laptop", personaName: "Emily", archived: false, rubric: ["Empathy", "Ownership", "Next steps"], passMark: 70 };
+const renewal = { id: "p-renewal", title: "Renewal pushback", personaName: "Marcus", archived: false, rubric: ["Discovery", "Value"], passMark: 70 };
 
 let n = 0;
 function attempt(person, scenario, days, pct, scores, extra = {}) {
@@ -79,9 +81,9 @@ const data = {
 // -- filters ---------------------------------------------------------------------------
 {
   const f = parseFilters({});
-  check("defaults: last 30 days, pass mark 70, by person", f.period === "30d" && f.passMark === 70 && f.view === "people");
+  check("defaults: last 30 days, each scenario's own pass mark, by person", f.period === "30d" && f.passMark === null && f.view === "people");
   const g = parseFilters({ period: "custom", from: "2026-12-01", to: "bad", pass: "120", mode: "voice", scenario: "a,b", person: ["x", "<script>"] });
-  check("bad values fall back", g.to === null && g.passMark === 70 && g.mode === "voice");
+  check("bad values fall back", g.to === null && g.passMark === null && g.mode === "voice");
   check("lists split and cleaned", eq(g.scenarios, ["a", "b"]) && eq(g.people, ["x"]));
   check("query round trip", filtersToQuery(parseFilters({ period: "7d", pass: "80" })) === "period=7d&pass=80");
   check("defaults leave an empty query", filtersToQuery(parseFilters({})) === "");
@@ -136,6 +138,55 @@ const data = {
   check("all time", all.attempts.length === 6);
   const onePerson = buildReport(data, parseFilters({ person: ana.id }), NOW);
   check("people filter", onePerson.people.length === 1 && onePerson.attempts.every((a) => a.employeeId === ana.id));
+}
+
+// -- pass marks (issue #50) ---------------------------------------------------------------
+{
+  const status = (r, person, scenario) => r.pairs.find((x) => x.person.id === person.id && x.scenario.id === scenario.id)?.status;
+  // Each scenario is judged by its own mark: Ana's 65% passes a renewal whose mark is 60.
+  const own = { ...data, scenarios: [refund, { ...renewal, passMark: 60 }] };
+  const r = buildReport(own, parseFilters({}), NOW);
+  check("own mark: 65% passes a 60% scenario", status(r, ana, renewal) === "passed", status(r, ana, renewal));
+  check("own mark: the other scenario keeps 70%", status(r, ana, refund) === "passed" && status(r, cara, refund) === "overdue");
+  // The report's override applies to every scenario: Ana's 85% doesn't reach 90.
+  const o = buildReport(own, parseFilters({ pass: "90" }), NOW);
+  check("override: 90% for every scenario", status(o, ana, refund) === "practising" && status(o, ana, renewal) === "practising");
+  check("override: an empty field means each scenario's own", parseFilters({ pass: "" }).passMark === null);
+  const csv = peopleCsv(r).split("\r\n");
+  const markCol = csv[0].split(",").indexOf("Pass mark %");
+  const anaRenewal = csv.find((l) => l.startsWith("Ana Lopez") && l.includes("Renewal pushback")).split(",");
+  const anaRefund = csv.find((l) => l.startsWith("Ana Lopez") && l.includes("Refund")).split(",");
+  check("CSV: each row has its scenario's mark", anaRenewal[markCol] === "60" && anaRefund[markCol] === "70", `${anaRenewal[markCol]} ${anaRefund[markCol]}`);
+
+  // An archived scenario's open assignments are closed: not assigned, not overdue.
+  const archived = { ...data, scenarios: [{ ...refund, archived: true }, renewal] };
+  const a = buildReport(archived, parseFilters({}), NOW);
+  const before = buildReport(data, parseFilters({}), NOW);
+  check("archived: an open assignment is closed", status(a, cara, refund) === "closed" && status(a, dev, refund) === "closed");
+  check("archived: passed assignments stay passed", status(a, ana, refund) === "passed" && status(a, ben, refund) === "passed_late");
+  check("archived: closed ones leave the overdue and assignment counts",
+    a.tiles.overdue === before.tiles.overdue - 1 && a.tiles.assignmentsTotal === before.tiles.assignmentsTotal - 2 &&
+    a.tiles.assignmentsPassed === before.tiles.assignmentsPassed,
+    JSON.stringify([a.tiles, before.tiles].map((t) => [t.overdue, t.assignmentsTotal, t.assignmentsPassed])));
+
+  // Who the report covers: employees, plus admins who practised or were assigned something.
+  const members = [
+    { user_id: "e1", display_name: "Emp", email: "e1@x", role: "employee" },
+    { user_id: "a1", display_name: "Assigned admin", email: "a1@x", role: "admin" },
+    { user_id: "a2", display_name: "Practising admin", email: "a2@x", role: "admin" },
+    { user_id: "a3", display_name: "Other admin", email: "a3@x", role: "admin" },
+  ];
+  const who = reportPeople(members, [{ employeeId: "a2" }], [{ employeeId: "a1" }]).map((x) => x.id);
+  check("people: an assigned admin is in the report", eq(who, ["e1", "a1", "a2"]), who.join());
+
+  // The words on the dashboard and persona page agree with the report.
+  const at = new Date("2026-12-17T12:00:00Z");
+  check("status words", eq([
+    assignmentStatusText({ completedAt: "2026-12-10T00:00:00Z", dueOn: null }, 85, at),
+    assignmentStatusText({ completedAt: null, dueOn: "2026-12-10" }, 40, at),
+    assignmentStatusText({ completedAt: null, dueOn: "2026-12-17" }, null, at),
+    assignmentStatusText({ completedAt: null, dueOn: null }, null, at),
+  ], ["Passed · best 85%", "Practised, best 40% · Overdue", "Due Dec 17, 2026", "No due date"]));
 }
 
 // -- skills ------------------------------------------------------------------------------
