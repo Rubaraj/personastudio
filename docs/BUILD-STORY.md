@@ -261,6 +261,24 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - A bug the security rules caught: the first version saved corrections with an "upsert", which needs permission to change every column. The database refused (error 42501). The fix was in the app (change the correction if there is one, otherwise add it), not in looser permissions.
 - And a lesson about previews: every pull request built its own copy of the site on a brand-new, empty database, and the newest build became the live preview. The demo broke whenever a pull request was open. The fix was to let preview build only the `dev` branch: merges still go live automatically, and GitHub's own tests still check every pull request.
 
+
+**An audit, then fifteen fixes, one at a time (Dec 17–18).**
+- A separate Claude session reviewed the whole app like an outside auditor and filed 16 GitHub issues: a few security gaps, data that could be lost in rare races, a report that could drift out of step, and test scripts that couldn't fail. One of them (a full end-to-end test suite) is a project of its own; the other fifteen were fixed one pull request each.
+- Every fix went through the same loop:
+  - reproduce it on a laptop copy of the whole stack;
+  - fix it, and add a test that fails on the old code;
+  - check it in a real browser;
+  - merge it to the preview site and check it there too.
+- **Not every finding held up.**
+  - "Missing security headers": Amplify already sends them on the live sites; only the laptop server lacked them.
+  - "Two main regions on a page": that was Next.js keeping the previous page hidden, so Back is instant.
+  - Checking before fixing saved two changes nobody needed.
+- **Some rules moved into the database, where nothing can skip them.**
+  - A voice call's minutes are now reserved in one step, one call at a time per company, so two calls starting together can't spend the same minutes.
+  - The time on a compliance correction is stamped by the database, not sent by the browser.
+- **The most humbling find was a test that could never fail.** The persona leak test checked the guard's output with the guard itself, so it could never report a leak. It now has its own, stricter check, tried on sample replies to prove it catches what the guard lets through.
+- **One bug only showed up in the cloud.** On Amplify, the report page kept redirecting to itself, because the platform passes page settings in alphabetical order. The fix compares the settings as a set, not as text.
+
 ---
 
 ## Tips for other builders (collected as we go)
@@ -280,6 +298,8 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 11. **Attack your own AI before anyone else does.** A short script with eight jailbreak prompts per persona found three real problems in ten minutes, and gives you a number to put in your README.
 12. **Check model quotas before choosing a model.** In Bedrock, newer isn't always better for your account: our new account could call Nova 2 Lite only 20 times a minute (Service Quotas shows it). That decided which model plays the persona.
 13. **Never trust the AI's arithmetic or quotes.** Let the model give the scores, then compute totals yourself and check every quote against the transcript.
+14. **Make sure every test can fail.** Before trusting a green tick, run the test once against the old code or a deliberately bad sample. Our leak test had passed for days because it checked the guard with the guard.
+15. **Check a finding before you fix it.** An audit is a list of suspicions. Two of ours were already handled by the platform or the framework; reproducing each one first kept those out of the code.
 
 ## Lessons and "what I'd do differently" (collected as we go)
 
