@@ -22,12 +22,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
-      - name: Leak guard (app) against the shared cases
-        run: node scripts/leak-guard-cases.mjs
-      - name: Scoring caps (short practices, scores without evidence)
-        run: node scripts/scorecard-rules.mjs
-      - name: Team report rules (statuses, pass mark, filters, CSV)
-        run: node scripts/report-rules.mjs
+      - name: Rule tests (leak guard, scoring and compliance, team report); Amplify's build runs the same command
+        run: npm test
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -73,7 +69,7 @@ jobs:
           # The local stack only checks that service requests are signed; these placeholders
           # are not real AWS keys and reach nothing outside this machine.
           export AWS_ACCESS_KEY_ID=local-placeholder AWS_SECRET_ACCESS_KEY=local-placeholder AWS_REGION=us-east-2
-          node scripts/check-tenancy.mjs
+          npm run test:security
       - name: Local stack log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/local-run.log" || true
