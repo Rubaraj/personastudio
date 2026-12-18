@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import {
   createCompany,
   createInvite,
@@ -19,15 +19,22 @@ import { VoiceWave } from "@/components/ui/loader";
 
 const initial: FormState = {};
 
+/**
+ * A labelled input. Its id is unique on the page (the invite page shows the sign-up and sign-in
+ * forms together, each with an email field), and after a server error it shows what was typed:
+ * React clears a form once its action finishes, back to these default values.
+ */
 function Field({
-  id,
+  name,
   label,
+  state,
   ...props
-}: { id: string; label: string } & React.ComponentProps<typeof Input>) {
+}: { name: string; label: string; state?: FormState } & React.ComponentProps<typeof Input>) {
+  const id = useId();
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} name={id} {...props} />
+      <Input id={id} name={name} defaultValue={state?.values?.[name]} {...props} />
     </div>
   );
 }
@@ -56,10 +63,10 @@ export function SignUpForm({ invite }: { invite?: string }) {
   return (
     <form action={action} className="grid gap-4">
       {invite ? <input type="hidden" name="invite" value={invite} /> : null}
-      <Field id="name" label="Your name" autoComplete="name" required maxLength={80} />
-      <Field id="email" label="Work email" type="email" autoComplete="email" required />
+      <Field name="name" state={state} label="Your name" autoComplete="name" required maxLength={80} />
+      <Field name="email" state={state} label="Work email" type="email" autoComplete="email" required />
       <Field
-        id="password"
+        name="password"
         label="Password (8+ characters)"
         type="password"
         autoComplete="new-password"
@@ -68,7 +75,8 @@ export function SignUpForm({ invite }: { invite?: string }) {
       />
       {invite ? null : (
         <Field
-          id="company"
+          name="company"
+          state={state}
           label="Company name"
           autoComplete="organization"
           required
@@ -95,13 +103,14 @@ export function SignUpForm({ invite }: { invite?: string }) {
 
 export function SignInForm({ invite }: { invite?: string }) {
   const [state, action, pending] = useActionState(signIn, initial);
+  const passwordId = useId();
   return (
     <form action={action} className="grid gap-4">
       {invite ? <input type="hidden" name="invite" value={invite} /> : null}
-      <Field id="email" label="Email" type="email" autoComplete="email" required />
+      <Field name="email" state={state} label="Email" type="email" autoComplete="email" required />
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor={passwordId}>Password</Label>
           <Link
             href="/forgot-password"
             className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
@@ -109,7 +118,7 @@ export function SignInForm({ invite }: { invite?: string }) {
             Forgot password?
           </Link>
         </div>
-        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+        <Input id={passwordId} name="password" type="password" autoComplete="current-password" required />
       </div>
       <Message state={state} />
       <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
@@ -140,7 +149,7 @@ export function ForgotPasswordForm() {
   }
   return (
     <form action={action} className="grid gap-4">
-      <Field id="email" label="Email" type="email" autoComplete="email" required />
+      <Field name="email" state={state} label="Email" type="email" autoComplete="email" required />
       <Message state={state} />
       <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
         {pending ? (
@@ -163,7 +172,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     <form action={action} className="grid gap-4">
       <input type="hidden" name="token" value={token} />
       <Field
-        id="password"
+        name="password"
         label="New password (8+ characters)"
         type="password"
         autoComplete="new-password"
@@ -171,7 +180,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         minLength={8}
       />
       <Field
-        id="confirm"
+        name="confirm"
         label="Type it again"
         type="password"
         autoComplete="new-password"
@@ -198,7 +207,8 @@ export function CreateCompanyForm() {
   return (
     <form action={action} className="grid gap-4">
       <Field
-        id="company"
+        name="company"
+        state={state}
         label="Company name"
         autoComplete="organization"
         required

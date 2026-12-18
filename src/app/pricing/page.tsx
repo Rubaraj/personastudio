@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { MobileNav } from "@/components/landing/mobile-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { formatPrice, getPricingPlans, type PricingPlan } from "@/lib/pricing";
@@ -62,6 +63,7 @@ export default function PricingPage() {
             >
               Sign in
             </Link>
+            <MobileNav current="/pricing" />
           </div>
         </div>
       </header>

@@ -8,6 +8,31 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Sign-in, keyboard and CSV fixes (issue #55)
+- **What:**
+  - **Invite page:**
+    - The sign-up and sign-in forms no longer share field ids. Clicking "Email" in the sign-in part used to type into the sign-up form.
+    - Someone signed in to the wrong account can sign out right there and come back to the same invite.
+    - The page is kept out of search results, and its secret link is never passed to another site.
+  - **Forms keep what you typed after an error:** sign up, sign in, forgot password, create company, and the compliance correction (your choice and reason). Passwords are never sent back.
+  - **Pricing page:** it gets the same phone menu as the home page.
+  - **Score chart:** each point is a link. Tab moves between points (each shows its tooltip), and Enter opens that scorecard. Dates show the same in every time zone.
+  - **Removing a team member:** it now asks once more, because it deletes their practice and scores too.
+  - **CSV export:** a cell starting with a line break and then a formula is defused too.
+  - **Sign-out:** it ends every session the browser holds, not just the first.
+  - **robots.txt:** it now also blocks `/app` itself.
+- **Not changed:**
+  - **Security headers:** preview and production already send both the nosniff and HSTS headers (Amplify adds them); only the laptop dev server lacks them.
+  - **"Two main sections":** the second one is the previous page, which Next.js keeps hidden (`display: none`) so Back is instant. Hidden content isn't read by screen readers, so they still find one main section.
+- **Why:** the audit found these accessibility, sign-in and data-safety gaps.
+- **Checked:**
+  - **Chrome, local stack:**
+    - **Invite page:** the noindex and no-referrer tags are there. "Sign out and use this invite" signs out and comes back to the invite. No ids repeat, and each label points at its own form.
+    - **Failed sign-in:** the email stays.
+    - **Leo's chart:** Tab moves point to point with its tooltip, and Enter opens the scorecard.
+    - **Correction form:** a blank reason shows the error and keeps the choice.
+  - **Tests:** 1 new CSV test. `npm test`, 124/124 security checks, typecheck, lint and build pass.
+
 ### 2026-12-18: Forms check what they're given, and say when a change fails (issue #56)
 - **What:**
   - **Call length:** a blank "Longest call" field now means the default 10 minutes, not 1 minute.

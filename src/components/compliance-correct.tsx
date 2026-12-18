@@ -23,8 +23,12 @@ export function CorrectVerdict({
   const [state, action, saving] = useActionState(async (prev: FormState, data: FormData) => {
     const result = await correctCompliance(prev, data);
     if (result.ok) setOpen(false);
-    return result;
+    // Keep the choice and the reason on an error: React clears the form once the action ends.
+    return result.error
+      ? { ...result, values: { verdict: String(data.get("verdict") ?? ""), reason: String(data.get("reason") ?? "") } }
+      : result;
   }, initial);
+  const picked = state.values?.verdict || (current === "followed" ? "not_followed" : "followed");
 
   if (!open) {
     return (
@@ -47,16 +51,17 @@ export function CorrectVerdict({
       <fieldset className="flex flex-wrap gap-4 text-sm">
         <legend className="mb-1 text-sm font-medium">The right verdict</legend>
         <label className="flex items-center gap-2">
-          <input type="radio" name="verdict" value="followed" defaultChecked={current !== "followed"} required />
+          <input type="radio" name="verdict" value="followed" defaultChecked={picked === "followed"} required />
           Followed
         </label>
         <label className="flex items-center gap-2">
-          <input type="radio" name="verdict" value="not_followed" defaultChecked={current === "followed"} />
+          <input type="radio" name="verdict" value="not_followed" defaultChecked={picked === "not_followed"} />
           Not followed
         </label>
       </fieldset>
       <Input
         name="reason"
+        defaultValue={state.values?.reason}
         aria-label="Why you're changing it"
         placeholder="Why, e.g. They said it in their own words"
         maxLength={REASON_MAX}

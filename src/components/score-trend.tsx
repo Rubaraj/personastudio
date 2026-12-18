@@ -8,12 +8,15 @@ export type TrendPoint = { at: string; pct: number; scenario: string; href: stri
 const H = 220;
 const PAD = { top: 16, right: 64, bottom: 28, left: 40 };
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+// In UTC, like the server: the same date on the server and in the browser, whatever its time zone.
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /**
  * One person's overall scores over time (one line, oldest to newest) with the pass mark as a
  * dashed rule (when every point shares one; each point's tooltip uses its own scenario's mark).
- * Hover or focus shows the attempt; clicking a point opens its scorecard.
+ * Hover or focus shows the attempt; clicking a point opens its scorecard. Each point is a link,
+ * so Tab reaches it and Enter opens it.
  */
 export function ScoreTrend({ points, passMark }: { points: TrendPoint[]; passMark: number | null }) {
   const box = useRef<HTMLDivElement>(null);
@@ -55,7 +58,7 @@ export function ScoreTrend({ points, passMark }: { points: TrendPoint[]; passMar
       <svg
         width={width}
         height={H}
-        role="img"
+        role="group"
         aria-label={`Overall score over time: ${points.length} attempts, latest ${points.at(-1)?.pct}%.${passMark === null ? "" : ` Pass mark ${passMark}%.`}`}
         onPointerMove={(e) => setActive(nearest(e.clientX))}
         onPointerLeave={() => setActive(null)}
@@ -106,14 +109,36 @@ export function ScoreTrend({ points, passMark }: { points: TrendPoint[]; passMar
         ) : null}
         <path d={path} fill="none" strokeWidth={2} strokeLinejoin="round" className="stroke-[#257de0] dark:stroke-[#338ced]" />
         {xy.map((p, i) => (
-          <circle
+          <a
             key={p.href}
-            cx={p.cx}
-            cy={p.cy}
-            r={active === i ? 6 : 4}
-            strokeWidth={2}
-            className="fill-[#257de0] stroke-white dark:fill-[#338ced] dark:stroke-[#191919]"
-          />
+            href={p.href}
+            aria-label={`${p.scenario}, ${day(p.at)}: ${p.pct}%. Open the scorecard.`}
+            onFocus={() => setActive(i)}
+            onBlur={() => setActive(null)}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              router.push(p.href);
+            }}
+            className="group outline-none"
+          >
+            {/* A bigger, invisible target, and a ring when focused from the keyboard. */}
+            <circle cx={p.cx} cy={p.cy} r={12} className="fill-transparent" />
+            <circle
+              cx={p.cx}
+              cy={p.cy}
+              r={9}
+              strokeWidth={2}
+              className="hidden fill-none stroke-[#191919] group-focus-visible:block dark:stroke-[#efefef]"
+            />
+            <circle
+              cx={p.cx}
+              cy={p.cy}
+              r={active === i ? 6 : 4}
+              strokeWidth={2}
+              className="fill-[#257de0] stroke-white dark:fill-[#338ced] dark:stroke-[#191919]"
+            />
+          </a>
         ))}
       </svg>
       {a ? (
