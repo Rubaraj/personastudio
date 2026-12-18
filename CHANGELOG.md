@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Scoring can't be started twice (issue #46)
+- **The scoring lock:** moving a session to "scoring" is the lock that makes it scored only once. A lock older than 2 minutes (a crash mid-way) may be taken over.
+- **What:** every claim now stamps the lock's own time (`scoring_started_at`), and the takeover reads that. The conversation's end time is never moved. A request that fails only marks the session "not scored" if the lock is still its own.
+- **Why:** the age used to be read from the conversation's end time. So after a failed score, "Score it" made a lock that already looked stale. A second click, a second tab or "Check again" could take it over while the first was still scoring. That charged the daily limit twice, ran two AI scorings, and could mark a session "not scored" mid-way.
+- **Where:** `migrations/20261218130625_scoring_lock_time.sql`, `src/lib/score-session.ts` and `moveStatus` in `src/lib/practice-server.ts`.
+- **Checked on the local stack:**
+  - a session being scored right now, whose conversation ended 10 minutes ago, answers "busy" to a second request (before: taken over);
+  - a 5-minute-old lock is still taken over;
+  - retrying a failed score keeps the conversation's real end time;
+  - 111 out of 111 security checks; `npm test`, lint and build pass.
+
 ### 2026-12-18: Long voice calls can't be cut off by their own handover (issue #43)
 - **What a handover is:** a long voice call moves to a new connection (a "leg") before AWS's connection limits.
 - **The end of an older leg no longer ends the call:**
