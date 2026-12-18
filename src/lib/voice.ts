@@ -139,6 +139,16 @@ export async function voiceLink(sessionId: string, leg = 1) {
 }
 
 /**
+ * Could this call still be going on? A call ends at its limit; allow 2 minutes for the goodbye
+ * and the relay's report. A call that never connected isn't live here (see liveVoiceCalls).
+ */
+export function callMayBeLive(relayStartedAt: string | null, callCapSeconds: number | null, now = Date.now()) {
+  if (!relayStartedAt) return false;
+  const ends = new Date(relayStartedAt).getTime() + ((callCapSeconds ?? OLD_RELAY_MAX_SECONDS) + 120) * 1000;
+  return ends > now;
+}
+
+/**
  * Voice calls happening now, across all companies: connected and still within their limit
  * (plus 2 minutes' grace), or started in the last 2 minutes and still connecting.
  */
@@ -162,10 +172,7 @@ export async function liveVoiceCalls() {
       .gt("started_at", new Date(now - 2 * 60_000).toISOString()),
   ]);
   if (connected.error || connecting.error) throw new Error("Could not count live calls");
-  const live = (connected.data ?? []).filter((c) => {
-    const ends = new Date(c.relay_started_at ?? 0).getTime() + ((c.call_cap_seconds ?? OLD_RELAY_MAX_SECONDS) + 120) * 1000;
-    return ends > now;
-  }).length;
+  const live = (connected.data ?? []).filter((c) => callMayBeLive(c.relay_started_at, c.call_cap_seconds, now)).length;
   return live + (connecting.count ?? 0);
 }
 

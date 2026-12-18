@@ -392,6 +392,7 @@ export type Database = {
           replies: number
           started_at: string
           status: string
+          turn_started_at: string | null
           voice_seconds: number | null
         }
         Insert: {
@@ -408,6 +409,7 @@ export type Database = {
           replies?: number
           started_at?: string
           status?: string
+          turn_started_at?: string | null
           voice_seconds?: number | null
         }
         Update: {
@@ -424,6 +426,7 @@ export type Database = {
           replies?: number
           started_at?: string
           status?: string
+          turn_started_at?: string | null
           voice_seconds?: number | null
         }
         Relationships: [

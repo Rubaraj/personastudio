@@ -8,7 +8,9 @@ export const MAX_REPLIES = 20;
 export const MAX_EMPLOYEE_CHARS = 800;
 
 export type Speaker = "persona" | "employee";
-export type SessionStatus = "active" | "scoring" | "scored" | "score_failed";
+// "empty": the employee never spoke, so there was nothing to score. Kept (not deleted) so a
+// call's voice minutes still count; left out of every list.
+export type SessionStatus = "active" | "scoring" | "scored" | "score_failed" | "empty";
 
 export type ChatMessage = { seq: number; speaker: Speaker; text: string };
 

@@ -8,6 +8,30 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: No lost replies, no lost calls, no lost minutes (issue #45)
+- **One text reply at a time:**
+  - **What:** a text conversation now takes a "turn lock" in the database while the persona answers. A second message meanwhile, from another tab or a fast double press, gets "Wait for the reply" instead of racing the first one.
+  - **Why:** before, the first reply could be silently lost.
+  - **Saving the reply:** a reply that can't be saved now shows a message instead of looking fine. A reply that arrives after scoring has started (from another tab) isn't added to the scored conversation.
+  - **On screen:** the chat box blocks a second send at once, before the screen updates.
+- **A call in another tab is left alone:**
+  - **What:** starting a new voice call used to delete an earlier call where you hadn't spoken yet, even if that call was still going in another tab. Now only calls whose time is over are tidied up.
+- **Empty sessions keep their minutes:**
+  - **What:** a session where the employee never spoke is now marked "empty" instead of being deleted. A call's voice minutes still count towards the day's budget.
+  - **Why:** before, they were wiped.
+  - **On screen:** empty sessions don't appear in any list. Opening one goes to the persona page with "That conversation ended before you said anything".
+- **Where:**
+  - `migrations/20261218124904_empty_sessions_and_turn_lock.sql` (the `empty` status, and `turn_started_at`);
+  - `src/app/api/practice/[id]/turn/route.ts`, and `src/lib/practice-server.ts` (`takeTurn`, `releaseTurn`, `stillActive`);
+  - `src/components/practice-chat.tsx`;
+  - `src/app/practice-actions.ts` and `src/lib/voice.ts` (`callMayBeLive`);
+  - `src/lib/score-session.ts`.
+- **Checked on the local stack:**
+  - **Text turns:** a message while a reply is on its way gets 409 "Wait for the reply". A stale lock (60 seconds old) is taken over and released afterwards. A conversation being scored refuses new messages.
+  - **An empty call** reported by the relay (42 seconds) is kept as empty, and the day's voice budget goes from 6,900 to 7,158 seconds left: the 42 seconds still count.
+  - **Starting a new voice call** in Chrome left a call that began 30 seconds earlier untouched, and marked a 20-minute-old silent call as empty.
+  - **Test suites:** 111 out of 111 security checks; `npm test`, lint and build pass.
+
 ### 2026-12-18: Three gaps in the leak guard closed (issue #44)
 - **What it is:** the leak guard stops a persona from revealing its hidden instructions.
 - **Names with a title:**

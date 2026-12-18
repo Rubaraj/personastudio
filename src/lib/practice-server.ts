@@ -139,6 +139,43 @@ export async function moveStatus(
   return (data ?? []).length > 0;
 }
 
+/** A text turn older than this is stale: a reply gives up after 30 seconds. */
+const TURN_STALE_MS = 45_000;
+
+/**
+ * Takes the session's turn: one persona reply at a time, so a second tab or a double send
+ * can't race the first (and lose its reply). Only on an active session. Returns the lock's
+ * stamp for releaseTurn, or null if another reply is on its way or the session has ended.
+ */
+export async function takeTurn(sessionId: string): Promise<string | null> {
+  const stamp = new Date().toISOString();
+  const stale = new Date(Date.now() - TURN_STALE_MS).toISOString();
+  const { data, error } = await serviceClient()
+    .from("practice_sessions")
+    .update({ turn_started_at: stamp })
+    .eq("id", sessionId)
+    .eq("status", "active")
+    .or(`turn_started_at.is.null,turn_started_at.lt."${stale}"`)
+    .select("id");
+  if (error) throw new Error(`Could not start the turn: ${error.code ?? ""}`);
+  return (data ?? []).length > 0 ? stamp : null;
+}
+
+/** Gives the turn back, unless a later request has taken over a stale one meanwhile. */
+export async function releaseTurn(sessionId: string, stamp: string) {
+  await serviceClient()
+    .from("practice_sessions")
+    .update({ turn_started_at: null })
+    .eq("id", sessionId)
+    .eq("turn_started_at", stamp);
+}
+
+/** Is the session still open for new lines? (Scoring may have started from another tab.) */
+export async function stillActive(sessionId: string) {
+  const { data } = await serviceClient().from("practice_sessions").select("status").eq("id", sessionId).maybeSingle();
+  return data?.status === "active";
+}
+
 /**
  * A session as the voice relay sees it: loaded with the service client, because the relay
  * is not a signed-in user. Callers must first prove they are the relay (fromRelay).

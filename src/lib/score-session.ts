@@ -8,7 +8,7 @@ import { scoreConversation } from "@/lib/scoring";
 
 export type ScoreOutcome =
   | "scored" // a scorecard exists now (made here, or already there)
-  | "empty" // the employee never spoke: the session was cleared instead
+  | "empty" // the employee never spoke: the session is marked empty instead
   | "busy" // someone else is scoring it right now (another tab, or the server after a call)
   | "limit" // the daily scoring limit is used up
   | "failed"; // the AI or the save failed; it can be retried
@@ -28,12 +28,12 @@ export async function scoreSession(
   charge: () => Promise<boolean>,
 ): Promise<ScoreOutcome> {
   if (session.status === "scored") return "scored";
+  if (session.status === "empty") return "empty";
 
   if (!transcript.some((m) => m.speaker === "employee")) {
-    // Nothing to score: drop the empty session rather than give a meaningless score.
-    if (await moveStatus(session.id, ["active"], "scoring")) {
-      await serviceClient().from("practice_sessions").delete().eq("id", session.id).eq("status", "scoring");
-    }
+    // Nothing to score: mark it empty rather than give a meaningless score. It isn't deleted,
+    // so the voice minutes a call used still count against the day's budget.
+    await moveStatus(session.id, ["active"], "empty");
     return "empty";
   }
 

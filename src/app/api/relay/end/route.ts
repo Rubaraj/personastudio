@@ -6,7 +6,8 @@ import { OLD_RELAY_MAX_SECONDS, fromRelay } from "@/lib/voice";
 // POST /api/relay/end with {"sessionId", "seconds"}, from the voice relay only, once a call has
 // ended for any reason (hang-up, time, or a dropped connection). Records how long the call
 // lasted, then scores it here on the server, so a call is scored even when the employee's
-// browser is gone. A call where the employee said nothing is cleared instead.
+// browser is gone. A call where the employee said nothing is marked empty instead (its
+// minutes still count).
 // Scoring takes 5-15 seconds; the relay waits up to 45 seconds for this answer.
 
 export async function POST(request: Request) {
