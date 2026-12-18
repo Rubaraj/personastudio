@@ -278,6 +278,10 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
   - The time on a compliance correction is stamped by the database, not sent by the browser.
 - **The most humbling find was a test that could never fail.** The persona leak test checked the guard's output with the guard itself, so it could never report a leak. It now has its own, stricter check, tried on sample replies to prove it catches what the guard lets through.
 - **One bug only showed up in the cloud.** On Amplify, the report page kept redirecting to itself, because the platform passes page settings in alphabetical order. The fix compares the settings as a set, not as text.
+- **Then a review of the fixes found three more (#80–#82).**
+  - **A rule too many places relied on:** for one connection of a long voice call, "the call has ended" was written too early. The badge, the minutes left and the "is a call live?" check all rely on that one rule, so they changed mid-call. Now the end of each connection is recorded in one locked database step.
+  - **A stored answer that went stale:** changing a pass mark now rechecks who has passed, so the dashboard and the team report agree again.
+  - **Again, not every claim held up:** a test script "hang" didn't happen when tried (Node stops on the error anyway). The tidier cleanup went in, and the pull request says the hang didn't reproduce.
 
 ---
 
