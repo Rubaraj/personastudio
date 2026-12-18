@@ -90,6 +90,13 @@ export const passMarkLabel = (f: ReportFilters) =>
   f.passMark === null ? "each scenario's pass mark" : `pass mark ${f.passMark}% for every scenario`;
 const DAY = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True for a real calendar date written YYYY-MM-DD ("2026-02-30" and "2026-99-99" aren't). */
+export function isCalendarDate(value: string | null | undefined): value is string {
+  if (!value || !DATE.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 type Params = Record<string, string | string[] | undefined>;
@@ -117,8 +124,8 @@ export function parseFilters(p: Params): ReportFilters {
   const compliance = one(p, "compliance");
   return {
     period,
-    from: from && DATE.test(from) ? from : null,
-    to: to && DATE.test(to) ? to : null,
+    from: isCalendarDate(from) ? from : null,
+    to: isCalendarDate(to) ? to : null,
     scenarios: many(p, "scenario"),
     people: many(p, "person"),
     mode: mode === "text" || mode === "voice" ? mode : "all",

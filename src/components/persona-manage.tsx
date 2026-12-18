@@ -37,9 +37,14 @@ export function AssignForm({ personaId, people }: { personaId: string; people: A
           </label>
         ))}
       </fieldset>
-      <div className="grid gap-2 sm:max-w-48">
+      <div className="grid gap-2">
         <Label htmlFor="dueOn">Due date (optional)</Label>
-        <Input id="dueOn" name="dueOn" type="date" />
+        <Input id="dueOn" name="dueOn" type="date" className="sm:max-w-48" />
+        <label className="flex items-center gap-2.5 text-sm text-muted-foreground">
+          <input type="checkbox" name="clearDue" className="size-4 shrink-0 accent-primary" />
+          No due date (removes it for people already assigned)
+        </label>
+        <p className="text-xs text-muted-foreground">Left blank, people already assigned keep their due date.</p>
       </div>
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">

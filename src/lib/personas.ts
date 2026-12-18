@@ -92,7 +92,8 @@ export const CALL_MINUTES = { min: 1, max: 600, default: 10 } as const;
 
 /** A call length from untrusted input, rounded and kept in range. */
 export function toCallMinutes(value: unknown): number {
-  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : NaN;
+  // A blank field means "the default", not 0 (which Number("") would give, then clamped to 1).
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value.trim()) : NaN;
   if (!Number.isFinite(n)) return CALL_MINUTES.default;
   return Math.min(CALL_MINUTES.max, Math.max(CALL_MINUTES.min, Math.round(n)));
 }

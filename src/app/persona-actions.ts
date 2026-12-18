@@ -5,7 +5,9 @@ import { refresh } from "next/cache";
 import { clientAs, readCurrentUser, type CurrentUser } from "@/lib/backend";
 import { draftPersonaWithAI } from "@/lib/ai";
 import { getMembership, isUuid, type Membership } from "@/lib/data";
+import { failedChange } from "@/lib/notices";
 import { LIMITS, draftProblem, toDraft, type PersonaDraft } from "@/lib/personas";
+import { isCalendarDate } from "@/lib/report-core";
 import type { FormState } from "@/app/actions";
 
 /** The signed-in admin and their company. Anyone else is sent back to the dashboard. */
@@ -52,6 +54,8 @@ export async function draftPersona(brief: string): Promise<DraftResult> {
 export async function savePersona(_prev: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireAdmin();
   const id = String(formData.get("id") ?? "");
+  // No id is a new persona; an id that isn't one is a mistake, never a new persona.
+  if (id && !isUuid(id)) return { error: "That persona couldn't be found. Please reload the page." };
   let rubric: unknown = [];
   let compliance: unknown = [];
   try {
@@ -77,7 +81,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
   if (problem) return { error: problem };
 
   const { data: savedId, error } = await clientAs(user).rpc("save_persona", {
-    p_id: isUuid(id) ? id : (null as unknown as string),
+    p_id: id || (null as unknown as string),
     p_title: draft.title,
     p_persona_name: draft.personaName,
     p_persona_role: draft.personaRole,
@@ -103,10 +107,11 @@ export async function setPersonaArchived(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!isUuid(id)) return;
   const archived = formData.get("archived") === "true";
-  await clientAs(user)
+  const { error } = await clientAs(user)
     .from("personas")
     .update({ archived_at: archived ? new Date().toISOString() : null })
     .eq("id", id);
+  if (error) redirect(`/app/personas/${id}?notice=${failedChange(error, "demo_locked")}`);
   refresh();
 }
 
@@ -116,25 +121,38 @@ export async function deletePersona(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!isUuid(id)) redirect("/app");
   const { error } = await clientAs(user).from("personas").delete().eq("id", id);
-  if (error) redirect(`/app/personas/${id}?notice=demo_locked`);
+  if (error) redirect(`/app/personas/${id}?notice=${failedChange(error, "demo_locked")}`);
   redirect("/app?notice=persona_deleted");
 }
 
-/** Assigns a persona to the chosen people, with an optional due date (also updates it). */
+/**
+ * Assigns a persona to the chosen people, with an optional due date. For people who already
+ * have it, a new due date replaces theirs, "No due date" removes it, and a blank date keeps it.
+ */
 export async function assignPersona(_prev: FormState, formData: FormData): Promise<FormState> {
   const { user, membership } = await requireAdmin();
   const personaId = String(formData.get("personaId") ?? "");
-  const people = formData
-    .getAll("employeeId")
-    .map(String)
-    .filter((v) => v.length > 0 && v.length <= 128)
-    .slice(0, 200);
+  const people = [
+    ...new Set(
+      formData
+        .getAll("employeeId")
+        .map(String)
+        .filter((v) => v.length > 0 && v.length <= 128),
+    ),
+  ].slice(0, 200);
   const dueOn = String(formData.get("dueOn") ?? "");
-  const due = /^\d{4}-\d{2}-\d{2}$/.test(dueOn) ? dueOn : null;
+  const clearDue = formData.get("clearDue") === "on";
+  if (dueOn && !isCalendarDate(dueOn)) return { error: "That due date isn't a real date." };
+  const due = dueOn || null;
   if (!isUuid(personaId)) return { error: "That persona couldn't be found." };
   if (people.length === 0) return { error: "Choose at least one person." };
 
   const db = clientAs(user);
+  // Row level security shows admins their own company's personas only.
+  const { data: persona } = await db.from("personas").select("archived_at").eq("id", personaId).maybeSingle();
+  if (!persona) return { error: "That persona couldn't be found." };
+  if (persona.archived_at) return { error: "This persona is archived. Restore it before assigning it." };
+
   const { error } = await db.from("assignments").upsert(
     people.map((employeeId) => ({
       company_id: membership.companyId,
@@ -145,18 +163,29 @@ export async function assignPersona(_prev: FormState, formData: FormData): Promi
     { onConflict: "persona_id,employee_id", ignoreDuplicates: true },
   );
   if (error) return { error: "We couldn't assign this persona. Please try again." };
-  // People who already had it keep their assignment; give everyone chosen the new due date.
-  // Demo assignments are locked, so their due date stays as it is.
-  await db.from("assignments").update({ due_on: due }).eq("persona_id", personaId).in("employee_id", people)
-    .eq("protected", false);
+  const done = people.length === 1 ? "Assigned to 1 person." : `Assigned to ${people.length} people.`;
+  if (!due && !clearDue) {
+    refresh();
+    return { ok: done };
+  }
+  // People who already had it keep their assignment, with the new due date (or none).
+  // Demo assignments are locked, so their due date stays as it is: say so.
+  const { error: dueError } = await db.from("assignments").update({ due_on: due })
+    .eq("persona_id", personaId).in("employee_id", people).eq("protected", false);
+  if (dueError) return { error: "The assignment is saved, but its due date couldn't be changed. Please try again." };
+  const { count: locked } = await db.from("assignments").select("id", { count: "exact", head: true })
+    .eq("persona_id", personaId).in("employee_id", people).eq("protected", true);
   refresh();
-  return { ok: people.length === 1 ? "Assigned to 1 person." : `Assigned to ${people.length} people.` };
+  return { ok: locked ? `${done} Demo assignments keep their own due date.` : done };
 }
 
 /** Removes one assignment. */
 export async function unassign(formData: FormData) {
   const { user } = await requireAdmin();
   const id = String(formData.get("id") ?? "");
-  if (isUuid(id)) await clientAs(user).from("assignments").delete().eq("id", id);
+  const personaId = String(formData.get("personaId") ?? "");
+  if (!isUuid(id)) return;
+  const { error } = await clientAs(user).from("assignments").delete().eq("id", id);
+  if (error) redirect(isUuid(personaId) ? `/app/personas/${personaId}?notice=${failedChange(error)}` : "/app");
   refresh();
 }

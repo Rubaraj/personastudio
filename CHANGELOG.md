@@ -8,6 +8,35 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Forms check what they're given, and say when a change fails (issue #56)
+- **What:**
+  - **Call length:** a blank "Longest call" field now means the default 10 minutes, not 1 minute.
+  - **Assigning:**
+    - **Blank date:** people already assigned keep their due date. Before, it was wiped.
+    - **No due date:** a new checkbox removes the date on purpose.
+    - **Archived personas:** they can't be assigned, even from a page left open.
+    - **Other checks:** each person is counted once, a due date must be a real date, and locked demo assignments say they keep their own date.
+  - **Errors:** archiving, deleting, removing an assignment, turning off an invite link and removing a member now say when the change didn't go through. Before, a failure looked like success, or every failure was called "demo locked".
+  - **Malformed id:** saving a persona with one is refused instead of quietly creating a new persona.
+  - **Resuming practice:** an unfinished text practice is found even after five or more voice calls on the same persona. Before, a second session was started and charged.
+  - **Team report dates:** a custom date must be a real calendar date. "2026-99-99" used to match every date.
+- **Why:** the audit found these gaps in the admin forms, practice start and report filters.
+- **Where:**
+  - `src/app/persona-actions.ts`, `src/app/actions.ts` and `src/app/practice-actions.ts`;
+  - `listSessions` in `src/lib/data.ts`;
+  - `toCallMinutes` in `src/lib/personas.ts`;
+  - `isCalendarDate` in `src/lib/report-core.ts`;
+  - `failedChange` in `src/lib/notices.ts`;
+  - the assign form in `src/components/persona-manage.tsx`.
+- **Checked:**
+  - **Tests:** 4 new (call length, real dates, impossible report dates).
+  - **Chrome, local stack, demo admin, on a throwaway persona** (deleted afterwards):
+    - assigning with Dec 30, then re-assigning with a blank date, keeps Dec 30;
+    - "No due date" removes it;
+    - after archiving the persona behind the open page, Assign says "This persona is archived…";
+    - on the locked demo persona, the message says demo assignments keep their date.
+  - **Chrome, demo employee:** with a 2-hour-old text practice and 5 newer voice calls, "Continue text practice" reopened the old one.
+  - **Other checks:** `npm test`, typecheck and lint pass.
 ### 2026-12-18: Scorecards read the AI's answer more carefully (issue #54)
 - **What:**
   - **Quotes:** a quote the AI copies with the transcript's label ("EMPLOYEE E1: …", or "E1: …" inside quote marks) now counts as evidence. Before, the employee could lose points for something they really said.

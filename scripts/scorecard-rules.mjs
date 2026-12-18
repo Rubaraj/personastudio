@@ -6,7 +6,7 @@
 //   node scripts/scorecard-rules.mjs
 import { checkCompliance, checkScorecard, scoreSchema, scoringPrompt } from "../src/lib/scoring-core.ts";
 import { applyReviews, complianceStatus, statusSummary, toResults } from "../src/lib/compliance.ts";
-import { EMPTY_DRAFT, draftProblem, withoutRepeats } from "../src/lib/personas.ts";
+import { CALL_MINUTES, EMPTY_DRAFT, draftProblem, toCallMinutes, withoutRepeats } from "../src/lib/personas.ts";
 
 const rubric = [
   { name: "Empathy", description: "Acknowledges feelings" },
@@ -156,6 +156,9 @@ expect("draft: a repeated criterion name is refused",
 expect("draft: a repeated rule is refused, whatever its kind",
   draftProblem({ ...draft, rubric: [crit("Empathy")], compliance: [rul("Say the call is recorded"), rul("Say the call  is RECORDED", "must_not_say")] }),
   "The rule “Say the call  is RECORDED” is listed twice. Remove one.");
+// Issue #56: a blank call length is the default, not 1 minute.
+expect("call length: blank means the default", [toCallMinutes(""), toCallMinutes("  "), toCallMinutes(null)], [CALL_MINUTES.default, CALL_MINUTES.default, CALL_MINUTES.default]);
+expect("call length: 0 is still 1 minute, 25 stays 25", [toCallMinutes("0"), toCallMinutes("25"), toCallMinutes(9999)], [1, 25, 600]);
 const cleaned = withoutRepeats({ ...draft, rubric: [crit("Tone"), crit("TONE"), crit("Pace")], compliance: [rul("A"), rul("a")] });
 expect("AI draft: later repeats dropped", [cleaned.rubric.map((c) => c.name), cleaned.compliance.map((r) => r.text)], [["Tone", "Pace"], ["A"]]);
 
