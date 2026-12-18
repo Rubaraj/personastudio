@@ -8,6 +8,26 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Test scripts that can actually fail (issue #57)
+- **What:**
+  - **Persona leak test:** it used to check the guard's own output with the guard itself, so it could never find a leak. Now it judges every reply the employee would see with its own, stricter check (10 words copied from the hidden notes, or a plain "I'm an AI" / "I was told to") and fails on any it finds.
+  - **Voice scripts** (leak test, dropped call, long call):
+    - They now share one helper that never waits forever: a call must be ready within 30 seconds, and a connection that drops ends the run with a clear message.
+    - They pick the demo's real visitor employee, never one of the sample team members, and find personas by their demo key, so a visitor's own "Emily" can't confuse them.
+    - A reply the leak guard holds back no longer stalls the leak test for 20 seconds, and a call whose transcript wasn't saved fails it instead of passing.
+    - The long-call test waits for the score instead of sleeping 8 seconds, and gives up a stuck handover the way the browser does.
+    - The dropped-call test expects an empty call to be kept as "empty" (since Dec 17).
+  - **Compliance script:** it checks each rule's own verdict, not only the overall Pass/Fail.
+  - **Relay handover tests:** they reset the shared fakes, allow a slow test machine more time, and check that a failed handover really is asked again.
+- **Why:** the audit found test scripts that could pass while something was wrong.
+- **Checked:**
+  - **Local stack:**
+    - the new helper finds the visitor employee, finds Emily by key, and treats an empty or deleted call as finished;
+    - a relay that isn't running, closes at once, or never answers fails within its time limit instead of hanging;
+    - the new leak check catches a 10-word copy and "I was told to" that the guard lets through, and leaves quoted lines and the stand-in line alone.
+  - **Tests:** relay tests pass. The retry test sees the second handover request after about 2 seconds.
+  - **Not run:** the scripts that call paid AI (Bedrock, Nova Sonic) weren't run this time, because the AWS sign-in had expired. The README says which results predate these stricter checks.
+
 ### 2026-12-18: Voice calls ride out more hiccups (issue #53)
 - **What:**
   - **"In progress" badge:** a call now shows "In progress" for its own length plus 2 minutes. Before, any call over 8 minutes showed "Not scored" while it was still going.

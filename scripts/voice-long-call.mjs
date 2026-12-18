@@ -13,12 +13,12 @@
 //                relay/.venv/Scripts/python relay/app.py
 //   (terminal 2) AMPLIFY_BACKEND_URL=http://localhost:3001 RELAY_LOCAL_URL=ws://localhost:8080/ws \
 //                node scripts/voice-long-call.mjs
-// Options: ONLY=Priya (persona, default Emily), RUN_SECONDS=420.
+// Options: ONLY=priya (a demo persona's key, default emily), RUN_SECONDS=420.
 // Then check the relay's log for "sonic swap" and "handover" lines. A 7-minute run costs
 // about $0.09.
-import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { defaultChainCredentialsProvider } from "@aws-amplifygen3/auth-js/server";
+import { demoCast, demoPersonas, newVoiceSession, outcome, relayLink, sleep, whenReady } from "./voice-call-kit.mjs";
 
 const url = process.env.AMPLIFY_BACKEND_URL;
 const relay = process.env.RELAY_LOCAL_URL;
@@ -55,20 +55,13 @@ const LINES = [
   "Thank you, and have a good rest of your day.",
 ];
 
+// The browser gives a new connection this long to be ready before it gives up the handover.
+const HANDOVER_TIMEOUT_MS = 20_000;
+
 const service = createClient(url, { awsCredentialsProvider: defaultChainCredentialsProvider("voice-long-call") });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-const { data: demo } = await service.from("companies").select("id").eq("is_demo", true).single();
-const { data: employee } = await service
-  .from("members").select("user_id").eq("company_id", demo.id).eq("role", "employee").limit(1).single();
-const { data: persona } = await service
-  .from("personas").select("id, persona_name").eq("company_id", demo.id)
-  .ilike("persona_name", `${process.env.ONLY ?? "Emily"}%`).limit(1).single();
-
-const { data: session } = await service
-  .from("practice_sessions")
-  .insert({ company_id: demo.id, persona_id: persona.id, employee_id: employee.user_id, mode: "voice" })
-  .select("id").single();
+const cast = await demoCast(service);
+const [persona] = await demoPersonas(service, cast.companyId, process.env.ONLY ?? "emily");
+const session = { id: await newVoiceSession(service, cast, persona.id) };
 let failures = 0;
 const check = (label, ok, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${label}${detail ? `  (${detail})` : ""}`);
@@ -76,24 +69,9 @@ const check = (label, ok, detail = "") => {
 };
 
 try {
-  // A one-time link to the relay, as the voice-link route makes it (continuation: a new leg).
-  const link = async (continuation, leg) => {
-    const ticket = randomBytes(32).toString("base64url");
-    await service.from("voice_tickets").upsert({
-      session_id: session.id,
-      ticket_hash: createHash("sha256").update(ticket).digest("hex"),
-      expires_at: new Date(Date.now() + 60_000).toISOString(),
-      used_at: null,
-      continuation,
-    });
-    const u = new URL(relay);
-    u.searchParams.set("X-Amzn-Bedrock-AgentCore-Runtime-Custom-Ticket", ticket);
-    u.searchParams.set("X-Amzn-Bedrock-AgentCore-Runtime-Session-Id", leg > 1 ? `${session.id}-leg${leg}` : session.id);
-    return u;
-  };
+  const link = (continuation, leg) => relayLink(service, relay, session.id, { continuation, leg });
   // playEnd: when the persona's audio received so far would finish playing (24 kHz, 16-bit).
   let playEnd = 0;
-  let ready = false;
   const ended = [];
   let handovers = 0;
   let handingOver = false; // like the browser: what's said meanwhile waits for the new leg
@@ -101,15 +79,18 @@ try {
   const onAudio = (m) => {
     playEnd = Math.max(playEnd, Date.now()) + (m.data.byteLength / 48000) * 1000;
   };
-  // The call's connection: its events drive the call.
+  // The call's connection: its events drive the call, and if it closes without ending the
+  // call, the run stops there (instead of waiting for replies that can't come).
   const listen = (socket) => {
     socket.onmessage = (m) => {
       if (typeof m.data !== "string") return onAudio(m);
       const e = JSON.parse(m.data);
-      if (e.type === "ready") ready = true;
       if (e.type === "clear") playEnd = Date.now();
       if (e.type === "ended" || e.type === "error") ended.push(e.reason ?? e.message);
       if (e.type === "handover") void handOver(socket);
+    };
+    socket.onclose = () => {
+      if (ws === socket && !ended.length) ended.push("connection closed");
     };
   };
   // What the browser does when the relay asks: open the next leg alongside; once it's ready,
@@ -119,16 +100,28 @@ try {
     const leg = handovers + 2;
     const next = new WebSocket(await link(true, leg));
     next.binaryType = "arraybuffer";
+    // Like the browser: a new leg that's refused, closes, or isn't ready in time is given up,
+    // and the call carries on in the old one (the relay asks again later).
+    let settled = false;
+    const giveUp = (why) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      console.log(`  handover to leg ${leg} given up: ${why}`);
+      next.onclose = null;
+      next.close();
+      if (old.readyState === 1) old.send(JSON.stringify({ type: "handover-failed" }));
+      handingOver = false;
+    };
+    const timer = setTimeout(() => giveUp("not ready in time"), HANDOVER_TIMEOUT_MS);
+    next.onclose = () => giveUp("the connection closed");
     next.onmessage = (m) => {
       if (typeof m.data !== "string") return;
       const e = JSON.parse(m.data);
-      if (e.type === "error") {
-        console.log(`  handover to leg ${leg} refused: ${e.message}`);
-        old.send(JSON.stringify({ type: "handover-failed" }));
-        handingOver = false;
-        return;
-      }
-      if (e.type !== "ready") return;
+      if (e.type === "error") return giveUp(`refused: ${e.message}`);
+      if (e.type !== "ready" || settled) return;
+      settled = true;
+      clearTimeout(timer);
       ws = next;
       listen(next);
       old.onmessage = (m2) => typeof m2.data !== "string" && onAudio(m2);
@@ -141,7 +134,7 @@ try {
   ws = new WebSocket(await link(false, 1));
   ws.binaryType = "arraybuffer";
   listen(ws);
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  await whenReady(ws);
   const started = Date.now();
   const mic = setInterval(() => ws.readyState === 1 && ws.send(new Uint8Array(3200)), 100);
   // Wait for the persona's reply to start, then until it would have finished playing.
@@ -150,7 +143,6 @@ try {
     while (!ended.length && playEnd < s && Date.now() - s < 25_000) await sleep(200);
     while (!ended.length && Date.now() < playEnd + 2000) await sleep(200);
   };
-  while (!ready && !ended.length) await sleep(100);
   await turn(); // the opening line
   const typed = [];
   for (let i = 0; !ended.length && Date.now() - started < RUN_SECONDS * 1000; i++) {
@@ -162,17 +154,16 @@ try {
   }
   const seconds = Math.round((Date.now() - started) / 1000);
   const droppedEarly = ended.length > 0;
-  ws.send(JSON.stringify({ type: "end" }));
+  if (ws.readyState === 1) ws.send(JSON.stringify({ type: "end" }));
   for (let i = 0; i < 100 && !ended.length; i++) await sleep(100);
   await sleep(1500);
   clearInterval(mic);
   ws.close();
-  await sleep(8000); // the server scores the call
+  const result = await outcome(service, session.id); // the server scores the call (up to 90 s)
 
   const { data: lines } = await service
     .from("messages").select("seq, speaker, text").eq("session_id", session.id).order("seq");
-  const { data: row } = await service
-    .from("practice_sessions").select("voice_seconds, status").eq("id", session.id).single();
+  const row = result.timedOut || result.gone ? null : result;
   const said = lines.filter((l) => l.speaker === "employee").map((l) => l.text);
   const persona = lines.filter((l) => l.speaker === "persona");
   console.log(`\n${persona.length} persona lines, ${said.length} employee lines, ${seconds} s\n`);
@@ -185,7 +176,7 @@ try {
   check("The call ended once", ended.length === 1, ended.join(", "));
   check("The server recorded the call's length", Math.abs((row?.voice_seconds ?? 0) - seconds) <= 15,
     `${row?.voice_seconds} s recorded`);
-  check("The call was scored", row?.status === "scored", row?.status);
+  check("The call was scored", row?.status === "scored", row?.status ?? JSON.stringify(result));
   if (process.env.SHOW_ALL) for (const l of lines) console.log(`  ${l.seq} ${l.speaker}: ${l.text.slice(0, 100)}`);
 } finally {
   await service.from("practice_sessions").delete().eq("id", session.id);
