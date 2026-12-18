@@ -1,6 +1,13 @@
 import { readCurrentUser, serviceClient } from "@/lib/backend";
 import { getPracticeSession } from "@/lib/data";
-import { OLD_RELAY_MAX_SECONDS, secondsUsed, voiceConfigured, voiceLink } from "@/lib/voice";
+import {
+  MIN_CALL_SECONDS,
+  OLD_RELAY_MAX_SECONDS,
+  secondsUsed,
+  voiceConfigured,
+  voiceLink,
+  voiceSecondsLeftToday,
+} from "@/lib/voice";
 
 // POST /api/practice/<session id>/voice-link: a fresh link (valid 60 seconds, usable once)
 // for the employee's browser to start their voice call. One session is one call: once the
@@ -30,6 +37,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/practice/[i
   let leg = 1;
   if (!continuing) {
     if (session.relayStartedAt) return refuse(409, "This call has already ended. Get your score, or start a new call.");
+    // 410: trying again won't help today (the page offers text practice instead). The relay's
+    // claim checks again, in case another call takes the last minutes meanwhile.
+    if ((await voiceSecondsLeftToday(user.id)) < MIN_CALL_SECONDS) {
+      return refuse(410, "Today's voice minutes are used up. Practise by text, or call again tomorrow.");
+    }
   } else {
     // Only a call in progress, within its limit. (The claim checks the rest: how many
     // connections, and how often.)
