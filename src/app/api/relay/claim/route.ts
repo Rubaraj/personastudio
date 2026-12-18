@@ -46,6 +46,7 @@ export async function POST(request: Request) {
 
   let capSeconds: number;
   let used = 0;
+  let leg = 1;
   if (!ticket.continuation) {
     // The call's limit, fixed now: the persona's limit, within the minutes left today and
     // what the relay can run.
@@ -87,6 +88,7 @@ export async function POST(request: Request) {
       .eq("relay_legs", legs.relay_legs)
       .select("id");
     if (!joined?.length) return refuse(409, "too many connections for this call");
+    leg = legs.relay_legs + 1;
   }
 
   const history = await transcriptForRelay(session.id);
@@ -103,6 +105,9 @@ export async function POST(request: Request) {
     // Seconds of the call before this leg, so the relay reports the whole call's length.
     secondsUsed: used,
     continuation: ticket.continuation,
+    // This connection's number in the call: its end report carries it, so the end of an older
+    // leg can't close a call a newer leg is carrying.
+    leg,
     // This app's browser moves a long call to a new leg when the relay asks.
     handover: true,
     wrapUpCue: WRAP_UP_CUE,
