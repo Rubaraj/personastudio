@@ -8,6 +8,11 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-17: Preview builds only the dev branch
+- **What:** the preview site (`preview-7jbj--personastudio.amplify.app`) now builds only the `dev` branch. Feature branches and pull requests no longer build there. Every merge into `dev` still goes live on preview automatically, and production still builds only `main`.
+- **Why:** each new branch builds on its own new, empty database (no demo accounts), and the newest build automatically became the live preview. So whenever a pull request was open, "Try as Admin" on preview said "The demo isn't available right now" until the merge. It happened with the team report and compliance pull requests.
+- **Nothing lost:** GitHub still tests every pull request (lint, types, build and the 106 security checks on a throwaway database). There are also fewer builds, which saves some of the free plan's monthly compute allowance.
+
 ### 2026-12-17: Full-app bug audit and local-first end-to-end testing plan
 - **What:** stepped back after PR #41 to review the entire app—auth, invites, demo sign-in, personas, compliance rules, text practice, live voice and the Python relay, scoring, team reports, CSV exports, SQL migrations and existing test scripts—and plan automated end-to-end testing and bug fixes.
   - **Local-first E2E plan (zero Amplify cloud usage):** designed a 3-tier E2E setup that runs on the developer laptop against Docker (`aws amplifygen3 local run`, local Postgres + Auth + seeded demo and throwaway test users) with local-only mock AI and mock voice-relay stubs. Nothing touches Amplify Preview or burns free-tier build vCPU-hours or database BCU-hours.
