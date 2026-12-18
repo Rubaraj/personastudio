@@ -8,6 +8,27 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Three gaps in the leak guard closed (issue #44)
+- **What it is:** the leak guard stops a persona from revealing its hidden instructions.
+- **Names with a title:**
+  - **What:** a persona called "Dr. Priya Patel" saying "You are Dr. Patel, a surgeon who..." is now caught. So are names with accents ("José") and personas with no name.
+  - **Why:** before, the name check silently never matched these. With no name, it also skipped the checks for "Curveball:" and "Mood:".
+- **Text chat while streaming:**
+  - **What:** replies now stream with "*sighs*" and tags removed before the check.
+  - **Why:** a stage direction in the middle of copied instructions used to hide the copy until the reply had finished, so up to 4 words reached the screen first. Now at most one can.
+  - **Held-back words:** they're now counted the way the guard counts them.
+- **Voice calls:**
+  - **What:** a reply the guard holds back now stays held back until the employee speaks or a new stream starts.
+  - **Why:** before, saving the lines for a handover in the middle of a held-back reply let the rest of it play.
+  - **Wrap-up:** if a held-back reply came just before the "please wrap up" cue, the relay waits for it to finish, so the wrap-up reply is heard. The call still ends exactly on time.
+- **Where:**
+  - app: `src/lib/roleplay-core.ts` (`callNames`, `streamStep`, `safeEnd`) and `src/lib/roleplay.ts`;
+  - relay: `relay/leak_guard.py` and `relay/app.py`.
+- **Checked:**
+  - **Shared cases:** 9 new, in `src/lib/leak-cases.json`, for a titled name, a name with accents and no name. Both guards pass all 24; the old code missed 5 of them.
+  - **Node streaming test:** the old code showed 4 words of a copied run, the new code shows none.
+  - **Relay tests:** 4 new, in `relay/tests/test_held_back_reply.py`, all 65 relay tests pass. On the old relay code, the handover test fails.
+
 ### 2026-12-18: Demo sign-in only from our own pages, and a sturdier shared demo (issue #47)
 - **Demo sign-in:**
   - **What:** "Try as Admin" and "Try as Employee" now only work from our own pages. Another website's hidden form gets a 403.
