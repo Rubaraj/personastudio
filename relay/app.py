@@ -451,9 +451,6 @@ class Call:
         age = began - old.opened if old else 0.0
         self.flush()
         history = build_history(self.transcript)
-        self.role = self.stage = None
-        self.reply_draft, self.blocked, self.deflected = "", False, False
-        self.reply_open = False
         new = None
         for attempt in (1, 2):
             try:
@@ -462,21 +459,30 @@ class Call:
             except Exception as e:
                 log.warning("sonic swap attempt %s failed: %s", attempt, type(e).__name__)
         if new is None:
-            self.swapping = False
-            held, self.held = self.held, []
             if reason == "recover" or (old and old.ended):
+                self.swapping = False
+                self.held = []
                 self.end_reason = "error"
                 self.closed.set()
-            else:
-                self.swap_failed_at = time.monotonic()  # the old stream still works: retry soon
-                # What the employee said during the attempt goes to the stream that carries on.
-                try:
-                    for frame in held:
+                return
+            # The old stream still works and carries on, its reply (and the leak guard's hold on
+            # it) as it was. What the employee said during the attempt goes to it first, in
+            # order, before the microphone does again.
+            self.swap_failed_at = time.monotonic()  # retry soon
+            try:
+                while self.held:
+                    frames, self.held = self.held, []
+                    for frame in frames:
                         await old.mic(frame)
-                except Exception:
-                    pass  # the old stream is ending too; stream_ended() takes it from here
+            except Exception:
+                self.held = []  # the old stream is ending too; stream_ended() takes it from here
+            self.swapping = False
             return
         self.sonic = new
+        # A new stream starts a new reply: the leak guard starts afresh.
+        self.role = self.stage = None
+        self.reply_draft, self.blocked, self.deflected = "", False, False
+        self.reply_open = False
         # Replay what the employee said that Sonic hadn't transcribed yet, then what arrived
         # during the swap, then hand the microphone over.
         try:
@@ -770,6 +776,9 @@ class Call:
                         if said:
                             self.heard("employee", said)
                             self.awaiting_reply = True
+                            # The employee spoke (Sonic doesn't echo a typed line back as USER
+                            # text): the persona's next words are a new reply, checked afresh.
+                            self.reply_open = False
                             try:
                                 await self.sonic.text_block("USER", said, True)
                             except Exception as e:

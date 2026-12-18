@@ -8,6 +8,29 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Long voice calls keep their state through a move to a new connection (issue #80)
+- **What:**
+  - **A call's end, one connection at a time:**
+    - A long call moves to a new connection ("leg") before AWS's limit.
+    - The end of the old leg used to write the call's length, which everywhere in the app means "this call is over". So mid-call the badge could say "Not scored", the minutes left today changed, and a new call could start beside the live one.
+    - Now the old leg's end is only noted. A leg the browser never moved to gives back its place and its start time, so the relay can ask again a minute later.
+    - Both reports arriving together still end the call, exactly once. The database handles them in turn in one new step, `end_voice_leg()`.
+  - **Typed lines in a voice call:** a typed line now starts the persona's next reply afresh. Before, if one reply had been held back by the leak guard, every later reply was held back too.
+  - **A stream renewal that fails:**
+    - A reply the leak guard is holding back stays held back.
+    - What the employee said during the attempt reaches the old stream before anything said afterwards.
+  - **Leaving the page while a call's audio is starting:** the setup stops there. Before, the microphone was still opened (and then closed) after you had left.
+- **Why:** a review of the audit fixes (#43, #44, #53) found these follow-ups.
+- **Checked:**
+  - **Security suite:** 5 new checks, 129 of 129 pass.
+  - **Relay tests:** 3 new, 79 pass. All 3 new tests fail on the old relay code.
+  - **Local app, through the real relay routes:**
+    - an old leg's end leaves the call going;
+    - an unused leg then ends it with the right length;
+    - an unused leg first lets the relay ask again straight away (refused before).
+  - **Chrome:** leaving mid-start opens no microphone now (it did before), and the audio connections are closed.
+- **Note:** the relay part takes effect once the relay is deployed (asked separately).
+
 ### 2026-12-18: Test scripts that can actually fail (issue #57)
 - **What:**
   - **Persona leak test:** it used to check the guard's own output with the guard itself, so it could never find a leak. Now it judges every reply the employee would see with its own, stricter check (10 words copied from the hidden notes, or a plain "I'm an AI" / "I was told to") and fails on any it finds.

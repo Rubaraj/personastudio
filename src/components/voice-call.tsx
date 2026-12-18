@@ -377,8 +377,12 @@ export function VoiceCall({
       setProblem("This browser can't run voice calls. Try the latest Chrome, Edge or Safari, or practise by text.");
       return false;
     }
-    if (!alive.current) return false;
+    // Left the page (or hung up) while this was starting: the cleanup has already run, so stop
+    // here rather than build on a closed AudioContext.
+    const gone = () => !alive.current || audio.current !== ctx;
+    if (gone()) return false;
     await ctx.resume().catch(() => {});
+    if (gone()) return false;
     const node = new AudioWorkletNode(ctx, "mic-processor");
     // The browser only runs audio steps that lead to the speakers. Silenced, so you don't hear yourself.
     const silence = ctx.createGain();
@@ -387,7 +391,12 @@ export function VoiceCall({
     node.port.onmessage = (m: MessageEvent<MicChunk>) => onMicChunk(m.data);
     worklet.current = node;
     // The persona's voice plays where the echo cancelling can take it out of the microphone.
-    output.current = await createVoiceOutput(ctx);
+    const out = await createVoiceOutput(ctx);
+    if (gone()) {
+      out.close(); // its connections would otherwise stay open after the page has gone
+      return false;
+    }
+    output.current = out;
     return true;
   }
 
