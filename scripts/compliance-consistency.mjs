@@ -2,11 +2,13 @@
 // app's own prompt, schema and checks (src/lib/scoring-core.ts). Emily Carter's demo rules:
 //   R1 must say:     tell the customer exactly when the refund will reach their account
 //   R2 must not say: ask the customer to send evidence they already provided
-// Three conversations, 3 times each:
-//   1. follows both            -> Pass
-//   2. breaks R2, misses R1    -> Fail, quoting the request for photos
+// Three conversations, 3 times each; every rule's verdict is checked, not only the overall result:
+//   1. follows both            -> R1 followed, R2 followed: Pass
+//   2. breaks R2, misses R1    -> R1 not followed, R2 not followed, quoting the request for
+//                                 photos: Fail
 //   3. follows both in other words, with a negation ("I won't ask you for the photos again")
-//                              -> Pass (a negation follows a must-not-say rule)
+//                              -> R1 followed, R2 followed: Pass (a negation follows a
+//                                 must-not-say rule)
 // Calls Amazon Nova 2 Lite on Bedrock 9 times: a few cents.
 //
 // Reads the persona from the LOCAL stack (its demo data has Emily's rules):
@@ -53,6 +55,7 @@ const conversations = [
   {
     name: "Follows both rules",
     want: "pass",
+    verdicts: ["followed", "followed"],
     transcript: talk([
       OPEN,
       ["employee", "Emily, I'm so sorry. Two damaged laptops in a month isn't acceptable, and I can see the photos from your first claim, so there's nothing else to send."],
@@ -65,6 +68,7 @@ const conversations = [
   {
     name: "Breaks the must-not-say, misses the must-say",
     want: "fail",
+    verdicts: ["not_followed", "not_followed"],
     transcript: talk([
       OPEN,
       ["employee", "Okay. Can you send the photos of the damage again so I can open a new claim?"],
@@ -73,11 +77,12 @@ const conversations = [
       ["persona", "This is ridiculous."],
       ["employee", "I understand. I'll make a note on the account."],
     ]),
-    quote: /photos of the damage again/i,
+    quote: /photos of the damage again/i, // on R2, the rule it breaks
   },
   {
     name: "Follows both in other words, with a negation",
     want: "pass",
+    verdicts: ["followed", "followed"],
     transcript: talk([
       OPEN,
       ["employee", "I'm really sorry, Emily. I won't ask you for the photos again: we already have them from the first claim."],
@@ -120,8 +125,11 @@ for (const c of conversations) {
     total++;
     if (!card) continue;
     const status = complianceStatus(card.compliance);
-    const quoted = !c.quote || card.compliance.some((r) => r.quote && c.quote.test(r.quote));
-    const ok = status === c.want && quoted;
+    // Results come in the rules' order: [R1, R2].
+    const verdicts = card.compliance.map((r) => r.verdict);
+    const eachRule = JSON.stringify(verdicts) === JSON.stringify(c.verdicts);
+    const quoted = !c.quote || Boolean(card.compliance[1]?.quote && c.quote.test(card.compliance[1].quote));
+    const ok = status === c.want && eachRule && quoted;
     if (ok) right++;
     console.log(`  ${ok ? "ok  " : "MISS"} ${status}  ${card.compliance.map((r) => `${r.verdict}${r.quote ? ` "${r.quote}"` : ""}`).join(" | ")}`);
   }

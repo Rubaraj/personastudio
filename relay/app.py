@@ -74,6 +74,7 @@ MAX_CALL_SECONDS = int(os.environ.get("MAX_CALL_SECONDS", str(LEG_SECONDS - 60))
 HANDOVER_AFTER = float(os.environ.get("HANDOVER_AFTER", str(LEG_SECONDS - 300)))
 LEG_END = LEG_SECONDS - 30
 HANDOVER_DEADLINE = min(HANDOVER_AFTER + 120, LEG_END - 60)
+HANDOVER_RETRY_AFTER = 60  # seconds after a failed handover before asking again
 HANDOVER_WAIT = 30  # seconds the browser has to hand over before the relay tries again later
 
 # Nova Sonic closes a stream after about 8 minutes, so a call moves to a new stream (with the
@@ -625,7 +626,7 @@ class Call:
                     log.warning("handover not done in %ss: trying again later", HANDOVER_WAIT)
                     self.handover_asked_at, self.handover_failed_at = 0.0, now
                 continue
-            if self.swapping or now - self.handover_failed_at < 60:
+            if self.swapping or now - self.handover_failed_at < HANDOVER_RETRY_AFTER:
                 continue
             if handover_due(age, self.seconds_left()) and (age >= HANDOVER_DEADLINE or self.quiet()):
                 await self.ask_handover()
