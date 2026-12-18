@@ -51,6 +51,23 @@ expect("full practice: no quote capped at 2", scores(card), [5, 4, 2]);
 card = checkScorecard(answer([1, 2, 1], [[], [], []]), rubric, short);
 expect("low scores unchanged", scores(card), [1, 2, 1]);
 
+// Issue #54: quotes the way the model may copy them from the transcript still count.
+card = checkScorecard(answer([5, 4, 5], [[`EMPLOYEE E1: ${e1}`], [`"E2: ${e2}"`], [`E3: "${e3}"`]]), rubric, full);
+expect("quotes with the transcript's label or quote marks count", scores(card), [5, 4, 5]);
+expect("their label is removed", card.criteria.map((c) => c.evidence[0]), [e1, e2, e3]);
+// Words stitched from two different replies were never said: no real quote, at most 2.
+card = checkScorecard(answer([5, 4, 5], [["arrived cracked too. I'll process your refund"], [e2], [e3]]), rubric, full);
+expect("a quote spanning two replies isn't evidence", scores(card), [2, 4, 5]);
+// A missing score is an error (the server retries), never a silent 1; "4" as text is fine.
+let threw = false;
+try { checkScorecard(answer([null, 4, 5], [[e1], [e2], [e3]]), rubric, full); } catch { threw = true; }
+expect("a null score is refused, not turned into 1", threw, true);
+threw = false;
+try { checkScorecard(answer(["", 4, 5], [[e1], [e2], [e3]]), rubric, full); } catch { threw = true; }
+expect("an empty score is refused", threw, true);
+card = checkScorecard(answer(["4", 4, 5], [[e1], [e2], [e3]]), rubric, full);
+expect("a score written as text still counts", scores(card), [4, 4, 5]);
+
 // ---------------------------------------------------------------------------
 // Compliance
 // ---------------------------------------------------------------------------
@@ -76,6 +93,15 @@ expect("real quotes: quotes kept", res.map((r) => r.quote), [recorded, promise])
 expect("one rule broken: Fail", complianceStatus(res), "fail");
 expect("summary text for a fail", statusSummary(res), "Fail, 1 rule not followed");
 expect("rule copied as it was", [res[1].text, res[1].kind, res[1].tip], [rules[1].text, rules[1].kind, rules[1].tip]);
+
+// Issue #54: rule ids written out ("R2. MUST NOT SAY: …", "Rule 1: …"), in another order,
+// and a quote with the transcript's label.
+res = checkCompliance([
+  { rule: "R2. MUST NOT SAY: Never promise a refund date", verdict: "not_followed", quote: promise, note: "" },
+  { rule: "Rule 1: Tell the customer", verdict: "followed", quote: `EMPLOYEE E1: "${recorded}"`, note: "" },
+], rules, talk(recorded, promise));
+expect("rule ids written out are matched to their rule", verdicts(res), ["followed", "not_followed"]);
+expect("a labelled quote is kept, without its label", res[0].quote, recorded);
 
 res = checkCompliance(ai(["followed", "this call is recorded"], ["not_followed", "refund by Friday"]), rules, talk(negation));
 expect("quotes only the persona said: needs review", verdicts(res), ["needs_review", "needs_review"]);
