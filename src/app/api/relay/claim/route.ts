@@ -6,13 +6,11 @@ import {
   MIN_CALL_SECONDS,
   OLD_RELAY_MAX_SECONDS,
   TURN_TAKING,
-  callCapSeconds,
   fromRelay,
   maxCallLegs,
   redeemTicket,
   relayMaxSeconds,
   secondsUsed,
-  voiceSecondsLeftToday,
 } from "@/lib/voice";
 
 // POST /api/relay/claim with {"ticket": "..."}, from the voice relay only (x-relay-secret).
@@ -48,22 +46,20 @@ export async function POST(request: Request) {
   let used = 0;
   let leg = 1;
   if (!ticket.continuation) {
-    // The call's limit, fixed now: the persona's limit, within the minutes left today and
-    // what the relay can run.
-    capSeconds = callCapSeconds(
-      persona.callMinutes,
-      await voiceSecondsLeftToday(session.employeeId),
-      relayMaxSeconds(body.maxCallSeconds, body.handover),
-    );
-    if (capSeconds < MIN_CALL_SECONDS) return refuse(409, "no voice minutes left today");
-    // One session is one call: the first connection starts the clock, and there is no second.
-    const { data: started } = await db
-      .from("practice_sessions")
-      .update({ relay_started_at: now, call_cap_seconds: capSeconds, relay_legs: 1, relay_leg_at: now })
-      .eq("id", session.id)
-      .is("relay_started_at", null)
-      .select("id");
-    if (!started?.length) return refuse(409, "call already used");
+    // The call's limit, fixed now: the persona's limit, within what the relay can run and the
+    // minutes left today. The database reads those minutes and starts the clock in one step,
+    // one call at a time per company, so two calls starting together can't share the same
+    // minutes. One session is one call: the first connection starts the clock, and there is
+    // no second.
+    const { data: cap, error: startError } = await db.rpc("start_voice_call", {
+      p_session: session.id,
+      p_limit: Math.min(persona.callMinutes * 60, relayMaxSeconds(body.maxCallSeconds, body.handover)),
+      p_min_seconds: MIN_CALL_SECONDS,
+    });
+    if (startError) throw new Error(`Could not start the call: ${startError.code ?? ""}`);
+    if (cap === null) return refuse(409, "call already used");
+    if (cap < MIN_CALL_SECONDS) return refuse(409, "no voice minutes left today");
+    capSeconds = cap;
   } else {
     // A new leg of a call in progress: same limit, same clock.
     if (!session.relayStartedAt) return refuse(409, "call not started");
