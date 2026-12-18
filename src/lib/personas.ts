@@ -142,6 +142,37 @@ export function toDraft(input: unknown): PersonaDraft {
   };
 }
 
+/**
+ * Two names that count as the same: case, and spacing, don't matter ("Empathy" and
+ * " empathy "). The database refuses the same pairs (migration ..._unique_criteria_and_rules).
+ */
+export function sameNameKey(text: string) {
+  return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/** For each item, the index of an earlier one with the same name, or -1. */
+export function earlierTwin(names: string[]): number[] {
+  const seen = new Map<string, number>();
+  return names.map((name, i) => {
+    const key = sameNameKey(name);
+    if (!key) return -1;
+    const first = seen.get(key);
+    if (first === undefined) seen.set(key, i);
+    return first ?? -1;
+  });
+}
+
+/** A draft with later repeats of a criterion name or a rule's text dropped (for AI drafts). */
+export function withoutRepeats(d: PersonaDraft): PersonaDraft {
+  const rubricTwins = earlierTwin(d.rubric.map((c) => c.name));
+  const ruleTwins = earlierTwin(d.compliance.map((r) => r.text));
+  return {
+    ...d,
+    rubric: d.rubric.filter((_, i) => rubricTwins[i] === -1),
+    compliance: d.compliance.filter((_, i) => ruleTwins[i] === -1),
+  };
+}
+
 /** The first problem that stops a draft from being saved, or null. */
 export function draftProblem(d: PersonaDraft): string | null {
   if (d.title.length < 2) return "Give the scenario a title (at least 2 characters).";
@@ -150,6 +181,11 @@ export function draftProblem(d: PersonaDraft): string | null {
   if (!d.briefing) return "Write the briefing your team reads before practising.";
   if (!d.instructions) return "Write the hidden instructions for how the AI plays this persona.";
   if (d.rubric.length === 0) return "Add at least one scoring criterion with a name.";
+  // Each criterion gets its own score, and each rule its own Pass or Fail, matched by name.
+  const twin = earlierTwin(d.rubric.map((c) => c.name)).findIndex((t) => t !== -1);
+  if (twin !== -1) return `Two scoring criteria are called “${d.rubric[twin].name}”. Give each one its own name.`;
+  const ruleTwin = earlierTwin(d.compliance.map((r) => r.text)).findIndex((t) => t !== -1);
+  if (ruleTwin !== -1) return `The rule “${d.compliance[ruleTwin].text}” is listed twice. Remove one.`;
   return null;
 }
 

@@ -2,7 +2,7 @@ import "server-only";
 import { logAIUsage } from "@/lib/ai-usage";
 
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
-import { LIMITS, toDraft, type PersonaDraft } from "@/lib/personas";
+import { LIMITS, toDraft, withoutRepeats, type PersonaDraft } from "@/lib/personas";
 
 // The "coach" model drafts personas (and scores sessions in Phase 3). Amplify's Bedrock
 // integration `coach_ai` sets these two variables on every deployment; local runs fall
@@ -133,6 +133,6 @@ export async function draftPersonaWithAI(brief: string, companyName: string): Pr
   logAIUsage("draft", modelId, answer.usage);
   const toolUse = answer.output?.message?.content?.find((c) => c.toolUse)?.toolUse;
   if (!toolUse?.input) throw new Error("The model did not return a draft");
-  const draft = toDraft(toolUse.input);
+  const draft = withoutRepeats(toDraft(toolUse.input));
   return { ...draft, compliance: draft.compliance.slice(0, 3) };
 }

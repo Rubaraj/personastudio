@@ -6,6 +6,7 @@
 //   node scripts/scorecard-rules.mjs
 import { checkCompliance, checkScorecard, scoreSchema, scoringPrompt } from "../src/lib/scoring-core.ts";
 import { applyReviews, complianceStatus, statusSummary, toResults } from "../src/lib/compliance.ts";
+import { EMPTY_DRAFT, draftProblem, withoutRepeats } from "../src/lib/personas.ts";
 
 const rubric = [
   { name: "Empathy", description: "Acknowledges feelings" },
@@ -117,6 +118,26 @@ const input = { title: "t", personaName: "Sam", personaRole: "Customer", briefin
 expect("prompt without rules has no compliance", scoringPrompt(input).includes("Compliance rules"), false);
 expect("prompt with rules lists them", scoringPrompt({ ...input, rules }).includes("R2. MUST NOT SAY: Never promise a refund date"), true);
 expect("schema asks for compliance only with rules", [scoreSchema(false).required.includes("compliance"), scoreSchema(true).required.includes("compliance")], [false, true]);
+
+// Issue #49: each criterion and each rule needs its own name, matched case and spacing aside.
+const draft = { ...EMPTY_DRAFT, title: "Refund", personaName: "Emily", personaRole: "Customer", briefing: "b", instructions: "i" };
+const crit = (name) => ({ name, description: "" });
+const rul = (text, kind = "must_say") => ({ text, kind, tip: "" });
+expect("draft: own names save", draftProblem({ ...draft, rubric: [crit("Empathy"), crit("Ownership")] }), null);
+expect("draft: a repeated criterion name is refused",
+  draftProblem({ ...draft, rubric: [crit("Empathy"), crit("Ownership"), crit(" empathy ")] }),
+  "Two scoring criteria are called “ empathy ”. Give each one its own name.");
+expect("draft: a repeated rule is refused, whatever its kind",
+  draftProblem({ ...draft, rubric: [crit("Empathy")], compliance: [rul("Say the call is recorded"), rul("Say the call  is RECORDED", "must_not_say")] }),
+  "The rule “Say the call  is RECORDED” is listed twice. Remove one.");
+const cleaned = withoutRepeats({ ...draft, rubric: [crit("Tone"), crit("TONE"), crit("Pace")], compliance: [rul("A"), rul("a")] });
+expect("AI draft: later repeats dropped", [cleaned.rubric.map((c) => c.name), cleaned.compliance.map((r) => r.text)], [["Tone", "Pace"], ["A"]]);
+
+// A rubric saved before that, with "Empathy" twice: each copy takes its own score, in order.
+const twinRubric = [rubric[0], rubric[0], rubric[2]];
+const twinAnswer = { ...answer([4, 2, 5], [[e1], [e1], [e3]]), criteria: twinRubric.map((c, i) => ({ name: c.name, score: [4, 2, 5][i], evidence: [[e1], [e1], [e3]][i], feedback: `f${i}` })) };
+card = checkScorecard(twinAnswer, twinRubric, full);
+expect("repeated name: each copy keeps its own score", [scores(card), card.criteria.map((c) => c.feedback)], [[4, 2, 5], ["f0", "f1", "f2"]]);
 
 console.log(failed ? `${failed} check(s) failed.` : "All scorecard rules hold.");
 process.exit(failed ? 1 : 0);

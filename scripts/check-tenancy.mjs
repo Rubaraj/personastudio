@@ -244,6 +244,19 @@ try {
     ...rulesArgs, p_compliance: [rule("Tell the customer the call is recorded")],
   });
   expect("Admin A can save a persona with compliance rules", !er && Boolean(rulesPersona), er?.message);
+  // Issue #49: scores and verdicts are matched by name, so each needs its own.
+  const twinCriteria = await a.client.rpc("save_persona", {
+    ...rulesArgs, p_rubric: [{ name: "Empathy", description: "" }, { name: " empathy ", description: "" }],
+  });
+  expect("save_persona refuses two criteria with the same name", twinCriteria.error?.code === "23514", twinCriteria.error?.message);
+  const twinRules = await a.client.rpc("save_persona", {
+    ...rulesArgs, p_compliance: [rule("Say the call is recorded"), rule("say the call  is recorded", "must_not_say")],
+  });
+  expect("save_persona refuses the same rule twice", twinRules.error?.code === "23514", twinRules.error?.message);
+  const twinUpdate = await a.client.from("personas")
+    .update({ rubric: [{ name: "Tone", description: "" }, { name: "TONE", description: "" }] })
+    .eq("id", rulesPersona).select("id");
+  expect("Admin A can't write repeated criteria directly either", Boolean(twinUpdate.error) || (twinUpdate.data ?? []).length === 0);
   const cRules = (await c.client.from("personas").select("compliance").eq("id", rulesPersona)).data ?? [];
   expect("Employee C can read the rules (they're on the briefing)", cRules[0]?.compliance?.length === 1);
   const cSetRules = await c.client.from("personas").update({ compliance: [] }).eq("id", rulesPersona).select("id");

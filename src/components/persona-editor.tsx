@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useId, useState, useTransition } from "react";
 import { Sparkles, Plus, ShieldCheck, X } from "lucide-react";
 import { draftPersona, savePersona } from "@/app/persona-actions";
 import type { FormState } from "@/app/actions";
@@ -14,6 +14,7 @@ import {
   DIFFICULTIES,
   DIFFICULTY_LABEL,
   EMPTY_DRAFT,
+  earlierTwin,
   LIMITS,
   RULE_KIND_LABEL,
   RULE_KINDS,
@@ -274,6 +275,8 @@ function RubricEditor({
 }) {
   const update = (i: number, patch: Partial<Criterion>) =>
     onChange(rubric.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const twins = earlierTwin(rubric.map((c) => c.name));
+  const id = useId();
   return (
     <section className="grid gap-4">
       <div>
@@ -289,6 +292,8 @@ function RubricEditor({
             <div className="flex items-center gap-2 sm:contents">
               <Input
                 aria-label={`Criterion ${i + 1} name`}
+                aria-invalid={twins[i] !== -1 || undefined}
+                aria-describedby={twins[i] !== -1 ? `${id}-twin-${i}` : undefined}
                 placeholder="Name, e.g. Empathy"
                 value={c.name}
                 maxLength={LIMITS.criterionName}
@@ -315,6 +320,11 @@ function RubricEditor({
               maxLength={LIMITS.criterionDescription}
               onChange={(e) => update(i, { description: e.target.value })}
             />
+            {twins[i] !== -1 ? (
+              <p id={`${id}-twin-${i}`} className="text-xs text-destructive sm:order-4 sm:col-span-3">
+                Same name as criterion {twins[i] + 1}. Each criterion gets its own score, so give it its own name.
+              </p>
+            ) : null}
           </li>
         ))}
       </ol>
@@ -344,6 +354,8 @@ function ComplianceEditor({
 }) {
   const update = (i: number, patch: Partial<ComplianceRule>) =>
     onChange(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const twins = earlierTwin(rules.map((r) => r.text));
+  const id = useId();
   return (
     <section className="grid gap-4">
       <div>
@@ -381,6 +393,8 @@ function ComplianceEditor({
                 </select>
                 <Input
                   aria-label={`Rule ${i + 1}`}
+                  aria-invalid={twins[i] !== -1 || undefined}
+                  aria-describedby={twins[i] !== -1 ? `${id}-twin-${i}` : undefined}
                   placeholder={
                     r.kind === "must_say"
                       ? "e.g. Tell the customer the call is recorded"
@@ -408,6 +422,11 @@ function ComplianceEditor({
                 maxLength={LIMITS.ruleTip}
                 onChange={(e) => update(i, { tip: e.target.value })}
               />
+              {twins[i] !== -1 ? (
+                <p id={`${id}-twin-${i}`} className="text-xs text-destructive">
+                  Same as rule {twins[i] + 1}. Remove one of them.
+                </p>
+              ) : null}
             </li>
           ))}
         </ol>
