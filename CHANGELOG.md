@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Scorecards read the AI's answer more carefully (issue #54)
+- **What:**
+  - **Quotes:** a quote the AI copies with the transcript's label ("EMPLOYEE E1: …", or "E1: …" inside quote marks) now counts as evidence. Before, the employee could lose points for something they really said.
+  - **Stitched quotes:** a "quote" made by stitching together the end of one reply and the start of the next no longer counts, because the employee never said it in one go.
+  - **Rule ids:** written out ("R1. MUST SAY: …", "Rule 1: …"), they are matched to the right rule.
+  - **Missing scores:** a missing or empty score is treated as an error and retried, instead of quietly becoming 1 out of 5.
+- **Why:** the audit found four ways the scorecard could misread the AI's answer and be unfair to the employee.
+- **Where:** `cleanQuote`, `saidByEmployee`, `ruleNumber` and `scoreOf` in `src/lib/scoring-core.ts`.
+- **Checked:**
+  - **Tests:** 8 new scoring tests. 7 of them fail on the old code; "a score written as text" already worked.
+  - `npm test`, typecheck and lint pass.
 ### 2026-12-18: Tighter database rules for compliance and daily limits (issue #52)
 - **What:**
   - **Compliance rules:** each rule's kind, text and tip must be plain text. A list or an object in their place used to get past the database's check.

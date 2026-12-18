@@ -197,6 +197,43 @@ function str(value: unknown, max: number) {
   return cleanText(value).slice(0, max);
 }
 
+/**
+ * A quote as the model wrote it, without the transcript's label or the quote marks around it:
+ * `"E1: I'm sorry"`, `EMPLOYEE E1: I'm sorry` and `E1: "I'm sorry"` all become `I'm sorry`.
+ */
+export function cleanQuote(value: unknown) {
+  let quote = str(value, 300).trim();
+  for (let pass = 0; pass < 2; pass++) {
+    quote = quote.replace(/^["“'‘]+|["”'’]+$/g, "").trim();
+    quote = quote.replace(/^(?:EMPLOYEE\s+)?E\d+\s*:\s*/i, "").trim();
+  }
+  return quote;
+}
+
+/**
+ * True when a quote really is in one of the employee's lines. Each line is checked on its own,
+ * so words stitched together from two different replies don't count as something they said.
+ */
+export function saidByEmployee(quote: string, transcript: ChatMessage[]) {
+  const words = plain(quote);
+  if (words.length < 3) return false;
+  return transcript.some((m) => m.speaker === "employee" && plain(m.text).includes(words));
+}
+
+/** The rule number in the model's "R1", "R1. MUST SAY: …", "Rule 1" or 1; null if none. */
+export function ruleNumber(value: unknown) {
+  if (typeof value === "number") return Number.isInteger(value) ? value : null;
+  const m = /^\s*(?:rule\s*#?\s*|r\s*)?(\d+)\b/i.exec(str(value, 40));
+  return m ? Number(m[1]) : null;
+}
+
+/** A score the model really gave (a number, or a number written as text); NaN otherwise. */
+function scoreOf(value: unknown) {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim() !== "") return Number(value);
+  return NaN; // null, "", true/false or nothing: not a score, never a 1
+}
+
 export function scoringPrompt(input: ScoringInput) {
   const rubric = input.rubric
     .map((c, i) => `${i + 1}. ${c.name}${c.description ? `: ${c.description}` : ""}`)
@@ -255,7 +292,6 @@ export function checkScorecard(
   const given = list(o.criteria).map(
     (c) => (c && typeof c === "object" ? c : {}) as Record<string, unknown>,
   );
-  const said = plain(transcript.filter((m) => m.speaker === "employee").map((m) => m.text).join(" \n "));
   const short = isShortPractice(transcript);
 
   // Each of the model's scores is used once, so a rubric that repeats a name (saved before
@@ -266,11 +302,11 @@ export function checkScorecard(
     if (at === -1 && i < given.length && !taken.has(i)) at = i;
     if (at !== -1) taken.add(at);
     const match = at === -1 ? undefined : given[at];
-    const score = Math.round(Number(match?.score));
+    const score = Math.round(scoreOf(match?.score));
     if (!match || !Number.isFinite(score)) throw new Error(`No score for "${criterion.name}"`);
     const evidence = list(match.evidence)
-      .map((q) => str(q, 300).replace(/^E\d+:\s*/i, "").replace(/^["“']|["”']$/g, ""))
-      .filter((q) => plain(q).length >= 3 && said.includes(plain(q)))
+      .map(cleanQuote)
+      .filter((q) => saidByEmployee(q, transcript))
       .slice(0, 2);
     // The app's own caps: no real quote, no high score; a short practice can't show a habit.
     let capped = Math.min(5, Math.max(1, score));
@@ -297,12 +333,6 @@ export function checkScorecard(
   };
 }
 
-/** True when a quote really is in the employee's lines (same test as criterion evidence). */
-function saidByEmployee(quote: string, transcript: ChatMessage[]) {
-  const said = plain(transcript.filter((m) => m.speaker === "employee").map((m) => m.text).join(" \n "));
-  return plain(quote).length >= 3 && said.includes(plain(quote));
-}
-
 /**
  * Turns the model's compliance answer into results we trust. A verdict that needs a quote (a
  * MUST SAY followed, a MUST NOT SAY broken) only stands with words the employee really said;
@@ -321,10 +351,10 @@ export function checkCompliance(
   );
   return rules.map((rule, i) => {
     const match =
-      given.find((g) => str(g.rule, 20).toUpperCase().replace(/[^R0-9]/g, "") === `R${i + 1}`) ??
+      given.find((g) => ruleNumber(g.rule) === i + 1) ??
       (given.length === rules.length ? given[i] : undefined);
     const answer = str(match?.verdict, 20).toLowerCase();
-    const quote = str(match?.quote, 300).replace(/^E\d+:\s*/i, "").replace(/^["“']|["”']$/g, "");
+    const quote = cleanQuote(match?.quote);
     const real = quote && saidByEmployee(quote, transcript) ? quote : null;
     // The verdict that needs evidence: saying it (must say) or breaking it (must not say).
     const evidenced: ComplianceVerdict = rule.kind === "must_say" ? "followed" : "not_followed";
