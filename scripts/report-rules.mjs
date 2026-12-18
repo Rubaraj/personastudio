@@ -197,7 +197,12 @@ const data = {
     assignmentStatusText({ completedAt: null, dueOn: "2026-12-10" }, 40, at),
     assignmentStatusText({ completedAt: null, dueOn: "2026-12-17" }, null, at),
     assignmentStatusText({ completedAt: null, dueOn: null }, null, at),
-  ], ["Passed · best 85%", "Practised, best 40% · Overdue", "Due Dec 17, 2026", "No due date"]));
+    // Issue #81: on an archived persona, not passed is closed, as in the report.
+    assignmentStatusText({ completedAt: null, dueOn: "2026-12-10", archived: true }, 40, at),
+    assignmentStatusText({ completedAt: null, dueOn: "2026-12-10", archived: true }, null, at),
+    assignmentStatusText({ completedAt: "2026-12-10T00:00:00Z", dueOn: null, archived: true }, 85, at),
+  ], ["Passed · best 85%", "Practised, best 40% · Overdue", "Due Dec 17, 2026", "No due date",
+      "Practised, best 40% · Closed (archived)", "Closed (archived)", "Passed · best 85%"]));
 }
 
 // -- skills ------------------------------------------------------------------------------

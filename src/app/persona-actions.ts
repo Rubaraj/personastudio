@@ -140,8 +140,9 @@ export async function assignPersona(_prev: FormState, formData: FormData): Promi
         .filter((v) => v.length > 0 && v.length <= 128),
     ),
   ].slice(0, 200);
-  const dueOn = String(formData.get("dueOn") ?? "");
   const clearDue = formData.get("clearDue") === "on";
+  // "No due date" wins over a date left in the field.
+  const dueOn = clearDue ? "" : String(formData.get("dueOn") ?? "");
   if (dueOn && !isCalendarDate(dueOn)) return { error: "That due date isn't a real date." };
   const due = dueOn || null;
   if (!isUuid(personaId)) return { error: "That persona couldn't be found." };

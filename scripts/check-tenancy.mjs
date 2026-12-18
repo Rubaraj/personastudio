@@ -265,6 +265,27 @@ try {
   const keepMark = await a.client.rpc("save_persona", { ...rulesArgs, p_id: markPersona, p_compliance: [] });
   const kept = (await a.client.from("personas").select("pass_mark").eq("id", markPersona)).data ?? [];
   expect("The older save_persona keeps the stored pass mark", !keepMark.error && kept[0]?.pass_mark === 85, keepMark.error?.message);
+  // Issue #81: changing the mark rechecks who has passed (as the team report does), for any
+  // way the mark is changed. C's best is 75%: not a pass at 85%, a pass at 70%.
+  const { data: markAssign } = await service.from("assignments").insert({
+    company_id: companyA, persona_id: markPersona, employee_id: c.id,
+  }).select("id").single();
+  const { data: markSession } = await service.from("practice_sessions").insert({
+    company_id: companyA, persona_id: markPersona, employee_id: c.id, status: "scored",
+  }).select("id").single();
+  await service.from("scorecards").insert({
+    session_id: markSession.id, company_id: companyA, employee_id: c.id, persona_id: markPersona,
+    overall_pct: 75, criteria: [], summary: "x", tips: [], model: "check",
+  });
+  const passedAt = async () => (await service.from("assignments").select("completed_at").eq("id", markAssign.id).single()).data?.completed_at ?? null;
+  const lowered = await a.client.rpc("save_persona", { ...rulesArgs, p_id: markPersona, p_compliance: [], p_pass_mark: 70 });
+  const afterLower = await passedAt();
+  const raised = await a.client.from("personas").update({ pass_mark: 80 }).eq("id", markPersona);
+  const afterRaise = await passedAt();
+  expect("Changing a pass mark rechecks who has passed it (lowered: passed; raised: open again)",
+    !lowered.error && !raised.error && afterLower !== null && afterRaise === null,
+    JSON.stringify([lowered.error?.message, raised.error?.message, afterLower, afterRaise]));
+  await service.from("practice_sessions").delete().eq("id", markSession.id);
   await a.client.from("personas").delete().eq("id", markPersona); // later checks count A's personas
 
   // Issue #49: scores and verdicts are matched by name, so each needs its own.
