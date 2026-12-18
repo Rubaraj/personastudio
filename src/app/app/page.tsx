@@ -181,12 +181,13 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
           <CardHeader>
             <CardTitle>Invite your team</CardTitle>
             <CardDescription>
-              Share a link. Anyone who opens it can join {membership.companyName} as an employee.
-              Links last 30 days, and you can turn one off at any time.
+              {membership.isDemo
+                ? "In the shared demo, the invite link is kept for you. Create your own company to make and turn off links."
+                : `Share a link. Anyone who opens it can join ${membership.companyName} as an employee. Links last 30 days, and you can turn one off at any time.`}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <NewInviteButton />
+            {membership.isDemo ? null : <NewInviteButton />}
             {invites.length === 0 ? (
               <p className="text-sm text-muted-foreground">No active invite links.</p>
             ) : (
@@ -201,10 +202,12 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <CopyLinkButton path={`/join/${i.token}`} />
-                      <form action={revokeInvite}>
-                        <input type="hidden" name="id" value={i.id} />
-                        <PendingButton variant="ghost" size="xs" idle="Turn off" busy="Turning off…" />
-                      </form>
+                      {membership.isDemo ? null : (
+                        <form action={revokeInvite}>
+                          <input type="hidden" name="id" value={i.id} />
+                          <PendingButton variant="ghost" size="xs" idle="Turn off" busy="Turning off…" />
+                        </form>
+                      )}
                     </div>
                   </li>
                 ))}

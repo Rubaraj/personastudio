@@ -77,16 +77,22 @@ check(
 );
 
 // An active invite link, so the employee can join (and visitors see one on the admin page).
-const invites = await adminClient
+// Users can't change invite links in the demo company, so the server makes it, for the admin.
+const invites = await service
   .from("invites")
   .select("token")
+  .eq("company_id", companyId)
   .is("revoked_at", null)
   .gt("expires_at", new Date().toISOString())
   .limit(1);
 check("read invites", invites);
 let token = invites.data?.[0]?.token;
 if (!token) {
-  const created = await adminClient.from("invites").insert({ company_id: companyId }).select("token").single();
+  const created = await service
+    .from("invites")
+    .insert({ company_id: companyId, created_by: adminId })
+    .select("token")
+    .single();
   check("create invite", created);
   token = created.data.token;
 }
