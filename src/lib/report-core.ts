@@ -420,7 +420,7 @@ export type SkillsGrid = {
 export function skillsGrid(report: Report, scenario: ReportScenario): SkillsGrid {
   const attempts = report.attempts.filter((a) => a.personaId === scenario.id);
   // The current rubric first, then any older skill names still found in scorecards.
-  const skills = [...scenario.rubric];
+  const skills = [...new Set(scenario.rubric)];
   for (const a of attempts) for (const c of a.criteria) if (!skills.includes(c.name)) skills.push(c.name);
   const people = report.people.map((r) => r.person).filter((p) => attempts.some((a) => a.employeeId === p.id));
   const rows = people.map((person) => {

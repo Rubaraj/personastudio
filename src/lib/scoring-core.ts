@@ -258,9 +258,14 @@ export function checkScorecard(
   const said = plain(transcript.filter((m) => m.speaker === "employee").map((m) => m.text).join(" \n "));
   const short = isShortPractice(transcript);
 
+  // Each of the model's scores is used once, so a rubric that repeats a name (saved before
+  // repeats were refused) scores each copy from its own entry, in order.
+  const taken = new Set<number>();
   const criteria: CriterionScore[] = rubric.map((criterion, i) => {
-    const match =
-      given.find((g) => plain(str(g.name, 200)) === plain(criterion.name)) ?? given[i];
+    let at = given.findIndex((g, j) => !taken.has(j) && plain(str(g.name, 200)) === plain(criterion.name));
+    if (at === -1 && i < given.length && !taken.has(i)) at = i;
+    if (at !== -1) taken.add(at);
+    const match = at === -1 ? undefined : given[at];
     const score = Math.round(Number(match?.score));
     if (!match || !Number.isFinite(score)) throw new Error(`No score for "${criterion.name}"`);
     const evidence = list(match.evidence)

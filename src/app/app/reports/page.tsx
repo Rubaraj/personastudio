@@ -301,8 +301,8 @@ function Skills({ report }: { report: Report }) {
               <thead>
                 <tr>
                   <th className={`${th} w-44`}>Person</th>
-                  {grid.skills.map((s) => (
-                    <th key={s} className="px-1 py-2 text-center text-xs font-medium text-muted-foreground">
+                  {grid.skills.map((s, i) => (
+                    <th key={`${i}-${s}`} className="px-1 py-2 text-center text-xs font-medium text-muted-foreground">
                       {s}
                     </th>
                   ))}
@@ -314,7 +314,7 @@ function Skills({ report }: { report: Report }) {
                   <tr key={r.person.id}>
                     <td className="truncate px-3 py-1 font-medium">{r.person.name}</td>
                     {r.cells.map((v, i) => (
-                      <td key={grid.skills[i]}>
+                      <td key={i}>
                         <HeatCell
                           value={v}
                           href={personLink(r.person.id, `?${filtersToQuery(report.filters, { scenarios: [scenario.id] })}`)}

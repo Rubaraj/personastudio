@@ -8,6 +8,27 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Each scoring criterion and rule needs its own name (issue #49)
+- **What:**
+  - a persona can no longer have two scoring criteria with the same name, or the same compliance rule twice;
+  - case and spacing don't matter, so "Empathy" and " empathy " count as the same;
+  - the editor marks the repeat as you type ("Same name as criterion 1"), and saving explains what to fix;
+  - the database refuses repeats too, for anyone writing to it directly;
+  - an AI draft drops any repeat before you see it.
+- **Why:** scores are matched to criteria by name. Two criteria called "Empathy" both got the first one's score and feedback, and the second was lost. The team report showed the skill twice and counted it twice.
+- **Personas saved before this:**
+  - scoring gives each copy its own score, in order;
+  - the skills grid shows the name once;
+  - the next save asks for the fix.
+- **Where:**
+  - app: `src/lib/personas.ts` (`draftProblem`, `earlierTwin`, `withoutRepeats`), `src/components/persona-editor.tsx`, `src/lib/scoring-core.ts`, `src/lib/report-core.ts`; list keys in `src/components/scorecard.tsx` and `src/app/app/reports/page.tsx`;
+  - database: `migrations/20261218131334_unique_criteria_and_rules.sql`, plus `migrations/20261218131525_repeated_names_check_inline.sql`. The first version of the check used a helper the signed-in admin isn't allowed to call, so every save failed; the security checks caught it before it left my machine.
+- **Checked:**
+  - **Security checks:** 3 new, 114 in all, all passing. Both repeats are refused by the database, and a direct write is refused too.
+  - **Tests:** new scorecard and report tests. The repeated-name scoring test fails on the old code (both copies got 4 instead of 4 and 2).
+  - **Chrome, light and dark:** the editor shows the inline warning, and Save is refused with the message. Nothing was saved.
+  - `npm test`, lint and build pass.
+
 ### 2026-12-18: Scoring can't be started twice (issue #46)
 - **The scoring lock:** moving a session to "scoring" is the lock that makes it scored only once. A lock older than 2 minutes (a crash mid-way) may be taken over.
 - **What:** every claim now stamps the lock's own time (`scoring_started_at`), and the takeover reads that. The conversation's end time is never moved. A request that fails only marks the session "not scored" if the lock is still its own.

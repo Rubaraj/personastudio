@@ -148,6 +148,9 @@ const data = {
   const anaCells = grid.rows.find((x) => x.person.id === ana.id).cells;
   check("grid: averages per skill", eq(anaCells, [4, 3.7, 3.5, 4]), JSON.stringify(anaCells));
   check("grid scenario defaults to the most practised", gridScenario(r).id === refund.id);
+  const twice = skillsGrid(r, { ...refund, rubric: ["Empathy", "Empathy", "Ownership"] }); // saved before #49
+  check("grid: a repeated rubric name is one column",
+    eq(twice.skills.slice(0, 2), ["Empathy", "Ownership"]) && new Set(twice.skills).size === twice.skills.length, twice.skills.join());
   const weak = weakestSkills(r, ana.id);
   check("weakest skill first", weak[0].skill === "Discovery" && weak[0].average === 2, JSON.stringify(weak));
 }
