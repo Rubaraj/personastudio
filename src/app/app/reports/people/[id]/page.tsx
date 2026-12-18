@@ -6,7 +6,8 @@ import { StatusBadge, dayText, minutesText, pct } from "@/components/report-part
 import { ScoreTrend } from "@/components/score-trend";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatWhen } from "@/lib/practice";
-import { buildReport, filtersToQuery, parseFilters, periodLabel, weakestSkills } from "@/lib/report-core";
+import { buildReport, filtersToQuery, missedRules, parseFilters, periodLabel, weakestSkills } from "@/lib/report-core";
+import { ComplianceBadge } from "@/components/compliance";
 import { loadReportData, requireReportAdmin } from "@/lib/reports";
 
 export const metadata = { title: "Team report · PersonaStudio" };
@@ -44,6 +45,7 @@ async function PersonReport({
     href: `/app/practice/${a.sessionId}`,
   }));
   const weak = weakestSkills(report, person.id);
+  const missed = missedRules(report, person.id);
   const pairs = report.pairs.filter((p) => p.assigned || p.attempts > 0);
 
   return (
@@ -67,12 +69,15 @@ async function PersonReport({
         showPeople={false}
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-3 ${row?.compliance.checked ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
         {[
           { label: "Sessions", value: String(row?.sessions ?? 0) },
           { label: "Latest score", value: pct(row?.latestPct ?? null) },
           { label: "Average score", value: pct(row?.averagePct ?? null) },
           { label: "Assignments passed", value: row?.assigned ? `${row.passed} of ${row.assigned}` : "–" },
+          ...(row?.compliance.checked
+            ? [{ label: "Compliance passed", value: `${row.compliance.passed} of ${row.compliance.checked}` }]
+            : []),
         ].map((t) => (
           <div key={t.label} className="rounded-lg border bg-card p-4">
             <p className="text-sm text-muted-foreground">{t.label}</p>
@@ -119,6 +124,24 @@ async function PersonReport({
                 ))}
               </ol>
             )}
+            {missed.length ? (
+              <div className="mt-5 grid gap-3 border-t pt-4">
+                <p className="text-sm font-medium">Compliance rules missed</p>
+                <ol className="grid gap-3">
+                  {missed.map((m) => (
+                    <li key={`${m.scenario.id}|${m.rule}`} className="grid gap-0.5">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="font-medium">{m.rule}</span>
+                        <span className="shrink-0 text-sm tabular-nums">
+                          {m.missed} of {m.checked}
+                        </span>
+                      </div>
+                      <span className="text-xs text-muted-foreground">{m.scenario.title}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       </div>
@@ -171,7 +194,10 @@ async function PersonReport({
                         {a.mode === "voice" ? `Voice${a.voiceSeconds ? `, ${minutesText(Math.round(a.voiceSeconds / 6) / 10)}` : ""}` : "Text"}
                       </p>
                     </div>
-                    <span className="shrink-0 font-medium tabular-nums">{a.overallPct}%</span>
+                    <span className="flex shrink-0 items-center gap-3">
+                      {a.compliance ? <ComplianceBadge results={a.compliance} short /> : null}
+                      <span className="font-medium tabular-nums">{a.overallPct}%</span>
+                    </span>
                   </Link>
                 </li>
               ))}

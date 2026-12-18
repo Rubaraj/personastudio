@@ -35,7 +35,8 @@
   },
   "deploy": {
     "install": "npm ci",
-    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    // The quick rule tests run first: if one fails, the build fails and nothing new goes live.
+    "build": "npm test && npx @aws-amplifygen3/adapter-nextjs",
     "output_directory": ".amplify"
   },
   "backend": {

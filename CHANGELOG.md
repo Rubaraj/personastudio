@@ -8,6 +8,49 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-17: `npm test`, and a test gate in Amplify's build
+- **What:**
+  - `npm test` runs the quick rule tests in one go (leak guard, scoring and compliance, team report), and `npm run test:security` runs the 106 security checks against the local stack.
+  - GitHub's test workflow now uses the same two commands.
+  - **Amplify runs `npm test` before every build** (the build command in `amplify.jsonc`). If a test fails, the build fails and the site keeps serving the version before it, on preview and on production.
+- **Why:** an automated review noted there was "no root-level test runner": the tests existed, but nobody could find them with the standard `npm test`. And now that preview builds only `dev`, the Amplify gate makes sure a merge can't put code that fails its tests live, even if someone merges while GitHub's checks are red.
+- **Cost:** a few seconds per build. These tests use no AWS and no AI.
+
+### 2026-12-17: Preview builds only the dev branch
+- **What:** the preview site (`preview-7jbj--personastudio.amplify.app`) now builds only the `dev` branch. Feature branches and pull requests no longer build there. Every merge into `dev` still goes live on preview automatically, and production still builds only `main`.
+- **Why:** each new branch builds on its own new, empty database (no demo accounts), and the newest build automatically became the live preview. So whenever a pull request was open, "Try as Admin" on preview said "The demo isn't available right now" until the merge. It happened with the team report and compliance pull requests.
+- **Nothing lost:** GitHub still tests every pull request (lint, types, build and the 106 security checks on a throwaway database). There are also fewer builds, which saves some of the free plan's monthly compute allowance.
+
+### 2026-12-17: Full-app bug audit and local-first end-to-end testing plan
+- **What:** stepped back after PR #41 to review the entire app—auth, invites, demo sign-in, personas, compliance rules, text practice, live voice and the Python relay, scoring, team reports, CSV exports, SQL migrations and existing test scripts—and plan automated end-to-end testing and bug fixes.
+  - **Local-first E2E plan (zero Amplify cloud usage):** designed a 3-tier E2E setup that runs on the developer laptop against Docker (`aws amplifygen3 local run`, local Postgres + Auth + seeded demo and throwaway test users) with local-only mock AI and mock voice-relay stubs. Nothing touches Amplify Preview or burns free-tier build vCPU-hours or database BCU-hours.
+  - **15 verified bugs + 1 E2E suite epic queued for GitHub issues (`Rubaraj/personastudio`):**
+    - *Voice & relay:* handover race where a disconnecting old leg can prematurely end and score a live continuation leg; relay startup failure skipping `/api/relay/end` and locking daily voice quota; deadline-handover leak-guard reset and titled-name (`Dr.`) echo gaps; obsolete 8-minute `callIsOver` check, saved-mic failure hiding the device selector, and `<60 s` quota dead-end.
+    - *Text practice & scoring:* concurrent text turns silently dropping a persona reply; stale `ended_at` breaking the scoring lock on `score_failed` retries; `startVoicePractice` able to delete a live call and empty-call hard deletes erasing voice usage; compliance rule-ID normalization, `EMPLOYEE E1:` quote prefix stripping, and cross-turn quote splicing.
+    - *Security, demo & database:* login CSRF on `POST /api/demo/[role]`; unprotected demo company name and invites; `/api/jobs/demo-repair` returning HTTP 200 on failures and overlapping `refresh_demo_team()` runs duplicating demo sessions; quota TOCTOU races (`take_ai_quota`, `voice_seconds_left`), `compliance_reviews` audit-trail gaps, and lax-mode JSONPath checks.
+    - *Reports, personas & auth UX:* Team Report filter inputs going stale on soft navigations (Reset, "N need review") and dropping the selected Skills Grid scenario; duplicate rubric criterion names corrupting scoring and React keys; archived personas remaining Overdue, Completed vs. Practising status conflict, and unpractised assigned admins omitted from reports; GitHub OAuth landing overlay tearing down mid-exchange; duplicate `#email`/`#password` IDs on `/join/[token]`, React 19 form wipes on validation error, `ScoreTrend` timezone hydration and keyboard accessibility, CSV `\n=` formula guard, and missing `X-Content-Type-Options`/`HSTS` headers.
+    - *Test scripts:* tautological pass check in `scripts/persona-leak-test.mjs` (can never fail on a leak), voice scripts selecting `demo-team-*` users or hanging on close, `compliance-consistency.mjs` skipping per-rule `must_say` verification, and the flaky 3-second wait in `relay/tests/test_handover.py`.
+- **Why:** automated browser and integration E2E checks catch real concurrency, security and UI bugs that unit tests miss—and keeping all test runs local avoids running down Amplify's monthly free-tier allowances before judging.
+- **Where:** tracked in `CHANGELOG.md` on local branch `feat/local-e2e-testing` (branched from `origin/dev` at PR #41, kept local until fixes are ready to avoid unnecessary preview builds).
+- **Next:** raise the GitHub issues on `Rubaraj/personastudio`, boot the local stack with local test accounts to reproduce the issues firsthand, build the local Playwright E2E harness, and land fixes cleanly.
+
+### 2026-12-17: Compliance rules on the scorecard and in the team report
+- **What:** a persona can now have up to 6 **compliance rules**: things the employee must say, or must never say (for example "Tell the customer the call is recorded", "Never promise next year's price"). Each rule can have a "try instead" tip.
+  - **Admins** add, edit and remove rules in the persona editor. When the AI drafts a persona for a scenario that needs them (money, personal data, promises, regulated advice) it suggests up to 3, with a note to check them with a compliance team. Plain soft-skills scenarios get none.
+  - **Employees** see the rules under the briefing before they start.
+  - **Every scorecard** gets a separate **Compliance** badge next to the score: **Pass**, **Fail** (any rule not followed) or **Needs review**. The overall % doesn't change. Below the skills, each rule shows Followed, Not followed or Needs review, the employee's exact words, and the tip when it wasn't followed. A footer says it's practice feedback, not a legal compliance check.
+  - **Admins can correct** any verdict with a required reason. The correction shows on the scorecard with the date, what the AI said and why it changed, and the badge and report follow it.
+  - **Team report:** a "Compliance passed" tile with a link to the sessions that need review, a compliance pass rate by person and by scenario, a compliance filter (failed only, needs review only), a badge on each attempt, and "Compliance rules missed" on each person's page. The **People CSV** gains passed, failed and needs-review counts; the **Attempts CSV** gains one row per rule with its result, the employee's words and any correction.
+  - **Demo:** Emily's refund persona has two rules, and the sample team's scorecards for it show all three results.
+- **Why:** regulated teams (insurance, finance, collections, healthcare) must train exact wording, and few practice tools check it outside their priciest plans (our market research, Dec 16).
+- **How it stays honest:** the rules are judged in the same AI scoring call (no extra cost). A verdict that needs evidence only stands with words the employee really said; otherwise the rule says Needs review instead of guessing. Old scorecards and personas without rules look exactly as before.
+- **How it stays private:** corrections live in a new table, `compliance_reviews`, with row-level security: only the company's admins can write them (signed as themselves), and only those admins and the employee whose session it is can read them. (`migrations/20261217052005_compliance_rules.sql`, `20261217052009_compliance_reviews.sql`, `20261217053720_demo_compliance.sql`.) The old way of saving a persona still works, so a deploy can't break an open editor.
+- **Checked:**
+  - scoring rules 33 out of 33 and report rules 58 out of 58 in CI, including fake quotes, a negation ("I can't promise a date"), quotes from the persona's lines not counting, and corrections changing Pass or Fail;
+  - the security checks: 106 out of 106, including "an employee can't correct their own verdict", "another company can't see or change corrections" and "no more than 6 rules";
+  - the real AI model (`scripts/compliance-consistency.mjs`): 9 out of 9 right on three conversations scored three times each;
+  - in Chrome on the local stack, light and dark: an AI draft of an insurance scenario suggested two sensible rules; a text practice that promised a lower price got "Fail, 2 rules not followed" with the quote; two corrections saved and changed the badge; the report filters and both CSVs (every row the same width); the employee sees the rules on the briefing.
+
 ### 2026-12-17: Team report for admins, with CSV downloads, and a demo team
 - **What:** admins get a **Team report** (`/app/reports`, and a card at the top of the dashboard) that answers "how is my team doing?".
   - **The admin chooses the report:** period (last 7, 30 or 90 days, all time, or custom dates), scenarios, people, text or voice, assigned only, and the **pass mark** (default 70%). The choices live in the address, so a view can be bookmarked or shared.

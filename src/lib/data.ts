@@ -2,9 +2,10 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
-import { isVoice, toCallMinutes, toDraft, type Criterion, type Difficulty, type Voice } from "./personas";
+import { isVoice, toCallMinutes, toDraft, toRules, type ComplianceRule, type Criterion, type Difficulty, type Voice } from "./personas";
 import type { ChatMessage, CriterionScore, Scorecard, SessionStatus } from "./practice";
 import { cleanText, splitLeakedTips } from "./scoring-core";
+import { applyReviews, toResults, type ComplianceReview } from "./compliance";
 
 export type Role = "admin" | "employee";
 
@@ -114,6 +115,8 @@ export type PersonaSummary = {
 export type Persona = PersonaSummary & {
   briefing: string;
   rubric: Criterion[];
+  /** Compliance rules: public, shown on the briefing and judged on the scorecard. */
+  rules: ComplianceRule[];
   voice: Voice;
   /** The longest a voice call with this persona may run. */
   callMinutes: number;
@@ -175,7 +178,7 @@ export async function getPersona(user: CurrentUser, id: string): Promise<Persona
   if (!isUuid(id)) return null;
   const { data, error } = await clientAs(user)
     .from("personas")
-    .select(`${SUMMARY_COLUMNS}, briefing, rubric, voice, call_minutes`)
+    .select(`${SUMMARY_COLUMNS}, briefing, rubric, compliance, voice, call_minutes`)
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not load persona: ${error.code ?? ""} ${error.message}`);
@@ -184,6 +187,7 @@ export async function getPersona(user: CurrentUser, id: string): Promise<Persona
     ...toSummary(data),
     briefing: data.briefing,
     rubric: toDraft({ rubric: data.rubric }).rubric,
+    rules: toRules(data.compliance),
     voice: isVoice(data.voice) ? data.voice : "tiffany",
     callMinutes: toCallMinutes(data.call_minutes),
   };
@@ -335,11 +339,13 @@ export async function listMessages(user: CurrentUser, sessionId: string): Promis
 export async function getScorecard(user: CurrentUser, sessionId: string): Promise<Scorecard | null> {
   const { data, error } = await clientAs(user)
     .from("scorecards")
-    .select("overall_pct, criteria, summary, tips, created_at")
+    .select("overall_pct, criteria, summary, tips, compliance, created_at")
     .eq("session_id", sessionId)
     .maybeSingle();
   if (error) throw new Error(`Could not load the scorecard: ${error.code ?? ""} ${error.message}`);
   if (!data) return null;
+  const results = toResults(data.compliance);
+  const reviews = results ? await listComplianceReviews(user, [sessionId]) : [];
   // Clean the text on the way out too, so scorecards saved before the clean-up on save
   // (Dec 13, 2026) also read properly.
   const criteria = (Array.isArray(data.criteria) ? data.criteria : []) as CriterionScore[];
@@ -349,8 +355,30 @@ export async function getScorecard(user: CurrentUser, sessionId: string): Promis
     summary: cleanText(data.summary),
     tips: (Array.isArray(data.tips) && data.tips.length ? (data.tips as string[]) : splitLeakedTips(data.summary ?? "").tips)
       .map(cleanText),
+    compliance: results ? applyReviews(results, reviews.filter((r) => r.sessionId === sessionId)) : null,
     createdAt: data.created_at,
   };
+}
+
+/** Admin corrections of compliance verdicts. RLS: the session's employee and company admins. */
+export async function listComplianceReviews(
+  user: CurrentUser,
+  sessionIds: string[],
+): Promise<(ComplianceReview & { sessionId: string })[]> {
+  if (sessionIds.length === 0) return [];
+  const { data, error } = await clientAs(user)
+    .from("compliance_reviews")
+    .select("session_id, rule_index, verdict, reason, reviewed_at")
+    .in("session_id", sessionIds)
+    .order("reviewed_at");
+  if (error) throw new Error(`Could not load compliance corrections: ${error.code ?? ""} ${error.message}`);
+  return (data ?? []).map((r) => ({
+    sessionId: r.session_id,
+    ruleIndex: r.rule_index,
+    verdict: r.verdict === "followed" ? "followed" : "not_followed",
+    reason: r.reason,
+    reviewedAt: r.reviewed_at,
+  }));
 }
 
 /**

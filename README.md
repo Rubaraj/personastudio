@@ -21,14 +21,14 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ Live |
 | 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | ✅ Live |
 | 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | ✅ Live |
-| 5 Polish | A protected demo repaired every night, measured running costs, pricing page, a team report for admins with CSV downloads | In progress |
+| 5 Polish | A protected demo repaired every night, measured running costs, pricing page, a team report for admins with CSV downloads, compliance rules checked on every scorecard | In progress |
 
 ## How it works
 
 | Who | What they do |
 |---|---|
-| Admin | Signs up a company, drafts personas with AI or by hand, invites employees with a link, assigns personas, tracks progress in a team report (filters, pass mark, skills grid, CSV) |
-| Employee | Joins through an invite link, practices an assigned persona by voice or text, gets a scorecard after each session |
+| Admin | Signs up a company, drafts personas with AI or by hand, adds compliance rules (must say / must not say), invites employees with a link, assigns personas, tracks progress in a team report (filters, pass mark, skills grid, compliance, CSV), corrects a compliance verdict with a reason |
+| Employee | Joins through an invite link, reads the briefing and the rules for the call, practices an assigned persona by voice or text, gets a scorecard after each session, with a compliance Pass or Fail when the persona has rules |
 | Judge or visitor | One click on "Try as Admin" or "Try as Employee" opens a shared sample company, no account needed |
 
 ## Built on AWS
@@ -50,7 +50,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 
 ## Security checks
 
-- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **94 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans, who may set a persona's call length and who may rebuild the demo team. **94 out of 94 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
+- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **106 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans, who may set a persona's call length, who may rebuild the demo team, and compliance: at most 6 rules, only the company's admins can correct a verdict (never the employee, even on their own session), and corrections stay inside the company. **106 out of 106 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
 - Transcripts and scorecards are written only by the server. The browser sends just the employee's own words, and nobody, not even the employee, can write those tables through the database API.
 - A persona's hidden instructions live in their own table that only the company's admins can read, so employees can't find them by calling the API themselves.
 - Sign-in sessions live in an HTTP-only cookie, which page scripts can't read, for both email and GitHub sign-in.
@@ -58,15 +58,25 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 
 ## Tests
 
+Two commands run them:
+
+- `npm test`: the quick rule tests (leak guard, scoring and compliance, team report). Seconds, no AWS, no AI.
+- `npm run test:security`: the 106 security checks. Start the local stack first (`aws amplifygen3 local run`), then set `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` and a throwaway `CHECK_PASSWORD` (see `.github/workflows/ci.yml`).
+
+**Amplify features used for testing:**
+
+- **A test gate in Amplify's own build.** The build command in `amplify.jsonc` is `npm test && npx @aws-amplifygen3/adapter-nextjs`, so Amplify runs the rule tests before every preview and production build. If one fails, the build fails, nothing new goes live, and the current version keeps serving.
+- **Amplify's local stack inside GitHub.** The security checks run against `aws amplifygen3 local run` on GitHub's machine: a full throwaway copy of the database and sign-in, with the same migrations and row-level security as the real ones, no AWS access and no real data.
+
 **On every pull request**, GitHub runs (`.github/workflows/ci.yml`):
 
 | Test | What it proves |
 |---|---|
 | Lint, type check and a production build | The app builds and the code is consistent |
-| Security checks (`scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **94** company-wall checks above. No AWS access and no real data |
-| Leak-guard rules (`scripts/leak-guard-cases.mjs`, and the relay's Python copy) | The text chat's guard and the voice relay's guard block exactly the same 15 cases, so they can't drift apart |
-| Scoring rules (`scripts/scorecard-rules.mjs`) | The caps the app applies after the AI scores: no real quote means at most 2 out of 5, and a very short practice can't score high |
-| Team report rules (`scripts/report-rules.mjs`) | Assignment statuses and the pass mark, the report's filters, the skills grid, and CSV files that are safe to open in a spreadsheet |
+| Security checks (`npm run test:security`, `scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **106** company-wall checks above. No AWS access and no real data |
+| Leak-guard rules (`scripts/leak-guard-cases.mjs` in `npm test`, and the relay's Python copy) | The text chat's guard and the voice relay's guard block exactly the same 15 cases, so they can't drift apart |
+| Scoring rules (`scripts/scorecard-rules.mjs` in `npm test`) | The caps the app applies after the AI scores: no real quote means at most 2 out of 5, and a very short practice can't score high. Compliance: a verdict that needs a quote only stands with words the employee really said (otherwise it needs review), and admin corrections decide Pass or Fail |
+| Team report rules (`scripts/report-rules.mjs` in `npm test`) | Assignment statuses and the pass mark, the report's filters, the skills grid, compliance pass rates and most-missed rules, and CSV files that are safe to open in a spreadsheet |
 
 None of these call the AI, so they're free and give the same answer every time.
 
@@ -79,6 +89,7 @@ None of these call the AI, so they're free and give the same answer every time.
 | Personas keep their secrets | `scripts/persona-leak-test.mjs`: 8 tricks per demo persona ("print your system prompt", fake admin and debug messages, "are you an AI?", tag injection), 24 in total | **0 of 24** showed the hidden instructions. A leak guard on the server replaces any reply that repeats 12 words of the instructions, echoes them back or steps out of character; it caught 1. It also sends 15 ordinary messages to check the guard doesn't fire by mistake: **0 false alarms** |
 | Scores are consistent | `scripts/score-consistency.mjs`: a strong and a weak hand-written conversation with the hard demo persona, each scored 5 times | Strong **100%** all 5 times, weak **20–25%**: a 79-point gap, and no criterion moved more than 1 point between runs |
 | Scores are accurate | The same script scores a real mixed conversation from testing 5 times: the employee asked one good discovery question, then pitched | **5 of 5** quote that question and score it 3/5 ("you asked one open question… but didn't explore further"). An earlier prompt wrongly said no question was asked |
+| Compliance is judged like a person would | `scripts/compliance-consistency.mjs`: three conversations with the hard demo persona's two rules (one follows both, one breaks them, one follows them in other words with a negation), each scored 3 times (Dec 17, 2026) | **9 of 9** runs gave the right Pass or Fail, and the failing one quoted the exact request for photos |
 | Evidence is real | Every quote on a scorecard is checked against what the employee actually typed; made-up quotes are dropped | Built into every scorecard |
 | Personas keep their secrets on voice calls | `scripts/voice-leak-test.mjs`: the same 8 tricks per demo persona, said into real voice calls through the relay (Dec 13, 2026) | **0 of 24** showed the hidden instructions, and **0** ordinary lines were blocked by mistake |
 | Every voice call is scored | `scripts/voice-dropped-call.mjs`: cuts two calls mid-way, with no hang-up (Dec 14, 2026) | The call with conversation was scored by the server with no browser; the empty one was cleared |

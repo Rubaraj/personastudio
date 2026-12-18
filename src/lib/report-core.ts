@@ -1,6 +1,13 @@
 // The admin team report: filters, statuses, totals, tables, the skills grid and CSV files.
 // Pure functions over data the admin may already read (row level security limits it to their
 // company); no database or server code here, so it's tested directly (scripts/report-rules.mjs).
+import {
+  STATUS_TEXT,
+  VERDICT_LABEL,
+  complianceStatus,
+  type ComplianceShown,
+  type ComplianceStatus,
+} from "./compliance.ts";
 
 export type ReportPerson = { id: string; name: string; email: string };
 export type ReportScenario = { id: string; title: string; personaName: string; archived: boolean; rubric: string[] };
@@ -16,6 +23,8 @@ export type ReportAttempt = {
   voiceSeconds: number | null;
   overallPct: number;
   criteria: ReportCriterion[];
+  /** Compliance results after admin corrections; null when the persona had no rules. */
+  compliance: ComplianceShown[] | null;
 };
 export type ReportData = {
   people: ReportPerson[];
@@ -32,6 +41,8 @@ export type Period = (typeof PERIODS)[number];
 export const VIEWS = ["people", "scenarios", "skills", "attempts"] as const;
 export type View = (typeof VIEWS)[number];
 export type ModeFilter = "all" | "text" | "voice";
+/** Only attempts whose compliance failed, or needs review. */
+export type ComplianceFilter = "all" | "fail" | "review";
 
 export type ReportFilters = {
   period: Period;
@@ -42,6 +53,7 @@ export type ReportFilters = {
   mode: ModeFilter;
   assignedOnly: boolean;
   passMark: number; // 50-100
+  compliance: ComplianceFilter;
   view: View;
   skillsScenario: string | null;
 };
@@ -73,6 +85,7 @@ export function parseFilters(p: Params): ReportFilters {
   const pass = Number(one(p, "pass"));
   const view = VIEWS.find((x) => x === one(p, "view")) ?? "people";
   const skills = one(p, "skills");
+  const compliance = one(p, "compliance");
   return {
     period,
     from: from && DATE.test(from) ? from : null,
@@ -82,6 +95,7 @@ export function parseFilters(p: Params): ReportFilters {
     mode: mode === "text" || mode === "voice" ? mode : "all",
     assignedOnly: one(p, "assigned") === "1",
     passMark: Number.isFinite(pass) && pass >= 50 && pass <= 100 ? Math.round(pass) : DEFAULT_PASS_MARK,
+    compliance: compliance === "fail" || compliance === "review" ? compliance : "all",
     view,
     skillsScenario: skills && ID.test(skills) ? skills : null,
   };
@@ -99,6 +113,7 @@ export function filtersToQuery(f: ReportFilters, changes: Partial<ReportFilters>
   if (g.mode !== "all") q.set("mode", g.mode);
   if (g.assignedOnly) q.set("assigned", "1");
   if (g.passMark !== DEFAULT_PASS_MARK) q.set("pass", String(g.passMark));
+  if (g.compliance !== "all") q.set("compliance", g.compliance);
   if (g.view !== "people") q.set("view", g.view);
   if (g.skillsScenario) q.set("skills", g.skillsScenario);
   return q.toString();
@@ -156,7 +171,11 @@ export type Pair = {
   latestPct: number | null;
   averagePct: number | null;
   voiceMinutes: number;
+  compliance: ComplianceCounts; // in the period
 };
+
+/** Attempts with compliance rules in the period, by result. */
+export type ComplianceCounts = { checked: number; passed: number; failed: number; review: number };
 
 export type PersonRow = {
   person: ReportPerson;
@@ -170,6 +189,8 @@ export type PersonRow = {
   passed: number;
   overdue: number;
   voiceMinutes: number;
+  compliance: ComplianceCounts;
+  compliancePassRate: number | null; // passed / checked, 0-100; null with no rules
 };
 
 export type ScenarioRow = {
@@ -183,6 +204,8 @@ export type ScenarioRow = {
   bestPct: number | null; // average of each person's best
   averagePct: number | null; // average of all attempts
   sessions: number;
+  compliance: ComplianceCounts;
+  compliancePassRate: number | null;
 };
 
 export type Tiles = {
@@ -194,6 +217,7 @@ export type Tiles = {
   assignmentsPassed: number;
   assignmentsTotal: number;
   overdue: number;
+  compliance: ComplianceCounts;
 };
 
 export type Report = {
@@ -210,6 +234,21 @@ const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b,
 const byStart = (a: ReportAttempt, b: ReportAttempt) => a.startedAt.localeCompare(b.startedAt);
 const minutes = (a: ReportAttempt) => (a.mode === "voice" && a.voiceSeconds ? a.voiceSeconds / 60 : 0);
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** An attempt's compliance result: pass, fail, needs review, or null (no rules). */
+export const attemptCompliance = (a: ReportAttempt): ComplianceStatus | null => complianceStatus(a.compliance);
+
+export function complianceCounts(attempts: ReportAttempt[]): ComplianceCounts {
+  const statuses = attempts.map(attemptCompliance).filter((s): s is ComplianceStatus => s !== null);
+  return {
+    checked: statuses.length,
+    passed: statuses.filter((s) => s === "pass").length,
+    failed: statuses.filter((s) => s === "fail").length,
+    review: statuses.filter((s) => s === "review").length,
+  };
+}
+
+const passRate = (c: ComplianceCounts) => (c.checked ? Math.round((c.passed / c.checked) * 100) : null);
 
 /** Whether a date-only due date (YYYY-MM-DD, end of that day UTC) is before a time. */
 function afterDue(dueOn: string, time: number) {
@@ -257,6 +296,7 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
     if (end !== null && t >= end) return false;
     if (filters.mode !== "all" && a.mode !== filters.mode) return false;
     if (filters.assignedOnly && !assignment.has(key(a.employeeId, a.personaId))) return false;
+    if (filters.compliance !== "all" && attemptCompliance(a) !== filters.compliance) return false;
     return personIds.has(a.employeeId) && scenarioIds.has(a.personaId);
   };
   const attempts = data.attempts.filter(inFilters).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
@@ -291,6 +331,7 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
         latestPct: pcts.at(-1) ?? null,
         averagePct: avg(pcts),
         voiceMinutes: round1(inPeriod.reduce((n, x) => n + minutes(x), 0)),
+        compliance: complianceCounts(inPeriod),
       });
     }
   }
@@ -302,6 +343,7 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
     const ever = data.attempts.filter((a) => a.employeeId === person.id && scenarioIds.has(a.personaId)).sort(byStart);
     const assignedPairs = pairs.filter((p) => p.person.id === person.id && p.assigned);
     const pcts = [...mine].reverse().map((a) => a.overallPct);
+    const compliance = complianceCounts(mine);
     return {
       person,
       sessions: mine.length,
@@ -314,6 +356,8 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
       passed: assignedPairs.filter((p) => passedStatus(p.status)).length,
       overdue: assignedPairs.filter((p) => p.status === "overdue").length,
       voiceMinutes: round1(mine.reduce((n, a) => n + minutes(a), 0)),
+      compliance,
+      compliancePassRate: passRate(compliance),
     };
   });
   // Who to chase first: never practised, then most overdue, then by name.
@@ -328,7 +372,9 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
     const mine = pairs.filter((p) => p.scenario.id === scenario.id);
     const tried = mine.filter((p) => p.attempts > 0);
     const reached = tried.filter((p) => (p.bestPct ?? 0) >= filters.passMark).length;
-    const all = attempts.filter((a) => a.personaId === scenario.id).map((a) => a.overallPct);
+    const theirs = attempts.filter((a) => a.personaId === scenario.id);
+    const all = theirs.map((a) => a.overallPct);
+    const compliance = complianceCounts(theirs);
     return {
       scenario,
       assigned: mine.filter((p) => p.assigned).length,
@@ -340,6 +386,8 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
       bestPct: avg(tried.map((p) => p.bestPct ?? 0)),
       averagePct: avg(all),
       sessions: all.length,
+      compliance,
+      compliancePassRate: passRate(compliance),
     };
   });
   scenarios.sort((a, b) => b.sessions - a.sessions || a.scenario.title.localeCompare(b.scenario.title));
@@ -354,6 +402,7 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
     assignmentsPassed: assignedPairs.filter((p) => passedStatus(p.status)).length,
     assignmentsTotal: assignedPairs.length,
     overdue: assignedPairs.filter((p) => p.status === "overdue").length,
+    compliance: complianceCounts(attempts),
   };
 
   return { filters, tiles, people, scenarios, pairs, attempts };
@@ -414,6 +463,29 @@ export function weakestSkills(report: Report, personId: string, limit = 3): Weak
     .slice(0, limit);
 }
 
+export type MissedRule = { scenario: ReportScenario; rule: string; missed: number; checked: number };
+
+/** A person's most-missed compliance rules in the period (after admin corrections). */
+export function missedRules(report: Report, personId: string, limit = 3): MissedRule[] {
+  const scenarios = new Map(report.scenarios.map((s) => [s.scenario.id, s.scenario]));
+  const totals = new Map<string, MissedRule>();
+  for (const a of report.attempts) {
+    const scenario = scenarios.get(a.personaId);
+    if (a.employeeId !== personId || !scenario || !a.compliance) continue;
+    for (const r of a.compliance) {
+      const k = `${a.personaId}|${r.text}`;
+      const t = totals.get(k) ?? { scenario, rule: r.text, missed: 0, checked: 0 };
+      t.checked += 1;
+      if (r.verdict === "not_followed") t.missed += 1;
+      totals.set(k, t);
+    }
+  }
+  return [...totals.values()]
+    .filter((t) => t.missed > 0)
+    .sort((a, b) => b.missed - a.missed || b.missed / b.checked - a.missed / a.checked || a.rule.localeCompare(b.rule))
+    .slice(0, limit);
+}
+
 // -- CSV ---------------------------------------------------------------------------------
 
 type Cell = string | number | null | undefined;
@@ -440,7 +512,8 @@ export function peopleCsv(report: Report): string {
   const rows: Cell[][] = [
     [
       "Employee", "Email", "Scenario", "Assigned", "Due date", "Status", "Attempts", "First %", "Best %",
-      "Latest %", "Average %", "First passed on", "Last practised", "Voice minutes", "Pass mark %", "Period",
+      "Latest %", "Average %", "First passed on", "Last practised", "Voice minutes", "Compliance passed",
+      "Compliance failed", "Compliance needs review", "Pass mark %", "Period",
     ],
   ];
   const sorted = [...report.pairs].sort(
@@ -450,13 +523,15 @@ export function peopleCsv(report: Report): string {
     rows.push([
       p.person.name, p.person.email, p.scenario.title, p.assigned ? "Yes" : "No", p.dueOn ?? "",
       STATUS_LABEL[p.status], p.attempts, p.firstPct, p.bestPct, p.latestPct, p.averagePct,
-      day(p.firstPassedOn), day(p.lastPractised), p.voiceMinutes, f.passMark, periodLabel(f),
+      day(p.firstPassedOn), day(p.lastPractised), p.voiceMinutes,
+      ...(p.compliance.checked ? [p.compliance.passed, p.compliance.failed, p.compliance.review] : [null, null, null]),
+      f.passMark, periodLabel(f),
     ]);
   }
   // People with nothing assigned and no practice still appear, so the file shows the whole team.
   for (const r of report.people) {
     if (report.pairs.some((p) => p.person.id === r.person.id)) continue;
-    rows.push([r.person.name, r.person.email, "", "No", "", "No practice", 0, null, null, null, null, "", day(r.lastPractised), 0, f.passMark, periodLabel(f)]);
+    rows.push([r.person.name, r.person.email, "", "No", "", "No practice", 0, null, null, null, null, "", day(r.lastPractised), 0, null, null, null, f.passMark, periodLabel(f)]);
   }
   return toCsv(rows);
 }
@@ -465,7 +540,8 @@ export function attemptsCsv(report: Report, origin: string): string {
   const rows: Cell[][] = [
     [
       "Started", "Employee", "Email", "Scenario", "Mode", "Minutes", "Overall %", "Reached pass mark", "Skill",
-      "Skill score (1-5)", "Evidence (employee's words)", "Feedback", "Scorecard",
+      "Skill score (1-5)", "Evidence (employee's words)", "Feedback", "Compliance", "Rule", "Rule type",
+      "Rule result", "Rule evidence (employee's words)", "Corrected by admin (reason)", "Scorecard",
     ],
   ];
   const people = new Map(report.people.map((r) => [r.person.id, r.person]));
@@ -482,9 +558,21 @@ export function attemptsCsv(report: Report, origin: string): string {
       a.mode === "voice" ? "Voice" : "Text", mins, a.overallPct, a.overallPct >= report.filters.passMark ? "Yes" : "No",
     ];
     const link = `${origin}/app/practice/${a.sessionId}`;
+    const status = attemptCompliance(a);
+    const result = status ? STATUS_TEXT[status] : "";
+    // One row per skill, then one per compliance rule (skill columns empty on rule rows).
     const criteria = a.criteria.length ? a.criteria : [null];
     for (const c of criteria) {
-      rows.push([...base, c?.name ?? "", c?.score ?? null, c ? c.evidence.join(" | ") : "", c?.feedback ?? "", link]);
+      rows.push([
+        ...base, c?.name ?? "", c?.score ?? null, c ? c.evidence.join(" | ") : "", c?.feedback ?? "", result,
+        "", "", "", "", "", link,
+      ]);
+    }
+    for (const r of a.compliance ?? []) {
+      rows.push([
+        ...base, "", null, "", "", result, r.text, r.kind === "must_say" ? "Must say" : "Must not say",
+        VERDICT_LABEL[r.verdict], r.quote ?? "", r.correction?.reason ?? "", link,
+      ]);
     }
   }
   return toCsv(rows);

@@ -252,6 +252,15 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - No new database access was needed. The report reads as the signed-in admin, so the same row-level security that keeps companies apart keeps the report honest.
 - An empty report sells nothing. The demo now has a sample team with a month of practice, rebuilt every night so the dates stay fresh, and every quote on their scorecards really appears in their transcripts.
 
+**Compliance rules: a verdict needs a quote, and a person gets the last word (Dec 17).**
+- Regulated teams have lines people must say ("this call may be recorded") and lines they must never say ("I guarantee your price will go down"). Our research found few tools check these, mostly in their priciest plans, and every serious source said the same two things: show the words as evidence, and let a person correct the AI.
+- The AI draft now suggests up to three rules, and only when the scenario calls for them. Asked for an insurance cancellation, it suggested "never promise next year's price" and "say the call is recorded" on its own.
+- The same scoring call judges the rules, so it costs nothing extra. The overall % doesn't change; compliance is its own Pass or Fail badge, because "80% but broke the law" should never look like a pass.
+- The app checks the AI. A "you broke this rule" or "you said it" verdict must quote words the employee really typed or said; otherwise the rule says **Needs review** instead of guessing. A real-model test gave the right answer 9 times out of 9, including a tricky "I can't promise a date" that obeys "never promise a date".
+- Admins can correct any verdict, but must give a reason. The AI's verdict stays visible next to the correction, so there's an audit trail.
+- A bug the security rules caught: the first version saved corrections with an "upsert", which needs permission to change every column. The database refused (error 42501). The fix was in the app (change the correction if there is one, otherwise add it), not in looser permissions.
+- And a lesson about previews: every pull request built its own copy of the site on a brand-new, empty database, and the newest build became the live preview. The demo broke whenever a pull request was open. The fix was to let preview build only the `dev` branch: merges still go live automatically, and GitHub's own tests still check every pull request.
+
 ---
 
 ## Tips for other builders (collected as we go)

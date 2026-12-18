@@ -178,6 +178,8 @@ sequenceDiagram
 
 The server scores the transcript it saved itself, never one sent by the browser. Text and voice sessions are scored the same way.
 
+**Compliance rules.** A persona can have up to 6 rules: something the employee must say, or must never say. They are public, like the rubric: employees see them under the briefing. When a persona has rules, the same scoring call also judges each one (followed, not followed, or unsure) with a quote, so there is no extra AI call. The app then checks the answer in `checkCompliance()` (`src/lib/scoring-core.ts`): a verdict that needs evidence (a must-say said, a must-not-say broken) only stands with words the employee really said; without them, or when the model is unsure, the rule **needs review**. The session's result is computed in code (`src/lib/compliance.ts`): any rule not followed is a **Fail**, then any needing review is **Needs review**, otherwise **Pass**. It sits beside the overall %, which it never changes. The scorecard saves each rule as it was, so editing the persona later doesn't rewrite old results. Admins can correct any verdict with a reason; the correction goes in `compliance_reviews` (who, when, why) and the AI's own verdict stays on the scorecard.
+
 ### 6. Scheduled jobs
 
 ```mermaid
@@ -204,11 +206,11 @@ Amplify has no built-in scheduler, so an EventBridge rule calls the app through 
 
 The demo is protected rather than reset: the three demo personas, the demo admin and employee, and the employee's demo assignments are marked `protected`. A database trigger refuses any change or delete of a protected row by a user, and only the server can mark rows protected. The nightly repair puts that content back exactly as seeded (from the private `demo_seed` table) and clears voice sessions that never connected. Nothing a visitor created is changed or deleted.
 
-The demo also has a **sample team**: six employees with no sign-in account (they can't log in), protected like the rest. `refresh_demo_team()` (server only) rebuilds their practice from private templates (a transcript and scorecard per persona and level), dated relative to the moment it runs, so the team report always has recent data. The nightly job calls it after the repair. It deletes and rebuilds only the sample team's own sessions and protected assignments.
+The demo also has a **sample team**: six employees with no sign-in account (they can't log in), protected like the rest. `refresh_demo_team()` (server only) rebuilds their practice from private templates (a transcript and scorecard per persona and level), dated relative to the moment it runs, so the team report always has recent data. The nightly job calls it after the repair. It deletes and rebuilds only the sample team's own sessions and protected assignments. Emily's refund persona carries two demo compliance rules, and the sample scorecards for it show all three results: Pass, Needs review and Fail.
 
 ### 7. Team report and CSV
 
-Admins open `/app/reports`; employees are redirected to `/app`. The page and the two CSV routes (`/api/reports/people.csv`, `/api/reports/attempts.csv`, 403 for anyone but an admin) load the company's members, personas, assignments and scored sessions with their scorecards **as the signed-in admin**, so row-level security limits them to that company (newest 5,000 scored sessions). All the sums happen in `src/lib/report-core.ts`, a pure module tested in CI: the filters (period, scenarios, people, text or voice, assigned only, pass mark), assignment statuses (from every attempt; scores follow the period), the tables, the skills grid and CSV building, which defuses cells that start with `=`, `+`, `-` or `@`.
+Admins open `/app/reports`; employees are redirected to `/app`. The page and the two CSV routes (`/api/reports/people.csv`, `/api/reports/attempts.csv`, 403 for anyone but an admin) load the company's members, personas, assignments and scored sessions with their scorecards **as the signed-in admin**, so row-level security limits them to that company (newest 5,000 scored sessions). All the sums happen in `src/lib/report-core.ts`, a pure module tested in CI: the filters (period, scenarios, people, text or voice, assigned only, compliance result, pass mark), compliance pass rates and most-missed rules (after admin corrections), assignment statuses (from every attempt; scores follow the period), the tables, the skills grid and CSV building, which defuses cells that start with `=`, `+`, `-` or `@`.
 
 ## Data model
 
@@ -219,13 +221,14 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 | companies | Name, created by, created at | Members of that company | Admin, at sign-up |
 | members | User id, company, role (admin or employee), display name | Admins: whole company. Employees: themselves. | Server, on sign-up or accepted invite |
 | invites | Email, company, status, expiry | Admins of that company | Admins, through the server |
-| personas | Name, role, scenario, public brief, voice, difficulty, longest voice call (minutes) | Admins, and employees for assigned personas only | Admins |
+| personas | Name, role, scenario, public brief, voice, difficulty, longest voice call (minutes), compliance rules (up to 6: text, must say or must not say, a tip) | Admins, and employees for assigned personas only | Admins |
 | persona_secrets | Hidden instructions and goals the employee must not see | Admins only. The server reads them for roleplay. | Admins |
 | rubrics | Criteria with weights and descriptions, per persona | Admins, and employees for assigned rubrics | Admins |
 | assignments | Persona, employee, due date, status | Admins and the assigned employee | Admins |
 | practice_sessions | Persona, employee, mode (text or voice), status (active, scoring, scored, score failed), persona replies, start, end. Voice adds when the call connected, its limit and its length; the hashed one-time ticket and its expiry live in their own table | The employee and company admins (never the ticket) | Server only (no insert, update or delete grants for users) |
 | messages | Session, position, speaker (persona or employee), text (up to 1,000 characters), time | The employee and company admins | Server only |
-| scorecards | Overall %, score per criterion (1–5) with evidence quotes and feedback, summary, tips, model used | The employee and company admins | Server only |
+| scorecards | Overall %, score per criterion (1–5) with evidence quotes and feedback, summary, tips, compliance results (each rule as it was, its verdict, the quote), model used | The employee and company admins | Server only |
+| compliance_reviews | An admin's correction of one compliance verdict: the session, which rule, the right verdict, the reason, who and when | The employee whose session it is, and company admins | Company admins only, signing as themselves |
 | usage | User, day, sessions started, voice minutes used | Nobody through the API | Server only |
 | pricing_plans | The pricing page's plans: name, price, features, button, order, shown or hidden | Everyone, active plans only | Server only, through `scripts/pricing.mjs` |
 
