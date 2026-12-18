@@ -38,15 +38,25 @@ export async function scoreSession(
   }
 
   // Claim the session for scoring. A double click, a second tab or the relay's report finds it
-  // already claimed. A session stuck in "scoring" for 2 minutes (a crash mid-way) can be claimed again.
+  // already claimed. The lock has its own time (scoring_started_at), so ended_at stays the
+  // conversation's real end. A lock older than 2 minutes (a crash mid-way) can be taken over.
   const now = new Date().toISOString();
+  const lock = { scoring_started_at: now };
   const claimed =
-    (await moveStatus(session.id, ["active", "score_failed"], "scoring", { ended_at: session.endedAt ?? now })) ||
-    (await moveStatus(session.id, ["scoring"], "scoring", { ended_at: now }, new Date(Date.now() - 120_000).toISOString()));
+    (await moveStatus(session.id, ["active", "score_failed"], "scoring", {
+      set: { ended_at: session.endedAt ?? now, ...lock },
+    })) ||
+    (await moveStatus(session.id, ["scoring"], "scoring", {
+      set: lock,
+      scoringStartedBefore: new Date(Date.now() - 120_000).toISOString(),
+    }));
   if (!claimed) return "busy";
+  // Giving up only counts while the lock is still ours: if another request took it over
+  // meanwhile, its scoring goes on.
+  const ours = { scoringStartedAt: now };
 
   if (!(await charge().catch(() => false))) {
-    await moveStatus(session.id, ["scoring"], "score_failed");
+    await moveStatus(session.id, ["scoring"], "score_failed", ours);
     return "limit";
   }
 
@@ -68,6 +78,7 @@ export async function scoreSession(
       model: result.model,
     });
     if (saveError && saveError.code !== "23505") throw new Error(`save failed ${saveError.code}`);
+    // A scorecard exists (this one, or one saved meanwhile): scored, whoever holds the lock.
     await moveStatus(session.id, ["scoring"], "scored");
     // The first scored session completes the assignment, if there is one.
     await db
@@ -79,7 +90,7 @@ export async function scoreSession(
     return "scored";
   } catch (e) {
     console.error("scoring failed", e instanceof Error ? e.message : "unknown");
-    await moveStatus(session.id, ["scoring"], "score_failed");
+    await moveStatus(session.id, ["scoring"], "score_failed", ours);
     return "failed";
   }
 }

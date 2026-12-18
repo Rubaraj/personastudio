@@ -390,6 +390,7 @@ export type Database = {
           relay_legs: number
           relay_started_at: string | null
           replies: number
+          scoring_started_at: string | null
           started_at: string
           status: string
           turn_started_at: string | null
@@ -407,6 +408,7 @@ export type Database = {
           relay_legs?: number
           relay_started_at?: string | null
           replies?: number
+          scoring_started_at?: string | null
           started_at?: string
           status?: string
           turn_started_at?: string | null
@@ -424,6 +426,7 @@ export type Database = {
           relay_legs?: number
           relay_started_at?: string | null
           replies?: number
+          scoring_started_at?: string | null
           started_at?: string
           status?: string
           turn_started_at?: string | null

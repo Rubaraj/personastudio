@@ -117,23 +117,28 @@ export async function updateReplies(session: PracticeSession) {
 }
 
 /**
- * Changes a session's status, only if it is in one of the `from` states (and, with
- * `endedBefore`, only if it ended before then). True if it changed. Two requests racing
- * for the same change can't both win, so a double-clicked End scores once.
+ * Changes a session's status, only if it is in one of the `from` states. True if it changed.
+ * Two requests racing for the same change can't both win, so a double-clicked End scores once.
+ * `set` writes more columns with it. For the scoring lock: `scoringStartedBefore` only takes
+ * a lock older than then, and `scoringStartedAt` only acts while the lock is still that one.
  */
 export async function moveStatus(
   sessionId: string,
   from: PracticeSession["status"][],
   to: PracticeSession["status"],
-  extra: { ended_at?: string } = {},
-  endedBefore?: string,
+  opts: {
+    set?: { ended_at?: string; scoring_started_at?: string };
+    scoringStartedBefore?: string;
+    scoringStartedAt?: string;
+  } = {},
 ) {
   let query = serviceClient()
     .from("practice_sessions")
-    .update({ status: to, ...extra })
+    .update({ status: to, ...opts.set })
     .eq("id", sessionId)
     .in("status", from);
-  if (endedBefore) query = query.lt("ended_at", endedBefore);
+  if (opts.scoringStartedBefore) query = query.lt("scoring_started_at", opts.scoringStartedBefore);
+  if (opts.scoringStartedAt) query = query.eq("scoring_started_at", opts.scoringStartedAt);
   const { data, error } = await query.select("id");
   if (error) throw new Error(`Could not update the session: ${error.code ?? ""}`);
   return (data ?? []).length > 0;
