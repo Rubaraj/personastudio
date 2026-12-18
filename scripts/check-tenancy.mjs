@@ -399,6 +399,22 @@ try {
   expect("Users and visitors can't rebuild the demo team", Boolean(aTeam.error) && Boolean(anonTeam.error));
   const aRegister = await a.client.rpc("register_demo_people", { p_admin: a.id, p_employee: c.id });
   expect("Users can't register themselves as the demo people", Boolean(aRegister.error));
+
+  // The demo company's name and invite links (issue #47): A's company plays the demo for a moment.
+  const { data: aInvite } = await a.client.from("invites").insert({ company_id: companyA }).select("id").single();
+  const aRename = await a.client.from("companies").update({ name: "Renamed by its admin" }).eq("id", companyA).select("id");
+  expect("Admin can rename their own company", !aRename.error && (aRename.data ?? []).length === 1);
+  await service.from("companies").update({ is_demo: true }).eq("id", companyA);
+  const demoRename = await a.client.from("companies").update({ name: "Vandalised demo" }).eq("id", companyA).select("id");
+  expect("Demo admin can't rename the demo company", Boolean(demoRename.error) || (demoRename.data ?? []).length === 0);
+  const demoInvite = await a.client.from("invites").insert({ company_id: companyA }).select("id");
+  expect("Demo admin can't make new invite links in the demo", Boolean(demoInvite.error));
+  const demoRevoke = await a.client.from("invites")
+    .update({ revoked_at: new Date().toISOString() }).eq("id", aInvite?.id ?? "").select("id");
+  expect("Demo admin can't turn off the demo's invite link", Boolean(demoRevoke.error) || (demoRevoke.data ?? []).length === 0);
+  await service.from("companies").update({ is_demo: false }).eq("id", companyA);
+  const nameAfter = await service.from("companies").select("name").eq("id", companyA).single();
+  expect("The demo company kept its name", nameAfter.data?.name === "Renamed by its admin");
   await service.from("members").update({ protected: false }).eq("user_id", c.id);
 
   // --- Pricing plans: everyone can read the active ones; only the server can change them.

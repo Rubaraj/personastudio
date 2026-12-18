@@ -8,6 +8,23 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Demo sign-in only from our own pages, and a sturdier shared demo (issue #47)
+- **Demo sign-in:**
+  - **What:** "Try as Admin" and "Try as Employee" now only work from our own pages. Another website's hidden form gets a 403.
+  - **Why:** before, another site could secretly sign a visitor into the shared demo ("login CSRF"), replacing their own session.
+- **The demo company's name and invite link are now protected,** like its personas and people:
+  - **What:** a visitor signed in as the demo admin can no longer rename the demo company, turn off its invite link, or make new invite links. New links would let anyone join the shared demo with their own account.
+  - **On screen:** the admin page in the demo still shows the link to copy, but without "New link" or "Turn off".
+  - **Nightly repair:** it puts the company name back and makes sure there is always one active invite link (links expire after 30 days).
+- **Nightly repair reports failures:**
+  - **What:** the job now answers "failed" (500) if either step fails, so Amazon EventBridge tries again. Before, a failed team rebuild still answered "OK".
+  - **Overlapping runs:** the repair and the team rebuild each take a lock, so two overlapping runs can't create the sample team's history twice.
+- **Where:** `src/lib/same-origin.ts`, `src/app/api/demo/[role]/route.ts`, `src/app/api/jobs/demo-repair/route.ts` and `migrations/20261218122333_demo_company_and_invites.sql`. The demo seed script now makes the invite link as the server.
+- **Checked:**
+  - 9 new request rules in `npm test` (`scripts/request-rules.mjs`);
+  - 5 new security checks: 111 out of 111;
+  - locally: a cross-site POST gets 403 and our own form still signs in; the repair and team rebuild both answer ok.
+
 ### 2026-12-17: `npm test`, and a test gate in Amplify's build
 - **What:**
   - `npm test` runs the quick rule tests in one go (leak guard, scoring and compliance, team report), and `npm run test:security` runs the 106 security checks against the local stack.
