@@ -210,7 +210,7 @@ The demo also has a **sample team**: six employees with no sign-in account (they
 
 ### 7. Team report and CSV
 
-Admins open `/app/reports`; employees are redirected to `/app`. The page and the two CSV routes (`/api/reports/people.csv`, `/api/reports/attempts.csv`, 403 for anyone but an admin) load the company's members, personas, assignments and scored sessions with their scorecards **as the signed-in admin**, so row-level security limits them to that company (newest 5,000 scored sessions). All the sums happen in `src/lib/report-core.ts`, a pure module tested in CI: the filters (period, scenarios, people, text or voice, assigned only, compliance result, pass mark), compliance pass rates and most-missed rules (after admin corrections), assignment statuses (from every attempt; scores follow the period), the tables, the skills grid and CSV building, which defuses cells that start with `=`, `+`, `-` or `@`.
+Admins open `/app/reports`; employees are redirected to `/app`. The page and the two CSV routes (`/api/reports/people.csv`, `/api/reports/attempts.csv`, 403 for anyone but an admin) load the company's members, personas, assignments and scored sessions with their scorecards **as the signed-in admin**, so row-level security limits them to that company (newest 5,000 scored sessions). All the sums happen in `src/lib/report-core.ts`, a pure module tested in CI: the filters (period, scenarios, people, text or voice, assigned only, compliance result, and an optional pass mark that overrides each scenario's own), compliance pass rates and most-missed rules (after admin corrections), assignment statuses (from every attempt; scores follow the period), the tables, the skills grid and CSV building, which defuses cells that start with `=`, `+`, `-` or `@`.
 
 ## Data model
 
@@ -221,10 +221,10 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 | companies | Name, created by, created at | Members of that company | Admin, at sign-up |
 | members | User id, company, role (admin or employee), display name | Admins: whole company. Employees: themselves. | Server, on sign-up or accepted invite |
 | invites | Email, company, status, expiry | Admins of that company | Admins, through the server |
-| personas | Name, role, scenario, public brief, voice, difficulty, longest voice call (minutes), compliance rules (up to 6: text, must say or must not say, a tip) | Admins, and employees for assigned personas only | Admins |
+| personas | Name, role, scenario, public brief, voice, difficulty, longest voice call (minutes), pass mark (50–100%, default 70), compliance rules (up to 6: text, must say or must not say, a tip) | Admins, and employees for assigned personas only | Admins |
 | persona_secrets | Hidden instructions and goals the employee must not see | Admins only. The server reads them for roleplay. | Admins |
 | rubrics | Criteria with weights and descriptions, per persona | Admins, and employees for assigned rubrics | Admins |
-| assignments | Persona, employee, due date, status | Admins and the assigned employee | Admins |
+| assignments | Persona, employee, due date, completed (the first attempt at or above the persona's pass mark) | Admins and the assigned employee | Admins |
 | practice_sessions | Persona, employee, mode (text or voice), status (active, scoring, scored, score failed, or empty when the employee never spoke: kept so a call's minutes still count, left out of every list), persona replies, start, end, and a turn lock (one text reply at a time; a second message meanwhile is refused). Voice adds when the call connected, its limit and its length; the hashed one-time ticket and its expiry live in their own table | The employee and company admins (never the ticket) | Server only (no insert, update or delete grants for users) |
 | messages | Session, position, speaker (persona or employee), text (up to 1,000 characters), time | The employee and company admins | Server only |
 | scorecards | Overall %, score per criterion (1–5) with evidence quotes and feedback, summary, tips, compliance results (each rule as it was, its verdict, the quote), model used | The employee and company admins | Server only |

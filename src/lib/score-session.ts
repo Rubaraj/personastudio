@@ -80,13 +80,15 @@ export async function scoreSession(
     if (saveError && saveError.code !== "23505") throw new Error(`save failed ${saveError.code}`);
     // A scorecard exists (this one, or one saved meanwhile): scored, whoever holds the lock.
     await moveStatus(session.id, ["scoring"], "scored");
-    // The first scored session completes the assignment, if there is one.
-    await db
-      .from("assignments")
-      .update({ completed_at: now })
-      .eq("persona_id", session.personaId)
-      .eq("employee_id", session.employeeId)
-      .is("completed_at", null);
+    // The first attempt at or above the persona's pass mark completes the assignment, if any.
+    if (result.overallPct >= persona.passMark) {
+      await db
+        .from("assignments")
+        .update({ completed_at: now })
+        .eq("persona_id", session.personaId)
+        .eq("employee_id", session.employeeId)
+        .is("completed_at", null);
+    }
     return "scored";
   } catch (e) {
     console.error("scoring failed", e instanceof Error ? e.message : "unknown");

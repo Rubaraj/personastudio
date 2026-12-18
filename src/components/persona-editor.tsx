@@ -16,6 +16,7 @@ import {
   EMPTY_DRAFT,
   earlierTwin,
   LIMITS,
+  PASS_MARK,
   RULE_KIND_LABEL,
   RULE_KINDS,
   VOICE_LABEL,
@@ -44,6 +45,7 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
     setDraft((d) => ({ ...d, [key]: value }));
   // Kept as typed, so the field can be cleared and retyped; the server rounds it into range.
   const [minutesText, setMinutesText] = useState(String(draft.callMinutes));
+  const [passText, setPassText] = useState(String(draft.passMark));
   // True when the rules came from an AI draft, so the editor asks the admin to check them.
   const [aiRules, setAiRules] = useState(false);
 
@@ -90,7 +92,7 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
               onChange={(v) => set("personaRole", v)}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,18rem)_12rem]">
+          <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,18rem)_12rem_10rem]">
             <div className="grid gap-2">
               <Label htmlFor="difficulty">Difficulty</Label>
               <select
@@ -138,6 +140,25 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
                 onChange={(e) => setMinutesText(e.target.value)}
               />
             </div>
+            <div className="grid gap-2">
+              <Label htmlFor="passMark">Pass mark %</Label>
+              <Input
+                id="passMark"
+                name="passMark"
+                type="number"
+                inputMode="numeric"
+                min={PASS_MARK.min}
+                max={PASS_MARK.max}
+                step={1}
+                required
+                aria-describedby="passMark-hint"
+                value={passText}
+                onChange={(e) => setPassText(e.target.value)}
+              />
+            </div>
+            <p id="passMark-hint" className="-mt-2 text-xs text-muted-foreground sm:col-span-4">
+              Pass mark: an attempt scoring at or above it completes an assignment, and the team report uses it.
+            </p>
           </div>
           <AreaField
             id="briefing"

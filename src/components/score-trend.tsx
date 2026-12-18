@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-export type TrendPoint = { at: string; pct: number; scenario: string; href: string };
+export type TrendPoint = { at: string; pct: number; scenario: string; href: string; passMark: number };
 
 const H = 220;
 const PAD = { top: 16, right: 64, bottom: 28, left: 40 };
@@ -12,9 +12,10 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: 
 
 /**
  * One person's overall scores over time (one line, oldest to newest) with the pass mark as a
- * dashed rule. Hover or focus shows the attempt; clicking a point opens its scorecard.
+ * dashed rule (when every point shares one; each point's tooltip uses its own scenario's mark).
+ * Hover or focus shows the attempt; clicking a point opens its scorecard.
  */
-export function ScoreTrend({ points, passMark }: { points: TrendPoint[]; passMark: number }) {
+export function ScoreTrend({ points, passMark }: { points: TrendPoint[]; passMark: number | null }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [active, setActive] = useState<number | null>(null);
@@ -55,7 +56,7 @@ export function ScoreTrend({ points, passMark }: { points: TrendPoint[]; passMar
         width={width}
         height={H}
         role="img"
-        aria-label={`Overall score over time: ${points.length} attempts, latest ${points.at(-1)?.pct}%. Pass mark ${passMark}%.`}
+        aria-label={`Overall score over time: ${points.length} attempts, latest ${points.at(-1)?.pct}%.${passMark === null ? "" : ` Pass mark ${passMark}%.`}`}
         onPointerMove={(e) => setActive(nearest(e.clientX))}
         onPointerLeave={() => setActive(null)}
         onClick={(e) => router.push(xy[nearest(e.clientX)].href)}
@@ -76,18 +77,22 @@ export function ScoreTrend({ points, passMark }: { points: TrendPoint[]; passMar
             </text>
           </g>
         ))}
-        <line
-          x1={PAD.left}
-          x2={width - PAD.right}
-          y1={y(passMark)}
-          y2={y(passMark)}
-          strokeDasharray="4 4"
-          strokeWidth={1}
-          className="stroke-[#666666] dark:stroke-[#9c9c9c]"
-        />
-        <text x={width - PAD.right + 6} y={y(passMark)} dy="0.32em" className="fill-[#666666] text-[11px] dark:fill-[#9c9c9c]">
-          Pass {passMark}%
-        </text>
+        {passMark === null ? null : (
+          <>
+            <line
+              x1={PAD.left}
+              x2={width - PAD.right}
+              y1={y(passMark)}
+              y2={y(passMark)}
+              strokeDasharray="4 4"
+              strokeWidth={1}
+              className="stroke-[#666666] dark:stroke-[#9c9c9c]"
+            />
+            <text x={width - PAD.right + 6} y={y(passMark)} dy="0.32em" className="fill-[#666666] text-[11px] dark:fill-[#9c9c9c]">
+              Pass {passMark}%
+            </text>
+          </>
+        )}
         <text x={PAD.left} y={H - 8} className="fill-[#666666] text-[11px] dark:fill-[#9c9c9c]">
           {day(points[0].at)}
         </text>
@@ -121,7 +126,7 @@ export function ScoreTrend({ points, passMark }: { points: TrendPoint[]; passMar
           }}
         >
           <p className="font-medium">
-            {a.pct}% · {a.pct >= passMark ? "reached the pass mark" : "below the pass mark"}
+            {a.pct}% · {a.pct >= a.passMark ? "reached the pass mark" : "below the pass mark"} ({a.passMark}%)
           </p>
           <p className="text-muted-foreground">
             {a.scenario} · {day(a.at)}

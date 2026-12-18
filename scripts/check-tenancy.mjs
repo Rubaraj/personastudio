@@ -244,6 +244,19 @@ try {
     ...rulesArgs, p_compliance: [rule("Tell the customer the call is recorded")],
   });
   expect("Admin A can save a persona with compliance rules", !er && Boolean(rulesPersona), er?.message);
+  // Issue #50: each persona's own pass mark, 50-100%, set by admins only.
+  const lowMark = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 40 });
+  expect("save_persona refuses a pass mark below 50%", Boolean(lowMark.error), lowMark.error?.message);
+  const { data: markPersona, error: em } = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 85 });
+  const markRead = (await c.client.from("personas").select("pass_mark").eq("id", markPersona)).data ?? [];
+  expect("Admin A can set a pass mark, and employee C can read it", !em && markRead[0]?.pass_mark === 85, em?.message);
+  const cSetMark = await c.client.from("personas").update({ pass_mark: 50 }).eq("id", markPersona).select("id");
+  expect("Employee C can't change the pass mark", Boolean(cSetMark.error) || (cSetMark.data ?? []).length === 0);
+  const keepMark = await a.client.rpc("save_persona", { ...rulesArgs, p_id: markPersona, p_compliance: [] });
+  const kept = (await a.client.from("personas").select("pass_mark").eq("id", markPersona)).data ?? [];
+  expect("The older save_persona keeps the stored pass mark", !keepMark.error && kept[0]?.pass_mark === 85, keepMark.error?.message);
+  await a.client.from("personas").delete().eq("id", markPersona); // later checks count A's personas
+
   // Issue #49: scores and verdicts are matched by name, so each needs its own.
   const twinCriteria = await a.client.rpc("save_persona", {
     ...rulesArgs, p_rubric: [{ name: "Empathy", description: "" }, { name: " empathy ", description: "" }],
