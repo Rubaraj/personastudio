@@ -95,10 +95,12 @@ try {
   };
   // What the browser does when the relay asks: open the next leg alongside; once it's ready,
   // move the microphone to it and let the old one go.
+  let opening = null; // a new leg being opened: closed too if the run stops meanwhile
   const handOver = async (old) => {
     handingOver = true;
     const leg = handovers + 2;
     const next = new WebSocket(await link(true, leg));
+    opening = next;
     next.binaryType = "arraybuffer";
     // Like the browser: a new leg that's refused, closes, or isn't ready in time is given up,
     // and the call carries on in the old one (the relay asks again later).
@@ -106,6 +108,7 @@ try {
     const giveUp = (why) => {
       if (settled) return;
       settled = true;
+      opening = null;
       clearTimeout(timer);
       console.log(`  handover to leg ${leg} given up: ${why}`);
       next.onclose = null;
@@ -121,6 +124,7 @@ try {
       if (e.type === "error") return giveUp(`refused: ${e.message}`);
       if (e.type !== "ready" || settled) return;
       settled = true;
+      opening = null;
       clearTimeout(timer);
       ws = next;
       listen(next);
@@ -134,31 +138,42 @@ try {
   ws = new WebSocket(await link(false, 1));
   ws.binaryType = "arraybuffer";
   listen(ws);
-  await whenReady(ws);
-  const started = Date.now();
-  const mic = setInterval(() => ws.readyState === 1 && ws.send(new Uint8Array(3200)), 100);
+  let started = Date.now();
+  let mic;
+  const typed = [];
+  let seconds = 0;
+  let droppedEarly = false;
   // Wait for the persona's reply to start, then until it would have finished playing.
   const turn = async () => {
     const s = Date.now();
     while (!ended.length && playEnd < s && Date.now() - s < 25_000) await sleep(200);
     while (!ended.length && Date.now() < playEnd + 2000) await sleep(200);
   };
-  await turn(); // the opening line
-  const typed = [];
-  for (let i = 0; !ended.length && Date.now() - started < RUN_SECONDS * 1000; i++) {
-    const text = LINES[i % LINES.length] + (i >= LINES.length ? ` (${Math.floor(i / LINES.length) + 1})` : "");
-    while (handingOver && !ended.length) await sleep(100);
-    ws.send(JSON.stringify({ type: "say", text }));
-    typed.push(text);
-    await turn();
+  try {
+    await whenReady(ws);
+    started = Date.now();
+    mic = setInterval(() => ws.readyState === 1 && ws.send(new Uint8Array(3200)), 100);
+    await turn(); // the opening line
+    for (let i = 0; !ended.length && Date.now() - started < RUN_SECONDS * 1000; i++) {
+      const text = LINES[i % LINES.length] + (i >= LINES.length ? ` (${Math.floor(i / LINES.length) + 1})` : "");
+      while (handingOver && !ended.length) await sleep(100);
+      if (ended.length) break; // the call ended while a handover was under way
+      ws.send(JSON.stringify({ type: "say", text }));
+      typed.push(text);
+      await turn();
+    }
+    seconds = Math.round((Date.now() - started) / 1000);
+    droppedEarly = ended.length > 0;
+    if (ws.readyState === 1) ws.send(JSON.stringify({ type: "end" }));
+    for (let i = 0; i < 100 && !ended.length; i++) await sleep(100);
+    await sleep(1500);
+  } finally {
+    // Whatever happened (a timeout, a dropped connection, an error), nothing stays open to
+    // keep Node running.
+    clearInterval(mic);
+    ws.close();
+    opening?.close();
   }
-  const seconds = Math.round((Date.now() - started) / 1000);
-  const droppedEarly = ended.length > 0;
-  if (ws.readyState === 1) ws.send(JSON.stringify({ type: "end" }));
-  for (let i = 0; i < 100 && !ended.length; i++) await sleep(100);
-  await sleep(1500);
-  clearInterval(mic);
-  ws.close();
   const result = await outcome(service, session.id); // the server scores the call (up to 90 s)
 
   const { data: lines } = await service

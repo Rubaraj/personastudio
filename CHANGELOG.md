@@ -8,6 +8,23 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: A late scorecard counts, and tidier test scripts (issue #82)
+- **What:**
+  - **Scoring:**
+    - A scoring attempt that runs past its 2-minute lock can be taken over by another, which may give up ("Not scored").
+    - If the first one then saves its scorecard, the session now shows as scored. Before, it stayed "Not scored" with a scorecard saved.
+  - **Voice test scripts:**
+    - The socket and the silent microphone are now closed in every case, including a call that never gets ready.
+    - The long-call script no longer types a line into a call that ended during a handover. That extra line made the "every line saved once" check fail for the wrong reason.
+  - **Persona leak test:** "I’m a chatbot" with a curly apostrophe now counts as a giveaway, like "I'm a chatbot".
+- **Why:** a review of the #46 and #57 fixes.
+- **Checked:**
+  - **Silent stand-in relay (local):** all three voice scripts end 31 seconds after the call fails to get ready.
+    - The old scripts ended too, because Node stops on the error even with a socket open, so the reported hang didn't happen.
+    - The cleanup is now explicit anyway.
+  - **Apostrophes:** the new pattern catches "I’m a chatbot" (the old one didn't) and still ignores "I’m annoyed about this laptop".
+  - **Scoring:** no automated test, because it needs two scoring attempts to overlap. It's a one-line change, read through.
+
 ### 2026-12-18: Assignments agree on every page (issue #81)
 - **What:**
   - **"No due date" wins:** ticking it with a date still in the field used to save the date. Now it removes the due date.
