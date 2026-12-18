@@ -688,6 +688,10 @@ export type Database = {
             }
             Returns: string
           }
+      start_voice_call: {
+        Args: { p_limit: number; p_min_seconds: number; p_session: string }
+        Returns: number
+      }
       use_ai_quota: { Args: { p_kind: string }; Returns: boolean }
       use_ai_quota_for: {
         Args: { p_kind: string; p_user: string }

@@ -8,6 +8,30 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Tighter database rules for compliance and daily limits (issue #52)
+- **What:**
+  - **Compliance rules:** each rule's kind, text and tip must be plain text. A list or an object in their place used to get past the database's check.
+  - **Corrections:** the time on a correction is always the server's, so it can't be back-dated. A correction must point at a rule that scorecard really has. A new index makes deleting a session find its corrections quickly.
+  - **Daily limits:** a company's daily AI uses and voice minutes are counted one request at a time, so two requests at the same moment can't both take the last one.
+  - **Voice calls:** the database now reads the minutes left and starts the clock in one step (`start_voice_call`), which the relay's claim route uses.
+- **Why:** the audit showed the database accepted odd rule shapes, back-dated corrections and corrections for rules that don't exist. Requests at the same moment could also overspend a company's budget.
+- **Where:**
+  - migration `20261218135151_database_hardening.sql`;
+  - `src/app/api/relay/claim/route.ts`;
+  - `src/app/compliance-actions.ts` (no longer sends the time).
+- **Checked:**
+  - **Security checks:** 6 new, 124 of 124 pass:
+    - the four odd rule shapes are refused;
+    - a rule the scorecard doesn't have is refused;
+    - back-dating is refused, and the time is the server's;
+    - only the server can start a call's clock;
+    - two calls starting together share the last 400 seconds instead of both getting them;
+    - a call's clock starts only once.
+  - **Local stack:**
+    - a relay claim starts a 7-minute call, and a second claim is refused;
+    - in Chrome, an admin adds and then changes a correction, and both save with the server's time.
+  - **Other checks:** the database lint warning about the missing index is gone. `npm test`, typecheck, lint and build pass.
+
 ### 2026-12-18: GitHub sign-in never leaves you stuck on the home page (issue #51)
 - **What:**
   - **Cancelled at GitHub:** you go straight to the sign-in page with "GitHub sign-in didn't finish…".

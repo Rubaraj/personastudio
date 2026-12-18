@@ -240,6 +240,16 @@ try {
   expect("save_persona refuses more than 6 compliance rules", Boolean(tooMany.error));
   const badKind = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [rule("Say hello", "maybe")] });
   expect("save_persona refuses a rule of an unknown kind", Boolean(badKind.error));
+  // Issue #52: a list or an object in place of plain text got past the old check.
+  const oddShapes = [
+    [{ kind: {}, text: "Object kind" }],
+    [{ kind: ["must_say", "bogus"], text: "List kind" }],
+    [{ kind: "must_say", text: "List tip", tip: ["a", "b"] }],
+    [{ kind: "must_say", text: ["List text"] }],
+  ];
+  const oddSaves = await Promise.all(oddShapes.map((p_compliance) => a.client.rpc("save_persona", { ...rulesArgs, p_compliance })));
+  expect("save_persona refuses a rule whose kind, text or tip isn't plain text",
+    oddSaves.every((r) => r.error?.code === "23514"), oddSaves.map((r) => r.error?.code ?? "saved").join(","));
   const { data: rulesPersona, error: er } = await a.client.rpc("save_persona", {
     ...rulesArgs, p_compliance: [rule("Tell the customer the call is recorded")],
   });
@@ -289,8 +299,17 @@ try {
   expect("Admin A can't sign a correction as someone else", Boolean(aSpoof.error));
   const aBlank = await correct(a.client, a.id, { reason: "   " });
   expect("A correction needs a reason", Boolean(aBlank.error));
+  const aMissingRule = await correct(a.client, a.id, { rule_index: 3 });
+  expect("Admin A can't correct a rule the scorecard doesn't have", Boolean(aMissingRule.error) || (aMissingRule.data ?? []).length === 0);
   const aCorrect = await correct(a.client, a.id);
   expect("Admin A can correct a verdict, with a reason", !aCorrect.error && (aCorrect.data ?? []).length === 1, aCorrect.error?.message);
+  const aBackdate = await a.client.from("compliance_reviews").update({ reviewed_at: "2020-01-01T00:00:00Z" })
+    .eq("session_id", sessionC.id).select("session_id");
+  await a.client.from("compliance_reviews").update({ reason: "Said it, clearly" }).eq("session_id", sessionC.id);
+  const stamp = (await service.from("compliance_reviews").select("reviewed_at").eq("session_id", sessionC.id).single()).data;
+  expect("A correction's time is the server's: it can't be back-dated",
+    Boolean(aBackdate.error) && Math.abs(Date.now() - new Date(stamp?.reviewed_at ?? 0).getTime()) < 5 * 60_000,
+    stamp?.reviewed_at);
   const seen = async (client) => ((await client.from("compliance_reviews").select("reason").eq("session_id", sessionC.id)).data ?? []).length;
   expect("C sees the correction on their own session; D and B don't",
     (await seen(c.client)) === 1 && (await seen(d.client)) === 0 && (await seen(b.client)) === 0);
@@ -367,6 +386,21 @@ try {
   await service.from("practice_sessions").update({ status: "scored", voice_seconds: 125 }).eq("id", call.id);
   const afterCall = await budgetLeft();
   expect("An ended call uses only its real length", afterCall === 3475, String(afterCall));
+  // Issue #52: two calls starting at the same moment can't both use the last minutes.
+  await service.from("practice_sessions").update({ voice_seconds: 3600 - 400 }).eq("id", call.id);
+  const waiting = (await service.from("practice_sessions").insert([0, 1].map(() => ({
+    company_id: companyA, persona_id: personaA, employee_id: c.id, mode: "voice",
+  }))).select("id")).data ?? [];
+  const start = (client, id) => client.rpc("start_voice_call", { p_session: id, p_limit: 600, p_min_seconds: 60 });
+  const cStart = await start(c.client, waiting[0]?.id);
+  expect("Only the server can start a voice call's clock", Boolean(cStart.error));
+  const starts = await Promise.all(waiting.map((w) => start(service, w.id)));
+  const caps = starts.map((r) => r.data).sort((x, y) => (y ?? 0) - (x ?? 0));
+  expect("Two calls starting together share the last 400 seconds, not both get them",
+    starts.every((r) => !r.error) && caps[0] === 400 && caps[1] === 0, JSON.stringify(starts.map((r) => r.error?.message ?? r.data)));
+  const again = await start(service, waiting.find((_, i) => starts[i].data === 400)?.id);
+  expect("A call's clock starts only once", !again.error && again.data === null, JSON.stringify(again.error ?? again.data));
+  await service.from("practice_sessions").delete().in("id", waiting.map((w) => w.id));
   await service.from("practice_sessions").update({ voice_seconds: 3600 }).eq("id", call.id);
   expect("Once the minutes are used up, none are left", (await budgetLeft()) === 0);
   const cCap = await c.client.from("practice_sessions").update({ call_cap_seconds: 36000, voice_seconds: 0 }).eq("id", call.id).select("id");

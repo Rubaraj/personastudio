@@ -37,11 +37,11 @@ export async function correctCompliance(_prev: FormState, formData: FormData): P
   }
 
   // Change an earlier correction if there is one; otherwise add one. (The column grants allow
-  // exactly these writes: the database sets the time of a new correction itself.)
+  // exactly these writes: the database stamps the time of every correction itself.)
   const db = clientAs(user);
   const updated = await db
     .from("compliance_reviews")
-    .update({ verdict, reason, reviewed_by: user.id, reviewed_at: new Date().toISOString() })
+    .update({ verdict, reason, reviewed_by: user.id })
     .eq("session_id", sessionId)
     .eq("rule_index", ruleIndex)
     .select("session_id");
