@@ -7,6 +7,7 @@ type SessionLike = {
   mode: string;
   relayStartedAt: string | null;
   voiceSeconds: number | null;
+  callCapSeconds: number | null;
 };
 
 /**

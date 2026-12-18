@@ -21,8 +21,8 @@ import {
 // new connection (a "leg"): the browser moves a long call to a new leg before AWS's
 // connection limits, and the new leg carries on from the transcript so far.
 
-function refuse(status: number, error: string) {
-  return Response.json({ error }, { status });
+function refuse(status: number, error: string, code?: "no_minutes" | "call_used") {
+  return Response.json(code ? { error, code } : { error }, { status });
 }
 
 export async function POST(request: Request) {
@@ -57,8 +57,10 @@ export async function POST(request: Request) {
       p_min_seconds: MIN_CALL_SECONDS,
     });
     if (startError) throw new Error(`Could not start the call: ${startError.code ?? ""}`);
-    if (cap === null) return refuse(409, "call already used");
-    if (cap < MIN_CALL_SECONDS) return refuse(409, "no voice minutes left today");
+    // A code, so the page shows the next step instead of "try again" (410: trying again
+    // won't help today).
+    if (cap === null) return refuse(409, "call already used", "call_used");
+    if (cap < MIN_CALL_SECONDS) return refuse(410, "no voice minutes left today", "no_minutes");
     capSeconds = cap;
   } else {
     // A new leg of a call in progress: same limit, same clock.

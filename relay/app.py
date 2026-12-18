@@ -83,6 +83,13 @@ SWAP_AFTER = float(os.environ.get("SONIC_SWAP_AFTER", "360"))
 SWAP_DEADLINE = SWAP_AFTER + 60
 STREAM_SAFE = SWAP_DEADLINE + 30  # a call ending within this of a stream's start needs no swap
 MAX_RECOVERIES = 3  # streams Sonic may drop in one call before the call ends
+# Saving a line or the call's end: after no answer or a 5xx, try again after these waits.
+APP_RETRY_DELAYS = (0.5, 2.0)
+# Why the app refused a call (its "code"), as the employee sees it.
+CLAIM_REFUSED = {
+    "no_minutes": "Today's voice minutes are used up. Practise by text, or call again tomorrow.",
+    "call_used": "This call has already been used. Get your score, or start a new call.",
+}
 MIC_QUIET_FOR = 0.7  # seconds of a quiet microphone that count as a pause
 LOUD = 400  # microphone level (mean absolute 16-bit sample) that counts as speech
 PENDING_MAX_BYTES = 16_000 * 2 * 15  # up to 15 s of untranscribed speech is replayed
@@ -455,12 +462,18 @@ class Call:
                 log.warning("sonic swap attempt %s failed: %s", attempt, type(e).__name__)
         if new is None:
             self.swapping = False
-            self.held.clear()
+            held, self.held = self.held, []
             if reason == "recover" or (old and old.ended):
                 self.end_reason = "error"
                 self.closed.set()
             else:
                 self.swap_failed_at = time.monotonic()  # the old stream still works: retry soon
+                # What the employee said during the attempt goes to the stream that carries on.
+                try:
+                    for frame in held:
+                        await old.mic(frame)
+                except Exception:
+                    pass  # the old stream is ending too; stream_ended() takes it from here
             return
         self.sonic = new
         # Replay what the employee said that Sonic hadn't transcribed yet, then what arrived
@@ -553,14 +566,35 @@ class Call:
             try:
                 if speaker is None:
                     return
-                r = await self.http.post(f"{APP_URL}/api/relay/turn",
-                                         json={"sessionId": self.session_id, "speaker": speaker, "text": text})
+                r = await self.post_app("/api/relay/turn",
+                                        {"sessionId": self.session_id, "speaker": speaker, "text": text})
                 if r.status_code != 200:
                     log.warning("turn not saved: %s", r.status_code)
             except Exception as e:
                 log.warning("turn not saved: %s", type(e).__name__)
             finally:
                 self.lines.task_done()
+
+    async def post_app(self, path: str, body: dict, timeout: float | None = None) -> httpx.Response:
+        """POSTs to the app, trying again after a brief failure (no answer, or a 5xx), up to
+        len(APP_RETRY_DELAYS) more times. A retry says so ("retry": true), so the app can tell
+        a line it already saved from a new one. Returns the last answer; raises if none came."""
+        answer, error = None, None
+        for attempt, delay in enumerate((0.0, *APP_RETRY_DELAYS)):
+            if delay:
+                await asyncio.sleep(delay)
+            payload = dict(body, retry=True) if attempt else body
+            try:
+                answer = await self.http.post(f"{APP_URL}{path}", json=payload,
+                                              **({"timeout": timeout} if timeout else {}))
+            except httpx.HTTPError as e:  # timed out, or couldn't connect
+                answer, error = None, e
+                continue
+            if answer.status_code < 500:
+                return answer
+        if answer is not None:
+            return answer
+        raise error or RuntimeError("no answer")
 
     # -- moving to a new leg --------------------------------------------------------------
 
@@ -735,7 +769,12 @@ class Call:
                         if said:
                             self.heard("employee", said)
                             self.awaiting_reply = True
-                            await self.sonic.text_block("USER", said, True)
+                            try:
+                                await self.sonic.text_block("USER", said, True)
+                            except Exception as e:
+                                # The stream is ending: stream_ended() moves the call to a new
+                                # one, whose history has this line. The call goes on.
+                                log.warning("typed line not sent: %s", type(e).__name__)
         except (WebSocketDisconnect, json.JSONDecodeError, RuntimeError):
             pass
         except Exception as e:
@@ -834,7 +873,7 @@ class Call:
         if not self.adopted:
             report["unused"] = True  # the browser never moved here: the call goes on in the leg before
         try:
-            answer = await self.http.post(f"{APP_URL}/api/relay/end", json=report, timeout=45)
+            answer = await self.post_app("/api/relay/end", report, timeout=45)
             log.info("end reported: %s", (answer.json() or {}).get("outcome", answer.status_code))
         except Exception as e:
             log.warning("end not saved: %s", type(e).__name__)
@@ -848,6 +887,17 @@ def _ticket(ws: WebSocket, context) -> str:
     if LOCAL:  # a laptop has no AgentCore in front to turn the signed query into headers
         return ws.query_params.get(TICKET_HEADER, "")
     return ""
+
+
+def claim_refusal(status: int, answer) -> dict:
+    """What the browser is told when the app refuses a call. A known reason comes with its
+    code, so the page shows the right next step (text practice, or the score) instead of
+    "try again"."""
+    code = answer.get("code") if isinstance(answer, dict) else None
+    if code in CLAIM_REFUSED:
+        return {"type": "error", "message": CLAIM_REFUSED[code], "code": code}
+    return {"type": "error", "message": ("This call has used its time." if status == 410
+                                         else "This call link has expired. Please try again.")}
 
 
 @app.websocket
@@ -867,9 +917,11 @@ async def handler(websocket: WebSocket, context):
         if r is None or r.status_code != 200:
             status = r.status_code if r is not None else 0
             log.warning("claim refused: %s", status)
-            message = ("This call has used its time." if status == 410
-                       else "This call link has expired. Please try again.")
-            await websocket.send_text(json.dumps({"type": "error", "message": message}))
+            try:
+                answer = r.json() if r is not None else None
+            except Exception:
+                answer = None
+            await websocket.send_text(json.dumps(claim_refusal(status, answer)))
             await websocket.close(code=1008)
             return
         call = Call(websocket, http, r.json())

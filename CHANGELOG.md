@@ -8,6 +8,28 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Voice calls ride out more hiccups (issue #53)
+- **What:**
+  - **"In progress" badge:** a call now shows "In progress" for its own length plus 2 minutes. Before, any call over 8 minutes showed "Not scored" while it was still going.
+  - **Microphone list:** it always shows once the microphone is allowed. If the microphone picked last time is busy or unplugged, the call uses the default one instead of stopping with an error.
+  - **Out of voice minutes:** the call page says "No voice minutes left today" and offers "Practise by text". Before, it showed "0:00 left" with no buttons, or "This call link has expired. Please try again" in a loop.
+  - **Hanging up during a handover:** this now stops the handover completely. Leaving the page while a call is starting no longer opens a microphone or a connection afterwards, and leaving during the goodbye no longer pulls you back to the scorecard.
+  - **Relay** (needs a relay deploy to take effect):
+    - If the relay can't switch to a fresh voice stream, what you said meanwhile still reaches the persona.
+    - A typed line it can't pass on no longer ends the call.
+    - Saving a line or the call's end now tries again after a brief app hiccup, and a line that was saved before isn't saved twice.
+- **Why:** the audit found these voice edge cases.
+- **Checked:**
+  - **Chrome, local stack**, with a stand-in microphone so no real microphone was used:
+    - **Saved microphone busy:** the page fell back to the default and showed the list.
+    - **Out of minutes:** both cases ended in "No voice minutes left today" with "Practise by text": opening the page with the minutes already gone, and minutes running out after it opened.
+    - **Leaving while a call starts:** the microphone stopped and no connection opened (the old page opened one).
+    - **Badge:** 9 minutes into a 30-minute call, it says "In progress".
+  - **Local relay routes:** a call that was already used is refused with its reason, a retried line isn't saved twice, and a call with no minutes left gets a 410.
+  - **Tests:**
+    - 6 new relay tests (76 in all) and 5 new badge checks;
+    - `npm test`, 124/124 security checks, typecheck, lint and build pass.
+    - The local test calls were deleted.
 ### 2026-12-18: Sign-in, keyboard and CSV fixes (issue #55)
 - **What:**
   - **Invite page:**
