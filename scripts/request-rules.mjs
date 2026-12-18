@@ -1,6 +1,7 @@
 // Request rules: which POSTs count as coming from another website (issue #47).
 // Pure: no server, no AWS. Run with `node scripts/request-rules.mjs` (part of `npm test`).
 import { isCrossSite } from "../src/lib/same-origin.ts";
+import { landingKind } from "../src/lib/github-auth.ts";
 
 let failed = 0;
 function expect(name, ok) {
@@ -24,6 +25,15 @@ expect("a foreign Origin without Sec-Fetch-Site is refused", isCrossSite(post({ 
 expect("a sandboxed page (Origin: null) is refused", isCrossSite(post({ origin: "null" })));
 expect("http instead of https is a different origin",
   isCrossSite(post({ origin: "http://personastudio.amplify.app" })));
+
+// GitHub sign-in landings on the home page (issue #51).
+expect("a normal visit is no landing", landingKind("?notice=signed_out") === "none" && landingKind("") === "none");
+expect("a resume handle finishes the sign-in", landingKind("?amplifygen3_resume=abc") === "finish");
+expect("a code finishes the sign-in, markers or not", landingKind("?amplifygen3_code=abc&amplifygen3_mode=token") === "finish");
+expect("markers alone (no handle yet) still count as a landing", landingKind("?amplifygen3_mode=token&amplifygen3_return=L2FwcA") === "finish");
+expect("cancelled at GitHub goes straight to the failure notice", landingKind("?amplifygen3_mode=token&error=access_denied") === "failed");
+expect("an error with a handle is left to the client", landingKind("?amplifygen3_resume=abc&error=x") === "finish");
+expect("an error on a normal visit isn't a landing", landingKind("?error=x") === "none");
 
 if (failed) {
   console.log(`\n${failed} request rule(s) failed.`);

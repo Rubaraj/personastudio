@@ -1,38 +1,38 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrandLoader } from "@/components/ui/loader";
 import { githubAuthClient } from "@/lib/browser-auth";
+import { landingKind, type Landing } from "@/lib/github-auth";
 
-const LANDING = ["amplifygen3_resume", "amplifygen3_code"];
-
-function isLanding() {
-  const params = new URLSearchParams(window.location.search);
-  return LANDING.some((name) => params.has(name));
-}
-
+const readLanding = () => landingKind(window.location.search);
 const noSubscription = () => () => {};
+const failed = () => window.location.replace("/signin?notice=github_failed");
 
 /**
  * After GitHub, the backend sends the browser back to our home page with a one-time handle.
  * Creating the client here finishes the sign-in and moves on to `/api/auth/github`.
  */
 export function OAuthLanding() {
-  // False on the server and on normal visits; true only on the page GitHub sent back to.
-  const finishing = useSyncExternalStore(noSubscription, isLanding, () => false);
+  // "none" on the server and on normal visits. The client removes its parameters from the
+  // address bar as soon as it starts, so what this page load was is kept once seen: the overlay
+  // and the fallback below must outlive that.
+  const seen = useSyncExternalStore(noSubscription, readLanding, () => "none" as const);
+  const [landing, setLanding] = useState<Landing>("none");
+  if (seen !== "none" && landing === "none") setLanding(seen);
 
   useEffect(() => {
-    if (!finishing) return;
-    if (!githubAuthClient()) {
-      window.location.replace("/signin?notice=github_failed");
+    if (landing === "none") return;
+    if (landing === "failed" || !githubAuthClient()) {
+      failed();
       return;
     }
     // If the client couldn't go on by itself (a refused or expired handle), don't leave the user stuck.
-    const fallback = window.setTimeout(() => window.location.replace("/signin?notice=github_failed"), 15000);
+    const fallback = window.setTimeout(failed, 15000);
     return () => window.clearTimeout(fallback);
-  }, [finishing]);
+  }, [landing]);
 
-  if (!finishing) return null;
+  if (landing === "none") return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/90 px-4 backdrop-blur-sm">
       <BrandLoader

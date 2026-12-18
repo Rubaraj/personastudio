@@ -8,6 +8,21 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: GitHub sign-in never leaves you stuck on the home page (issue #51)
+- **What:**
+  - **Cancelled at GitHub:** you go straight to the sign-in page with "GitHub sign-in didn't finish…".
+  - **Overlay:** "Finishing GitHub sign-in…" stays up until the sign-in moves on, and its 15-second safety net can no longer be cancelled by the address bar changing.
+- **Why:**
+  - **Stuck:** the home page only recognised two of the five sign-in parameters, so a cancelled sign-in left you on the home page with raw parameters in the address bar and nothing happening.
+  - **Overlay:** it was tied to the address bar, which the sign-in client clears as soon as it starts. A re-render at that moment could hide the overlay and cancel the safety net.
+- **Where:** `landingKind` in `src/lib/github-auth.ts`, used by `src/components/oauth-landing.tsx`. The overlay remembers what the page load was.
+- **Checked:**
+  - **Chrome, local stack:**
+    - a made-up resume handle: the address is cleared at once, but the overlay stays, and after 15 seconds you land on the sign-in page with the notice;
+    - a cancelled sign-in (`?amplifygen3_mode=token&error=access_denied`) goes straight there.
+  - **Preview, old code:** the cancelled sign-in stayed stuck on the home page. The overlay part didn't show up there in this test, but the fix removes the race either way.
+  - **Tests:** 7 new request-rules checks for the parameters.
+  - Typecheck, lint, build and `npm test` pass.
 ### 2026-12-18: The team report no longer reloads itself forever
 - **What:** the team report only tidies its address when the filters really differ, never because the same filters arrive in another order.
 - **Why:** found while checking the last fixes on preview. Picking a period other than 30 days together with a pass mark, practice mode, compliance filter or "assigned only", then pressing Apply, made the page redirect to itself forever, and Chrome froze.
