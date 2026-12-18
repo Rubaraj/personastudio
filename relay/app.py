@@ -344,7 +344,13 @@ class Call:
         self.role = None
         self.stage = None
         self.reply_draft = ""
+        # A reply the leak guard held back stays held back until the employee speaks, a new
+        # stream starts, or Sonic has finished it before the wrap-up cue (held_reply_over).
+        # Saving lines (for a handover) doesn't end it, so the rest can't slip through.
+        self.reply_open = False
         self.blocked = False
+        self.deflected = False  # the stand-in line for the held-back reply is already collected
+        self.persona_output_at = 0.0  # the persona's last text or audio from Sonic, even if dropped
         self.buffer_speaker = None
         self.buffer: list[str] = []
         self.send_lock = asyncio.Lock()
@@ -432,7 +438,8 @@ class Call:
         self.flush()
         history = build_history(self.transcript)
         self.role = self.stage = None
-        self.reply_draft, self.blocked = "", False
+        self.reply_draft, self.blocked, self.deflected = "", False, False
+        self.reply_open = False
         new = None
         for attempt in (1, 2):
             try:
@@ -614,6 +621,7 @@ class Call:
                 await self.to_browser({"type": "clear"})
                 return
             if role == "USER":
+                self.reply_open = False  # the employee spoke: the persona's next words are a new reply
                 # Sonic has transcribed the employee's turn: nothing of it to replay any more.
                 self.pending.clear()
                 self.pending_bytes = 0
@@ -625,8 +633,13 @@ class Call:
                 # Sonic sends each sentence as text just before speaking it. That text is the
                 # persona's transcript line (Sonic's "final" text arrives only after the audio
                 # has played, too late to keep the transcript in order).
-                if self.buffer_speaker != "persona":
-                    self.reply_draft, self.blocked = "", False
+                self.persona_output_at = time.monotonic()
+                if not self.reply_open:
+                    # A new reply: the guard starts afresh, and the last reply is its own line.
+                    if self.buffer_speaker == "persona":
+                        self.flush()
+                    self.reply_open = True
+                    self.reply_draft, self.blocked, self.deflected = "", False, False
                 self.reply_draft += " " + text
                 if not self.blocked and self.guard.check(self.reply_draft):
                     # Hold the reply back: drop its audio and show the stand-in line instead.
@@ -637,12 +650,18 @@ class Call:
                     await self.to_browser({"type": "caption", "speaker": "persona",
                                            "text": self.claim["deflection"]})
                 if self.blocked:
-                    self.heard("persona", self.claim["deflection"])
-                    self.buffer = [self.claim["deflection"]]
+                    # The whole reply becomes the stand-in line, collected once (a handover
+                    # may have saved the lines so far in the middle of it).
+                    if self.buffer_speaker == "persona":
+                        self.buffer = [self.claim["deflection"]]
+                    elif not self.deflected:
+                        self.heard("persona", self.claim["deflection"])
+                    self.deflected = True
                 else:
                     self.heard("persona", text)
                     await self.to_browser({"type": "caption", "speaker": "persona", "text": text})
         elif "audioOutput" in e:
+            self.persona_output_at = time.monotonic()
             if self.blocked:
                 return
             pcm = base64.b64decode(e["audioOutput"]["content"])
@@ -717,24 +736,34 @@ class Call:
         finally:
             self.closed.set()
 
+    async def held_reply_over(self, quiet_for: float = 2.0, limit: float = 10.0):
+        """If the persona's reply is held back, waits for Sonic to finish it (no text or audio
+        for `quiet_for` seconds, at most `limit`), then ends it, so the reply to the next cue
+        starts afresh instead of being held back too. If it's still arriving, it stays held."""
+        waited_until = time.monotonic() + limit
+        while self.blocked and self.reply_open and time.monotonic() < waited_until:
+            if time.monotonic() - self.persona_output_at >= quiet_for:
+                self.reply_open = False
+                return
+            await asyncio.sleep(0.1)
+
     async def clock(self):
         """Asks the persona to wrap up near the end, then ends the call at the cap."""
         left = float(self.claim["secondsLeft"])
+        end_at = time.monotonic() + left
         try:
-            if left > WRAP_UP_BEFORE + 15:
-                await asyncio.wait_for(self.closed.wait(), left - WRAP_UP_BEFORE)
-            else:
-                await asyncio.wait_for(self.closed.wait(), max(0.0, left - WRAP_UP_BEFORE))
+            await asyncio.wait_for(self.closed.wait(), max(0.0, left - WRAP_UP_BEFORE))
         except asyncio.TimeoutError:
             if left > WRAP_UP_BEFORE + 15:
                 while self.swapping:
                     await asyncio.sleep(0.1)
+                await self.held_reply_over()
                 try:
                     await self.sonic.text_block("USER", self.claim["wrapUpCue"], True)
                 except Exception:
                     pass
             try:
-                await asyncio.wait_for(self.closed.wait(), min(WRAP_UP_BEFORE, left))
+                await asyncio.wait_for(self.closed.wait(), max(0.0, end_at - time.monotonic()))
             except asyncio.TimeoutError:
                 self.end_reason = "time"
                 self.closed.set()

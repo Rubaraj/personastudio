@@ -6,7 +6,7 @@ import type { ChatMessage } from "@/lib/practice";
 import {
   DEFLECTION,
   leakChecker,
-  safeEnd,
+  streamStep,
   systemPrompt,
   tidy,
   toMessages,
@@ -79,14 +79,13 @@ export async function streamReply(
     const piece = chunk.contentBlockDelta?.delta?.text;
     if (!piece) continue;
     full += piece;
-    const reason = full.length > 1500 ? "too_long" : leaks(full);
-    if (reason) {
-      console.warn("leak guard replaced a reply", reason);
+    const step = streamStep(full, persona.personaName, leaks);
+    if ("reason" in step) {
+      console.warn("leak guard replaced a reply", step.reason);
       emit({ t: "replace", text: DEFLECTION });
       return DEFLECTION;
     }
-    const end = safeEnd(full);
-    if (end > 0) show(tidy(full.slice(0, end), persona.personaName));
+    if (step.show) show(step.show);
   }
 
   const text = tidy(full, persona.personaName);

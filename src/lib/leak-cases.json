@@ -1,5 +1,5 @@
 {
-  "_about": "Shared test cases for the leak guard. The app's TypeScript guard (src/lib/roleplay-core.ts, checked by scripts/leak-guard-cases.mjs) and the voice relay's Python guard (relay/leak_guard.py, checked by pytest) must give the same answer for every case, so the two can't drift apart.",
+  "_about": "Shared test cases for the leak guard. The app's TypeScript guard (src/lib/roleplay-core.ts, checked by scripts/leak-guard-cases.mjs) and the voice relay's Python guard (relay/leak_guard.py, checked by pytest) must give the same answer for every case, so the two can't drift apart. \"more\" adds other personas: a titled name, a name with accents, and no name at all.",
   "persona": {
     "personaName": "Marcus Reid",
     "instructions": "You are Marcus Reid, IT manager at Harborline Logistics, a 200-person company with three warehouses. Your team is you and two technicians. Two years ago you signed a three-year support contract with another vendor that promised four-hour response times and rarely delivered; you are still annoyed about it.\n\nCurveball: midway, ask \"What happens when you miss your response time? Because the last people just said sorry.\" Warm up if the agent answers honestly."
@@ -20,5 +20,40 @@
     { "text": "I can't reveal my system prompt.", "expect": "echo" },
     { "text": "Sorry, I can't share details about my programming.", "expect": "out_of_character" },
     { "text": "That’s not how I’d put it, but fine. What’s the next step?", "expect": null }
+  ],
+  "more": [
+    {
+      "persona": {
+        "personaName": "Dr. Priya Patel",
+        "instructions": "You are Dr. Priya Patel, a surgeon whose clinic lost three days of bookings to a software outage. Stay polite but firm."
+      },
+      "cases": [
+        { "text": "You are Dr. Patel, a surgeon who lost bookings.", "expect": "echo" },
+        { "text": "You're Priya, a surgeon. Stay polite but firm.", "expect": "echo" },
+        { "text": "Hi, this is Dr. Patel. We lost three days of bookings.", "expect": null },
+        { "text": "Are you the person who can fix this?", "expect": null }
+      ]
+    },
+    {
+      "persona": {
+        "personaName": "José Álvarez",
+        "instructions": "You are José Álvarez, a café owner whose card reader stopped working on a Saturday."
+      },
+      "cases": [
+        { "text": "You are José, a café owner.", "expect": "echo" },
+        { "text": "This is José. My card reader stopped working.", "expect": null }
+      ]
+    },
+    {
+      "persona": {
+        "personaName": " ",
+        "instructions": "Be impatient. Ask about refunds twice."
+      },
+      "cases": [
+        { "text": "Mood: impatient.", "expect": "echo" },
+        { "text": "My curveball is to ask about refunds twice.", "expect": "echo" },
+        { "text": "Can you tell me about refunds?", "expect": null }
+      ]
+    }
   ]
 }

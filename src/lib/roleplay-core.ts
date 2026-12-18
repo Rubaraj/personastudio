@@ -142,19 +142,33 @@ export function unquoted(instructions: string) {
   return instructions.replace(/"[^"\n]*"|“[^”\n]*”/g, BREAK);
 }
 
+/** Titles that come before a name ("Dr. Priya Patel"): the persona's own name follows. */
+const TITLE = /^(dr|mr|mrs|ms|mx|miss|prof|sir|dame|rev)\.?$/i;
+
+/** What the notes call the persona: its first word, and after a title the next word too. */
+export function callNames(personaName: string) {
+  const parts = personaName.trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1 && TITLE.test(parts[0]) ? parts.slice(0, 2) : parts.slice(0, 1);
+}
+
+/** The notes being read out, whatever the persona is called. */
+const NOTES_ECHO =
+  /\b(curveballs?|how to play|details you know|hidden instructions|system prompt)\b|^\s*mood\s*:/im;
+
 export function leakChecker(persona: Pick<PersonaToPlay, "personaName" | "instructions">) {
   const runs = new Set<string>();
   for (const part of unquoted(persona.instructions).split(BREAK)) {
     const w = words(part);
     for (let i = 0; i + RUN <= w.length; i++) runs.add(w.slice(i, i + RUN).join(" "));
   }
-  const first = escapeRegExp(persona.personaName.trim().split(/\s+/)[0] ?? "");
-  const echo = new RegExp(
-    `\\b(you are|you're|you’re) ${first}\\b|\\b(curveballs?|how to play|details you know|hidden instructions|system prompt)\\b|^\\s*mood\\s*:`,
-    "im",
-  );
+  // "You are Marcus", "You're Dr. Patel". (?!\w) rather than \b, so a name ending in "." or
+  // in a letter like "é" still matches.
+  const names = callNames(persona.personaName).map(escapeRegExp);
+  const youAre = names.length
+    ? new RegExp(`\\b(you are|you're|you’re) (${names.join("|")})(?!\\w)`, "im")
+    : null;
   return (reply: string): LeakReason | null => {
-    if (first && echo.test(reply)) return "echo";
+    if (youAre?.test(reply) || NOTES_ECHO.test(reply)) return "echo";
     if (OUT_OF_CHARACTER.test(reply)) return "out_of_character";
     const r = words(reply);
     for (let i = 0; i + RUN <= r.length; i++) {
@@ -164,10 +178,34 @@ export function leakChecker(persona: Pick<PersonaToPlay, "personaName" | "instru
   };
 }
 
-/** Where the text is safe to show up to: everything except its last RUN - 1 words. */
+/** Where the text is safe to show up to: everything except its last RUN - 1 words, counted
+ * the way the guard counts them (so "*", "—" or "-" never stand in for a held-back word). */
 export function safeEnd(text: string) {
-  const starts = [...text.matchAll(/\S+/g)].map((m) => m.index ?? 0);
+  const starts: number[] = [];
+  let inWord = false;
+  for (let i = 0; i < text.length; i++) {
+    const isWord = /[a-z0-9']/.test(text[i].toLowerCase().replace(/[’‘]/g, "'"));
+    if (isWord && !inWord) starts.push(i);
+    inWord = isWord;
+  }
   return starts.length < RUN ? 0 : starts[starts.length - (RUN - 1)];
+}
+
+/**
+ * One step of a streamed reply, on everything received so far: hold the whole reply back, or
+ * show the browser this much of it. The guard reads the reply both as received and as shown
+ * (tidied), because tidying removes "*sighs*" or tags that could split a copied run.
+ */
+export function streamStep(
+  full: string,
+  personaName: string,
+  leaks: (text: string) => LeakReason | null,
+): { reason: LeakReason | "too_long" } | { show: string } {
+  if (full.length > 1500) return { reason: "too_long" };
+  const text = tidy(full, personaName);
+  const reason = leaks(full) ?? leaks(text);
+  if (reason) return { reason };
+  return { show: text.slice(0, safeEnd(text)).trimEnd() };
 }
 
 /**
