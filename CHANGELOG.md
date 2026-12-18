@@ -8,6 +8,21 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: The team report's filters always show what you're looking at (issue #48)
+- **What:**
+  - the filter bar is drawn again whenever its filters change through a link: Reset, "N need review", the tabs, or a skills-grid scenario;
+  - the skills grid's chosen scenario is kept when you press Apply.
+- **Why:**
+  - before, those links changed the report but left the old values in the fields. After Reset, the fields still said "Last 7 days" and pass mark 85, and the next Apply brought them back;
+  - "4 need review" showed the right attempts while the Compliance field still said "Any result";
+  - Apply on the skills grid jumped back to the default scenario.
+- **Where:** `src/components/report-filters.tsx`. The form is keyed by its filters, and the skills scenario is a hidden field.
+- **Checked in Chrome, local stack, demo admin:**
+  - from `?period=7d&pass=85`, Reset shows Last 30 days and 70;
+  - "4 need review" shows "Needs review only";
+  - on the skills grid, picking "New hire locked out on day one" then Apply keeps it;
+  - typecheck and lint pass.
+
 ### 2026-12-18: Each scoring criterion and rule needs its own name (issue #49)
 - **What:**
   - a persona can no longer have two scoring criteria with the same name, or the same compliance rule twice;

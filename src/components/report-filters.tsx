@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { ReportFilters, ReportPerson, ReportScenario } from "@/lib/report-core";
+import { filtersToQuery, type ReportFilters, type ReportPerson, type ReportScenario } from "@/lib/report-core";
 
 const control =
   "h-8 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
@@ -54,6 +54,8 @@ function Pick({
 /**
  * The report's controls: a plain GET form, so every view has its own address that can be
  * bookmarked or shared, and the CSV buttons download exactly what's shown.
+ * The fields only set their starting values, so the form is keyed by the filters: a link that
+ * changes them (Reset, "N need review", a tab) draws it again with the new values.
  */
 export function ReportFilterBar({
   filters: f,
@@ -69,8 +71,10 @@ export function ReportFilterBar({
   showPeople?: boolean;
 }) {
   return (
-    <form method="get" action={action} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+    <form key={filtersToQuery(f)} method="get" action={action} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
       <input type="hidden" name="view" value={f.view === "people" ? "" : f.view} />
+      {/* The skills grid's chosen scenario, kept when the filters change. */}
+      {f.skillsScenario ? <input type="hidden" name="skills" value={f.skillsScenario} /> : null}
       <Field label="Period">
         <select name="period" defaultValue={f.period} className={control}>
           <option value="7d">Last 7 days</option>
