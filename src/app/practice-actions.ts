@@ -30,9 +30,8 @@ export async function startPractice(formData: FormData) {
   const [membership, persona] = await Promise.all([getMembership(user), getPersona(user, personaId)]);
   if (!membership || !persona || persona.archived) redirect("/app");
 
-  const unfinished = (await listSessions(user, { personaId, employeeId: user.id, limit: 5 })).find(
-    (s) => s.status === "active" && s.mode === "text",
-  );
+  // Filtered in the database before the limit, so voice calls can't push it out of the list.
+  const [unfinished] = await listSessions(user, { personaId, employeeId: user.id, status: "active", mode: "text", limit: 1 });
   if (unfinished) redirect(`/app/practice/${unfinished.id}`);
 
   const { data: allowed, error } = await clientAs(user).rpc("use_ai_quota", { p_kind: "turn" });
@@ -69,9 +68,7 @@ export async function startVoicePractice(formData: FormData) {
   if (!membership || !persona || persona.archived) redirect("/app");
   if (!voiceConfigured()) redirect(`${back}?notice=voice_unavailable`);
 
-  const mine = (await listSessions(user, { personaId, employeeId: user.id, limit: 10 })).filter(
-    (s) => s.status === "active" && s.mode === "voice",
-  );
+  const mine = await listSessions(user, { personaId, employeeId: user.id, status: "active", mode: "voice", limit: 10 });
   // A call that never connected (the page was closed, say) is still unused: use it.
   const unused = mine.find((s) => !s.relayStartedAt);
   if (unused) redirect(`/app/practice/${unused.id}`);

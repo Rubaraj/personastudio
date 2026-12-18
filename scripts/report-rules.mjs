@@ -9,6 +9,7 @@ import {
   csvFileName,
   filtersToQuery,
   gridScenario,
+  isCalendarDate,
   missedRules,
   parseFilters,
   peopleCsv,
@@ -92,6 +93,11 @@ const data = {
   check("same query in another order", sameQuery("pass=80&period=7d", "period=7d&pass=80"));
   check("a different query", !sameQuery("pass=80&period=7d&mode=x", "period=7d&pass=80") && !sameQuery("scenario=a&scenario=b", "scenario=a%2Cb"));
   check("defaults leave an empty query", filtersToQuery(parseFilters({})) === "");
+  // Issue #56: "2026-99-99" passed the YYYY-MM-DD shape test, then matched every date.
+  check("real calendar dates only", isCalendarDate("2026-12-01") && isCalendarDate("2028-02-29")
+    && !isCalendarDate("2026-99-99") && !isCalendarDate("2026-02-30") && !isCalendarDate("2027-02-29") && !isCalendarDate(""));
+  const h = parseFilters({ period: "custom", from: "2026-99-99", to: "2026-02-30" });
+  check("an impossible custom date is ignored", h.from === null && h.to === null);
 }
 
 // -- statuses ----------------------------------------------------------------------------

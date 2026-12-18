@@ -377,6 +377,7 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
                       ) : (
                         <form action={unassign}>
                           <input type="hidden" name="id" value={a.id} />
+                          <input type="hidden" name="personaId" value={persona.id} />
                           <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
                         </form>
                       )}

@@ -390,7 +390,7 @@ export async function listComplianceReviews(
  */
 export async function listSessions(
   user: CurrentUser,
-  filter: { personaId?: string; employeeId?: string; limit?: number } = {},
+  filter: { personaId?: string; employeeId?: string; status?: "active"; mode?: "text" | "voice"; limit?: number } = {},
 ): Promise<SessionSummary[]> {
   let query = clientAs(user)
     .from("practice_sessions")
@@ -400,6 +400,8 @@ export async function listSessions(
     .limit(filter.limit ?? 200);
   if (filter.personaId) query = query.eq("persona_id", filter.personaId);
   if (filter.employeeId) query = query.eq("employee_id", filter.employeeId);
+  if (filter.status) query = query.eq("status", filter.status);
+  if (filter.mode) query = query.eq("mode", filter.mode);
   const { data, error } = await query;
   if (error) throw new Error(`Could not load practice sessions: ${error.code ?? ""} ${error.message}`);
   return (data ?? []).map((s) => {

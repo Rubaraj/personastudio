@@ -17,7 +17,7 @@ import {
   type CurrentUser,
 } from "@/lib/backend";
 import { getMembership } from "@/lib/data";
-import { NOTICES, type NoticeCode } from "@/lib/notices";
+import { NOTICES, failedChange, type NoticeCode } from "@/lib/notices";
 
 export type FormState = { error?: string; ok?: string };
 
@@ -190,10 +190,11 @@ export async function createInvite(): Promise<FormState> {
 export async function revokeInvite(formData: FormData) {
   const user = await readCurrentUser();
   if (!user) redirect("/signin");
-  await clientAs(user)
+  const { error } = await clientAs(user)
     .from("invites")
     .update({ revoked_at: new Date().toISOString() })
     .eq("id", text(formData, "id", 64));
+  if (error) redirect(`/app?notice=${failedChange(error)}`);
   refresh();
 }
 
@@ -201,6 +202,7 @@ export async function revokeInvite(formData: FormData) {
 export async function removeMember(formData: FormData) {
   const user = await readCurrentUser();
   if (!user) redirect("/signin");
-  await clientAs(user).from("members").delete().eq("user_id", text(formData, "userId", 128));
+  const { error } = await clientAs(user).from("members").delete().eq("user_id", text(formData, "userId", 128));
+  if (error) redirect(`/app?notice=${failedChange(error)}`);
   refresh();
 }
