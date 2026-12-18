@@ -13,6 +13,7 @@ import {
   parseFilters,
   peopleCsv,
   reportPeople,
+  sameQuery,
   skillsGrid,
   statusFor,
   toCsv,
@@ -86,6 +87,10 @@ const data = {
   check("bad values fall back", g.to === null && g.passMark === null && g.mode === "voice");
   check("lists split and cleaned", eq(g.scenarios, ["a", "b"]) && eq(g.people, ["x"]));
   check("query round trip", filtersToQuery(parseFilters({ period: "7d", pass: "80" })) === "period=7d&pass=80");
+  // The page only redirects when the filters differ, never for the order alone: Amplify hands
+  // the page "pass=80&period=7d", and redirecting to "period=7d&pass=80" looped forever.
+  check("same query in another order", sameQuery("pass=80&period=7d", "period=7d&pass=80"));
+  check("a different query", !sameQuery("pass=80&period=7d&mode=x", "period=7d&pass=80") && !sameQuery("scenario=a&scenario=b", "scenario=a%2Cb"));
   check("defaults leave an empty query", filtersToQuery(parseFilters({})) === "");
 }
 

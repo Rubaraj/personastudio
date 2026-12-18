@@ -17,6 +17,7 @@ import {
   passMarkLabel,
   periodLabel,
   reachedMark,
+  sameQuery,
   skillsGrid,
   type Report,
   type Status,
@@ -49,7 +50,7 @@ async function TeamReport({ searchParams }: { searchParams: PageProps<"/app/repo
   const raw = new URLSearchParams(
     Object.entries(params).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : v === undefined ? [] : [[k, v]])),
   ).toString();
-  if (raw !== canonical) redirect(canonical ? `/app/reports?${canonical}` : "/app/reports");
+  if (!sameQuery(raw, canonical)) redirect(canonical ? `/app/reports?${canonical}` : "/app/reports");
 
   const data = await loadReportData(user);
   const report = buildReport(data, filters, new Date());

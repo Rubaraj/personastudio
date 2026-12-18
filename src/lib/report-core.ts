@@ -130,6 +130,16 @@ export function parseFilters(p: Params): ReportFilters {
   };
 }
 
+/**
+ * Whether two address queries hold the same values, in any order. The hosting may hand the
+ * page its query in another order (Amplify does), so the order alone must never count as a
+ * difference: redirecting to "tidy" it would redirect to the same page forever.
+ */
+export function sameQuery(a: string, b: string) {
+  const pairs = (q: string) => [...new URLSearchParams(q)].map(([k, v]) => `${k}=${v}`).sort();
+  return JSON.stringify(pairs(a)) === JSON.stringify(pairs(b));
+}
+
 /** The address query for a set of filters (defaults left out), e.g. "period=7d&pass=80". */
 export function filtersToQuery(f: ReportFilters, changes: Partial<ReportFilters> = {}) {
   const g = { ...f, ...changes };
