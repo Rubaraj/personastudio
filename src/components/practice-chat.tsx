@@ -27,6 +27,9 @@ export function PracticeChat({
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Set at once on send (state only updates on the next render), so a fast double press or
+  // Enter can't send twice.
+  const sendingRef = useRef(false);
   const busy = streaming !== null;
   const finished = replies >= MAX_REPLIES;
 
@@ -41,7 +44,17 @@ export function PracticeChat({
 
   async function send() {
     const text = draft.trim();
-    if (!text || busy || finished) return;
+    if (!text || sendingRef.current || finished) return;
+    sendingRef.current = true;
+    try {
+      await sendTurn(text);
+    } finally {
+      sendingRef.current = false;
+      setStreaming(null);
+    }
+  }
+
+  async function sendTurn(text: string) {
     setError(null);
     setStreaming("");
     let answer: Response;
@@ -52,20 +65,18 @@ export function PracticeChat({
         body: JSON.stringify({ text }),
       });
     } catch {
-      setStreaming(null);
       setError("You seem to be offline. Check your connection and try again.");
       return;
     }
     if (!answer.ok || !answer.body) {
       const body = (await answer.json().catch(() => ({}))) as { error?: string };
-      setStreaming(null);
       setError(body.error ?? "Something went wrong. Please try again.");
       return;
     }
 
     // The message is saved: show it and clear the box, then read the reply as it arrives.
-    const nextSeq = (messages.at(-1)?.seq ?? -1) + 1;
-    setMessages((m) => [...m, { seq: nextSeq, speaker: "employee", text }]);
+    // Positions come from the messages as they are now, not as they were when this began.
+    setMessages((m) => [...m, { seq: (m.at(-1)?.seq ?? -1) + 1, speaker: "employee", text }]);
     setDraft("");
 
     const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -96,9 +107,8 @@ export function PracticeChat({
       setError("The connection dropped. Refresh the page to see where you got to.");
     }
     if (done && reply) {
-      setMessages((m) => [...m, { seq: nextSeq + 1, speaker: "persona", text: reply }]);
+      setMessages((m) => [...m, { seq: (m.at(-1)?.seq ?? -1) + 1, speaker: "persona", text: reply }]);
     }
-    setStreaming(null);
   }
 
   return (

@@ -392,6 +392,7 @@ export async function listSessions(
   let query = clientAs(user)
     .from("practice_sessions")
     .select(`${SESSION_COLUMNS}, scorecards(overall_pct), personas(title)`)
+    .neq("status", "empty") // nothing was said: not an attempt
     .order("started_at", { ascending: false })
     .limit(filter.limit ?? 200);
   if (filter.personaId) query = query.eq("persona_id", filter.personaId);

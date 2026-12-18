@@ -1,16 +1,27 @@
 import { clientAs, readCurrentUser } from "@/lib/backend";
 import { getPracticeSession, listMessages } from "@/lib/data";
 import { MAX_EMPLOYEE_CHARS, MAX_REPLIES, type TurnEvent } from "@/lib/practice";
-import { addMessage, loadPersonaForPractice, updateReplies } from "@/lib/practice-server";
+import {
+  addMessage,
+  loadPersonaForPractice,
+  releaseTurn,
+  stillActive,
+  takeTurn,
+  updateReplies,
+} from "@/lib/practice-server";
 import { streamReply } from "@/lib/roleplay";
 
 // POST /api/practice/<session id>/turn with {"text": "..."}: saves what the employee said,
 // then streams the persona's reply as newline-delimited JSON (see TurnEvent). The browser
 // sends only the employee's own words; the hidden instructions never leave the server.
+// One turn at a time per conversation: a second message while a reply is on its way (from
+// another tab, say) is refused rather than racing it.
 
 function refuse(status: number, message: string) {
   return Response.json({ error: message }, { status });
 }
+
+const WAIT = "Wait for the reply before sending another message.";
 
 export async function POST(request: Request, ctx: RouteContext<"/api/practice/[id]/turn">) {
   const user = await readCurrentUser();
@@ -32,26 +43,40 @@ export async function POST(request: Request, ctx: RouteContext<"/api/practice/[i
     return refuse(400, `Keep each message under ${MAX_EMPLOYEE_CHARS} characters.`);
   }
 
-  const history = await listMessages(user, session.id);
-  const replies = history.filter((m) => m.speaker === "persona").length;
-  if (replies >= MAX_REPLIES) {
-    return refuse(409, "That's the end of this conversation. End it to get your score.");
-  }
-
   const persona = await loadPersonaForPractice(session.personaId, session.companyId);
   if (!persona) return refuse(409, "This persona is no longer available.");
 
-  const { data: allowed, error } = await clientAs(user).rpc("use_ai_quota", { p_kind: "turn" });
-  if (error) return refuse(503, "We couldn't check today's limit. Please try again.");
-  if (!allowed) {
-    return refuse(429, "Today's practice limit is used up. End this conversation to get your score, or come back tomorrow.");
+  const turn = await takeTurn(session.id);
+  if (!turn) return refuse(409, WAIT);
+  let employeeLine;
+  let history;
+  try {
+    // Read the conversation only now that this turn is ours, so its positions are current.
+    history = await listMessages(user, session.id);
+    const replies = history.filter((m) => m.speaker === "persona").length;
+    if (replies >= MAX_REPLIES) {
+      await releaseTurn(session.id, turn);
+      return refuse(409, "That's the end of this conversation. End it to get your score.");
+    }
+    const { data: allowed, error } = await clientAs(user).rpc("use_ai_quota", { p_kind: "turn" });
+    if (error || !allowed) {
+      await releaseTurn(session.id, turn);
+      return error
+        ? refuse(503, "We couldn't check today's limit. Please try again.")
+        : refuse(429, "Today's practice limit is used up. End this conversation to get your score, or come back tomorrow.");
+    }
+    const seq = (history.at(-1)?.seq ?? -1) + 1;
+    if (!(await addMessage(session, seq, "employee", text))) {
+      await releaseTurn(session.id, turn);
+      return refuse(409, WAIT);
+    }
+    employeeLine = { seq, speaker: "employee" as const, text };
+  } catch (e) {
+    await releaseTurn(session.id, turn);
+    throw e;
   }
-
-  const seq = (history.at(-1)?.seq ?? -1) + 1;
-  if (!(await addMessage(session, seq, "employee", text))) {
-    return refuse(409, "Wait for the reply before sending another message.");
-  }
-  const employeeLine = { seq, speaker: "employee" as const, text };
+  const line = employeeLine;
+  const before = history;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -64,12 +89,21 @@ export async function POST(request: Request, ctx: RouteContext<"/api/practice/[i
         }
       };
       try {
-        const reply = await streamReply(persona, [...history, employeeLine], send);
-        await addMessage(session, seq + 1, "persona", reply);
-        send({ t: "done", replies: await updateReplies(session) });
+        const reply = await streamReply(persona, [...before, line], send);
+        // Scoring may have started (another tab) while the persona was answering: a reply
+        // after that isn't saved, so the scored transcript stays the one that was scored.
+        if (!(await stillActive(session.id))) {
+          send({ t: "error", message: "This conversation has ended, so that reply wasn't saved." });
+        } else if (!(await addMessage(session, line.seq + 1, "persona", reply))) {
+          send({ t: "error", message: "That reply couldn't be saved. Refresh the page to see the conversation." });
+        } else {
+          send({ t: "done", replies: await updateReplies(session) });
+        }
       } catch (e) {
         console.error("persona reply failed", e instanceof Error ? e.name : "unknown");
         send({ t: "error", message: "The persona didn't answer that time. Send another message to carry on, or end the conversation." });
+      } finally {
+        await releaseTurn(session.id, turn).catch(() => {});
       }
       try {
         controller.close();

@@ -1,12 +1,19 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { clientAs, readCurrentUser, serviceClient } from "@/lib/backend";
+import { clientAs, readCurrentUser } from "@/lib/backend";
 import { getMembership, getPersona, getPracticeSession, isUuid, listMessages, listSessions } from "@/lib/data";
-import { addMessage, createSession, loadPersonaForPractice, updateReplies } from "@/lib/practice-server";
+import { addMessage, createSession, loadPersonaForPractice, moveStatus, updateReplies } from "@/lib/practice-server";
 import { openingLine } from "@/lib/roleplay";
 import { scoreSession } from "@/lib/score-session";
-import { MIN_CALL_SECONDS, VOICE_BUSY_AT, liveVoiceCalls, voiceConfigured, voiceSecondsLeftToday } from "@/lib/voice";
+import {
+  MIN_CALL_SECONDS,
+  VOICE_BUSY_AT,
+  callMayBeLive,
+  liveVoiceCalls,
+  voiceConfigured,
+  voiceSecondsLeftToday,
+} from "@/lib/voice";
 
 /**
  * Starts a text practice session with a persona, and the persona's opening line. If the
@@ -68,19 +75,15 @@ export async function startVoicePractice(formData: FormData) {
   // A call that never connected (the page was closed, say) is still unused: use it.
   const unused = mine.find((s) => !s.relayStartedAt);
   if (unused) redirect(`/app/practice/${unused.id}`);
-  // One session is one call, so a call that connected and was never scored is over. If the
-  // employee said nothing, there's nothing to score: clear it away. Otherwise it stays in
-  // their attempts, where they can still get its score.
+  // One session is one call. A call still within its time may be live in another tab: leave
+  // it alone. One that is over and where the employee said nothing has nothing to score: mark
+  // it empty (its minutes still count). Otherwise it stays in their attempts, where they can
+  // still get its score.
   for (const old of mine) {
+    if (old.voiceSeconds === null && callMayBeLive(old.relayStartedAt, old.callCapSeconds)) continue;
     const messages = await listMessages(user, old.id);
     if (messages.some((m) => m.speaker === "employee")) continue;
-    await serviceClient()
-      .from("practice_sessions")
-      .delete()
-      .eq("id", old.id)
-      .eq("employee_id", user.id)
-      .eq("mode", "voice")
-      .eq("status", "active");
+    await moveStatus(old.id, ["active"], "empty");
   }
 
   // The voice model takes a limited number of calls at once, across every company.
@@ -102,8 +105,8 @@ export async function endPractice(formData: FormData) {
   const sessionId = String(formData.get("sessionId") ?? "");
   const session = await getPracticeSession(user, sessionId);
   if (!session || session.employeeId !== user.id) {
-    // A voice call where nothing was said is cleared by the server when the call ends, so the
-    // call page may arrive to find it gone: say so on the persona page.
+    // Not found (or not theirs). Sessions where nothing was said used to be deleted, so an
+    // old call page may still arrive to find one gone: say so on the persona page.
     const personaId = String(formData.get("personaId") ?? "");
     redirect(isUuid(personaId) ? `/app/personas/${personaId}?notice=practice_empty` : "/app");
   }
