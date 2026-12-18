@@ -56,8 +56,8 @@ export function ScorecardView({
       </Card>
 
       <div className="grid gap-4">
-        {card.criteria.map((c) => (
-          <Card key={c.name}>
+        {card.criteria.map((c, i) => (
+          <Card key={`${i}-${c.name}`}>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
               <CardTitle className="text-base">{c.name}</CardTitle>
               <div className="flex items-center gap-3">

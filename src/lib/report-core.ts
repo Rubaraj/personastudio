@@ -10,7 +10,15 @@ import {
 } from "./compliance.ts";
 
 export type ReportPerson = { id: string; name: string; email: string };
-export type ReportScenario = { id: string; title: string; personaName: string; archived: boolean; rubric: string[] };
+export type ReportScenario = {
+  id: string;
+  title: string;
+  personaName: string;
+  archived: boolean;
+  rubric: string[];
+  /** The persona's own pass mark (%). */
+  passMark: number;
+};
 export type ReportAssignment = { personaId: string; employeeId: string; dueOn: string | null };
 export type ReportCriterion = { name: string; score: number; evidence: string[]; feedback: string };
 export type ReportAttempt = {
@@ -34,6 +42,21 @@ export type ReportData = {
   attempts: ReportAttempt[];
 };
 
+/**
+ * The people a report covers: every employee, plus any admin who has practised or been
+ * assigned something (admins often try their own personas, and can be assigned too).
+ */
+export function reportPeople(
+  members: { user_id: string; display_name: string | null; email: string; role: string }[],
+  attempts: { employeeId: string }[],
+  assignments: { employeeId: string }[],
+): ReportPerson[] {
+  const involved = new Set([...attempts.map((a) => a.employeeId), ...assignments.map((a) => a.employeeId)]);
+  return members
+    .filter((m) => m.role === "employee" || involved.has(m.user_id))
+    .map((m) => ({ id: m.user_id, name: m.display_name || m.email || "Unnamed", email: m.email }));
+}
+
 // -- filters ---------------------------------------------------------------------------
 
 export const PERIODS = ["7d", "30d", "90d", "all", "custom"] as const;
@@ -52,15 +75,28 @@ export type ReportFilters = {
   people: string[]; // empty: all
   mode: ModeFilter;
   assignedOnly: boolean;
-  passMark: number; // 50-100
+  /** Overrides every scenario's own pass mark (50-100); null: each scenario uses its own. */
+  passMark: number | null;
   compliance: ComplianceFilter;
   view: View;
   skillsScenario: string | null;
 };
 
-export const DEFAULT_PASS_MARK = 70;
+/** The pass mark a scenario is judged by: the report's override, else its own. */
+export const markFor = (f: ReportFilters, s: ReportScenario) => f.passMark ?? s.passMark;
+
+/** The pass mark in words, for the report's subtitle. */
+export const passMarkLabel = (f: ReportFilters) =>
+  f.passMark === null ? "each scenario's pass mark" : `pass mark ${f.passMark}% for every scenario`;
 const DAY = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True for a real calendar date written YYYY-MM-DD ("2026-02-30" and "2026-99-99" aren't). */
+export function isCalendarDate(value: string | null | undefined): value is string {
+  if (!value || !DATE.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 type Params = Record<string, string | string[] | undefined>;
@@ -88,17 +124,27 @@ export function parseFilters(p: Params): ReportFilters {
   const compliance = one(p, "compliance");
   return {
     period,
-    from: from && DATE.test(from) ? from : null,
-    to: to && DATE.test(to) ? to : null,
+    from: isCalendarDate(from) ? from : null,
+    to: isCalendarDate(to) ? to : null,
     scenarios: many(p, "scenario"),
     people: many(p, "person"),
     mode: mode === "text" || mode === "voice" ? mode : "all",
     assignedOnly: one(p, "assigned") === "1",
-    passMark: Number.isFinite(pass) && pass >= 50 && pass <= 100 ? Math.round(pass) : DEFAULT_PASS_MARK,
+    passMark: one(p, "pass") && Number.isFinite(pass) && pass >= 50 && pass <= 100 ? Math.round(pass) : null,
     compliance: compliance === "fail" || compliance === "review" ? compliance : "all",
     view,
     skillsScenario: skills && ID.test(skills) ? skills : null,
   };
+}
+
+/**
+ * Whether two address queries hold the same values, in any order. The hosting may hand the
+ * page its query in another order (Amplify does), so the order alone must never count as a
+ * difference: redirecting to "tidy" it would redirect to the same page forever.
+ */
+export function sameQuery(a: string, b: string) {
+  const pairs = (q: string) => [...new URLSearchParams(q)].map(([k, v]) => `${k}=${v}`).sort();
+  return JSON.stringify(pairs(a)) === JSON.stringify(pairs(b));
 }
 
 /** The address query for a set of filters (defaults left out), e.g. "period=7d&pass=80". */
@@ -112,7 +158,7 @@ export function filtersToQuery(f: ReportFilters, changes: Partial<ReportFilters>
   if (g.people.length) q.set("person", g.people.join(","));
   if (g.mode !== "all") q.set("mode", g.mode);
   if (g.assignedOnly) q.set("assigned", "1");
-  if (g.passMark !== DEFAULT_PASS_MARK) q.set("pass", String(g.passMark));
+  if (g.passMark !== null) q.set("pass", String(g.passMark));
   if (g.compliance !== "all") q.set("compliance", g.compliance);
   if (g.view !== "people") q.set("view", g.view);
   if (g.skillsScenario) q.set("skills", g.skillsScenario);
@@ -147,13 +193,16 @@ export function periodLabel(f: ReportFilters) {
 
 // -- the report --------------------------------------------------------------------------
 
-export type Status = "not_started" | "practising" | "passed" | "passed_late" | "overdue";
+/** "closed": an assignment on an archived scenario, not passed. Employees can't open it any
+ * more, so it isn't open work: it counts as neither assigned nor overdue. */
+export type Status = "not_started" | "practising" | "passed" | "passed_late" | "overdue" | "closed";
 export const STATUS_LABEL: Record<Status, string> = {
   not_started: "Not started",
   practising: "Practising",
   passed: "Passed",
   passed_late: "Passed late",
   overdue: "Overdue",
+  closed: "Closed (archived)",
 };
 
 /** One person and one scenario: their assignment (if any) and how they've done. */
@@ -315,7 +364,9 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
       const inPeriod = periodByPair.get(k) ?? [];
       if (!a && (filters.assignedOnly || inPeriod.length === 0)) continue;
       const all = allByPair.get(k) ?? [];
-      const { status, firstPassedOn } = statusFor(all, a?.dueOn ?? null, filters.passMark, now);
+      const judged = statusFor(all, a?.dueOn ?? null, markFor(filters, scenario), now);
+      const passedYet = judged.status === "passed" || judged.status === "passed_late";
+      const { status, firstPassedOn } = a && scenario.archived && !passedYet ? { ...judged, status: "closed" as const } : judged;
       const pcts = inPeriod.map((x) => x.overallPct);
       pairs.push({
         person,
@@ -337,11 +388,13 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
   }
 
   const passedStatus = (s: Status) => s === "passed" || s === "passed_late";
+  // Assignments that still count: not closed by archiving the scenario.
+  const counts = (p: Pair) => p.assigned && p.status !== "closed";
 
   const people: PersonRow[] = peopleIn.map((person) => {
     const mine = attempts.filter((a) => a.employeeId === person.id);
     const ever = data.attempts.filter((a) => a.employeeId === person.id && scenarioIds.has(a.personaId)).sort(byStart);
-    const assignedPairs = pairs.filter((p) => p.person.id === person.id && p.assigned);
+    const assignedPairs = pairs.filter((p) => p.person.id === person.id && counts(p));
     const pcts = [...mine].reverse().map((a) => a.overallPct);
     const compliance = complianceCounts(mine);
     return {
@@ -371,14 +424,14 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
   const scenarios: ScenarioRow[] = scenariosIn.map((scenario) => {
     const mine = pairs.filter((p) => p.scenario.id === scenario.id);
     const tried = mine.filter((p) => p.attempts > 0);
-    const reached = tried.filter((p) => (p.bestPct ?? 0) >= filters.passMark).length;
+    const reached = tried.filter((p) => (p.bestPct ?? 0) >= markFor(filters, scenario)).length;
     const theirs = attempts.filter((a) => a.personaId === scenario.id);
     const all = theirs.map((a) => a.overallPct);
     const compliance = complianceCounts(theirs);
     return {
       scenario,
-      assigned: mine.filter((p) => p.assigned).length,
-      assignedPassed: mine.filter((p) => p.assigned && passedStatus(p.status)).length,
+      assigned: mine.filter(counts).length,
+      assignedPassed: mine.filter((p) => counts(p) && passedStatus(p.status)).length,
       attempted: tried.length,
       reachedPassMark: reached,
       passRate: tried.length ? Math.round((reached / tried.length) * 100) : null,
@@ -392,7 +445,7 @@ export function buildReport(data: ReportData, filters: ReportFilters, now: Date)
   });
   scenarios.sort((a, b) => b.sessions - a.sessions || a.scenario.title.localeCompare(b.scenario.title));
 
-  const assignedPairs = pairs.filter((p) => p.assigned);
+  const assignedPairs = pairs.filter(counts);
   const tiles: Tiles = {
     teamSize: peopleIn.length,
     practised: new Set(attempts.map((a) => a.employeeId)).size,
@@ -420,7 +473,7 @@ export type SkillsGrid = {
 export function skillsGrid(report: Report, scenario: ReportScenario): SkillsGrid {
   const attempts = report.attempts.filter((a) => a.personaId === scenario.id);
   // The current rubric first, then any older skill names still found in scorecards.
-  const skills = [...scenario.rubric];
+  const skills = [...new Set(scenario.rubric)];
   for (const a of attempts) for (const c of a.criteria) if (!skills.includes(c.name)) skills.push(c.name);
   const people = report.people.map((r) => r.person).filter((p) => attempts.some((a) => a.employeeId === p.id));
   const rows = people.map((person) => {
@@ -495,7 +548,7 @@ export function csvCell(v: Cell): string {
   if (v === null || v === undefined) return "";
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
   let s = v;
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/^[=+\-@\t\r\n]/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -525,15 +578,21 @@ export function peopleCsv(report: Report): string {
       STATUS_LABEL[p.status], p.attempts, p.firstPct, p.bestPct, p.latestPct, p.averagePct,
       day(p.firstPassedOn), day(p.lastPractised), p.voiceMinutes,
       ...(p.compliance.checked ? [p.compliance.passed, p.compliance.failed, p.compliance.review] : [null, null, null]),
-      f.passMark, periodLabel(f),
+      markFor(f, p.scenario), periodLabel(f),
     ]);
   }
   // People with nothing assigned and no practice still appear, so the file shows the whole team.
   for (const r of report.people) {
     if (report.pairs.some((p) => p.person.id === r.person.id)) continue;
-    rows.push([r.person.name, r.person.email, "", "No", "", "No practice", 0, null, null, null, null, "", day(r.lastPractised), 0, null, null, null, f.passMark, periodLabel(f)]);
+    rows.push([r.person.name, r.person.email, "", "No", "", "No practice", 0, null, null, null, null, "", day(r.lastPractised), 0, null, null, null, f.passMark ?? "", periodLabel(f)]);
   }
   return toCsv(rows);
+}
+
+/** Whether an attempt reached its scenario's pass mark (or the report's override). */
+export function reachedMark(f: ReportFilters, scenario: ReportScenario | undefined, a: ReportAttempt) {
+  const mark = scenario ? markFor(f, scenario) : f.passMark;
+  return mark !== null && a.overallPct >= mark;
 }
 
 export function attemptsCsv(report: Report, origin: string): string {
@@ -555,7 +614,7 @@ export function attemptsCsv(report: Report, origin: string): string {
         : a.endedAt ? round1((Date.parse(a.endedAt) - Date.parse(a.startedAt)) / 60_000) : null;
     const base: Cell[] = [
       stamp(a.startedAt), person?.name ?? "Former member", person?.email ?? "", scenario?.title ?? "",
-      a.mode === "voice" ? "Voice" : "Text", mins, a.overallPct, a.overallPct >= report.filters.passMark ? "Yes" : "No",
+      a.mode === "voice" ? "Voice" : "Text", mins, a.overallPct, reachedMark(report.filters, scenario, a) ? "Yes" : "No",
     ];
     const link = `${origin}/app/practice/${a.sessionId}`;
     const status = attemptCompliance(a);

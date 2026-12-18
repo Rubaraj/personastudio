@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { signOut, revokeInvite, removeMember } from "@/app/actions";
+import { signOut, revokeInvite } from "@/app/actions";
 import { CreateCompanyForm, NewInviteButton } from "@/components/auth-forms";
 import { CopyLinkButton } from "@/components/copy-button";
 import { SiteHeader } from "@/components/site-header";
@@ -20,11 +20,12 @@ import {
   type Membership,
   type PersonaSummary,
 } from "@/lib/data";
-import { DIFFICULTY_LABEL, formatDue } from "@/lib/personas";
+import { DIFFICULTY_LABEL, assignmentStatusText } from "@/lib/personas";
 import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
 import { formatWhen } from "@/lib/practice";
 import { PendingButton } from "@/components/pending-button";
+import { RemoveMemberButton } from "@/components/remove-member";
 import { SessionBadge } from "@/components/session-badge";
 import { buildReport, parseFilters } from "@/lib/report-core";
 import { loadReportData } from "@/lib/reports";
@@ -124,7 +125,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
           <div className="grid gap-1.5">
             <CardTitle>Team report</CardTitle>
             <CardDescription>
-              Last 30 days. Filter by period, scenario and person, set your pass mark, and download CSV.
+              Last 30 days. Filter by period, scenario and person, and download CSV.
             </CardDescription>
           </div>
           <Button nativeButton={false} variant="outline" render={<Link href="/app/reports" />}>Open report</Button>
@@ -165,10 +166,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                       {m.role === "admin" ? "Admin" : "Employee"}
                     </Badge>
                     {m.role === "employee" && !m.locked ? (
-                      <form action={removeMember}>
-                        <input type="hidden" name="userId" value={m.userId} />
-                        <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
-                      </form>
+                      <RemoveMemberButton userId={m.userId} name={m.displayName || m.email} />
                     ) : null}
                   </div>
                 </li>
@@ -181,12 +179,13 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
           <CardHeader>
             <CardTitle>Invite your team</CardTitle>
             <CardDescription>
-              Share a link. Anyone who opens it can join {membership.companyName} as an employee.
-              Links last 30 days, and you can turn one off at any time.
+              {membership.isDemo
+                ? "In the shared demo, the invite link is kept for you. Create your own company to make and turn off links."
+                : `Share a link. Anyone who opens it can join ${membership.companyName} as an employee. Links last 30 days, and you can turn one off at any time.`}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <NewInviteButton />
+            {membership.isDemo ? null : <NewInviteButton />}
             {invites.length === 0 ? (
               <p className="text-sm text-muted-foreground">No active invite links.</p>
             ) : (
@@ -201,10 +200,12 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <CopyLinkButton path={`/join/${i.token}`} />
-                      <form action={revokeInvite}>
-                        <input type="hidden" name="id" value={i.id} />
-                        <PendingButton variant="ghost" size="xs" idle="Turn off" busy="Turning off…" />
-                      </form>
+                      {membership.isDemo ? null : (
+                        <form action={revokeInvite}>
+                          <input type="hidden" name="id" value={i.id} />
+                          <PendingButton variant="ghost" size="xs" idle="Turn off" busy="Turning off…" />
+                        </form>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -308,9 +309,7 @@ async function EmployeeHome({ user, membership }: { user: CurrentUser; membershi
               personas={open.map((a) => a.persona!)}
               detail={(p) => {
                 const a = open.find((x) => x.personaId === p.id);
-                const top = best.get(p.id);
-                const status = a?.completedAt ? "Completed" : a?.dueOn ? `Due ${formatDue(a.dueOn)}` : "No due date";
-                return top === undefined ? status : `${status} · Best ${top}%`;
+                return a ? assignmentStatusText(a, best.get(p.id)) : "";
               }}
             />
           )}

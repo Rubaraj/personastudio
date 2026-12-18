@@ -11,9 +11,19 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import pytest  # noqa: E402
+
 import app  # noqa: E402
 from app import Call, handover_due  # noqa: E402
-from test_stream_renewal import CLAIM, FakeStream, FakeWs  # noqa: E402
+from test_stream_renewal import CLAIM, FakeStream, FakeWs, reset_fakes  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def fresh_fakes():
+    """FakeStream's settings are shared with other test files: every test here starts clean."""
+    reset_fakes()
+    yield
+    reset_fakes()
 
 
 class Browser(FakeWs):
@@ -64,12 +74,15 @@ def due_now(monkeypatch, after=0.1):
     monkeypatch.setattr(app, "LEG_END", 600)
 
 
-async def until(check, seconds=3.0):
-    for _ in range(int(seconds / 0.02)):
+async def until(check, seconds=15.0):
+    """Waits for check() to hold. It returns as soon as it does, so the generous limit only
+    matters on a slow machine (a busy CI runner once needed more than 3 seconds)."""
+    deadline = asyncio.get_running_loop().time() + seconds
+    while asyncio.get_running_loop().time() < deadline:
         if check():
             return True
         await asyncio.sleep(0.02)
-    return False
+    return check()
 
 
 def test_handover_due():
@@ -95,7 +108,7 @@ def test_a_long_call_hands_over_after_saving_every_line(monkeypatch):
             {"sessionId": "s1", "speaker": "persona", "text": "Yes, I need a refund."},
         ]
         browser.say({"type": "handover-done"})
-        await asyncio.wait_for(run, 3)
+        await asyncio.wait_for(run, 10)
         assert call.handed_over and call.end_reason == "handover"
         assert "ended" not in browser.events()  # the call goes on in the new leg
         assert not [kind for kind, _ in log if kind == "end"]  # not reported, not scored
@@ -115,7 +128,7 @@ def test_handover_waits_for_a_quiet_moment(monkeypatch):
         call.awaiting_reply = False
         assert await until(lambda: "handover" in browser.events())
         browser.say({"type": "end"})
-        await asyncio.wait_for(run, 3)
+        await asyncio.wait_for(run, 10)
 
     asyncio.run(scenario())
 
@@ -128,7 +141,7 @@ def test_handover_done_is_ignored_unless_asked():
         await until(lambda: call.sonic is not None)
         browser.say({"type": "handover-done"})  # not asked: a hang-up still ends and scores
         browser.say({"type": "end"})
-        await asyncio.wait_for(run, 3)
+        await asyncio.wait_for(run, 10)
         assert not call.handed_over and call.end_reason == "hangup"
         assert [kind for kind, _ in log if kind == "end"] == ["end"]
 
@@ -137,6 +150,7 @@ def test_handover_done_is_ignored_unless_asked():
 
 def test_a_failed_handover_is_tried_again_later(monkeypatch):
     due_now(monkeypatch)
+    monkeypatch.setattr(app, "HANDOVER_RETRY_AFTER", 1.5)
 
     async def scenario():
         call, browser = make_call([])
@@ -145,10 +159,11 @@ def test_a_failed_handover_is_tried_again_later(monkeypatch):
         browser.say({"type": "handover-failed"})
         assert await until(lambda: call.handover_failed_at > 0 and not call.handover_asked_at)
         await asyncio.sleep(0.5)
-        assert browser.events().count("handover") == 1  # it waits a minute before asking again
+        assert browser.events().count("handover") == 1  # it waits before asking again
         assert not call.closed.is_set()  # the call carries on in this leg meanwhile
+        assert await until(lambda: browser.events().count("handover") == 2)  # then asks again
         browser.say({"type": "end"})
-        await asyncio.wait_for(run, 3)
+        await asyncio.wait_for(run, 10)
 
     asyncio.run(scenario())
 
@@ -165,7 +180,7 @@ def test_an_app_that_cant_hand_over_is_never_asked(monkeypatch):
         await asyncio.sleep(0.6)
         assert "handover" not in browser.events()
         browser.say({"type": "end"})
-        await asyncio.wait_for(run, 3)
+        await asyncio.wait_for(run, 10)
 
     asyncio.run(scenario())
 
@@ -176,7 +191,7 @@ def test_a_leg_that_runs_out_ends_and_scores_the_call(monkeypatch):
     async def scenario():
         log: list = []
         call, browser = make_call(log)
-        await asyncio.wait_for(call.run(), 3)
+        await asyncio.wait_for(call.run(), 10)
         assert call.end_reason == "error"
         assert "ended" in browser.events()
         assert [kind for kind, _ in log if kind == "end"] == ["end"]
@@ -196,7 +211,7 @@ def test_a_later_leg_reports_the_whole_call_and_skips_the_opening():
         assert ("ASSISTANT", "Hi, it's Emily.") in call.sonic.history
         assert call.sonic.texts == []
         browser.say({"type": "end"})
-        await asyncio.wait_for(run, 3)
+        await asyncio.wait_for(run, 10)
         end = [body for kind, body in log if kind == "end"][0]
         assert 1500 <= end["seconds"] <= 1502
 

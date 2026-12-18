@@ -83,6 +83,8 @@ export type PersonaDraft = {
   voice: Voice;
   /** The longest a voice call with this persona may run, in whole minutes. */
   callMinutes: number;
+  /** The overall score (%) that passes: it completes an assignment, and the team report uses it. */
+  passMark: number;
 };
 
 /** Call lengths an admin may choose: any whole number of minutes in this range. */
@@ -90,9 +92,38 @@ export const CALL_MINUTES = { min: 1, max: 600, default: 10 } as const;
 
 /** A call length from untrusted input, rounded and kept in range. */
 export function toCallMinutes(value: unknown): number {
-  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : NaN;
+  // A blank field means "the default", not 0 (which Number("") would give, then clamped to 1).
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value.trim()) : NaN;
   if (!Number.isFinite(n)) return CALL_MINUTES.default;
   return Math.min(CALL_MINUTES.max, Math.max(CALL_MINUTES.min, Math.round(n)));
+}
+
+/** Pass marks an admin may choose: whole percentages in this range. */
+export const PASS_MARK = { min: 50, max: 100, default: 70 } as const;
+
+/** A pass mark from untrusted input, rounded and kept in range. Blank means the default. */
+export function toPassMark(value: unknown): number {
+  const raw = typeof value === "string" ? value.trim() : value;
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw !== "" ? Number(raw) : NaN;
+  if (!Number.isFinite(n)) return PASS_MARK.default;
+  return Math.min(PASS_MARK.max, Math.max(PASS_MARK.min, Math.round(n)));
+}
+
+/**
+ * How an assignment stands, in words: "Passed", "Practised, best 40% · Overdue",
+ * "Due Jan 15, 2027"... `best` is the person's best score on the persona so far.
+ * An assignment is passed by an attempt at or above the persona's pass mark.
+ */
+export function assignmentStatusText(
+  a: { completedAt: string | null; dueOn: string | null },
+  best: number | null | undefined,
+  now = new Date(),
+): string {
+  if (a.completedAt) return best != null ? `Passed · best ${best}%` : "Passed";
+  const overdue = a.dueOn !== null && now.getTime() >= Date.parse(`${a.dueOn}T00:00:00Z`) + 86_400_000;
+  const due = a.dueOn ? (overdue ? "Overdue" : `Due ${formatDue(a.dueOn)}`) : null;
+  const practised = best != null ? `Practised, best ${best}%` : null;
+  return [practised, due].filter(Boolean).join(" · ") || "No due date";
 }
 
 export const EMPTY_DRAFT: PersonaDraft = {
@@ -106,6 +137,7 @@ export const EMPTY_DRAFT: PersonaDraft = {
   instructions: "",
   voice: "tiffany",
   callMinutes: CALL_MINUTES.default,
+  passMark: PASS_MARK.default,
 };
 
 function clean(value: unknown, max: number) {
@@ -139,6 +171,38 @@ export function toDraft(input: unknown): PersonaDraft {
     instructions: clean(o.instructions, LIMITS.instructions),
     voice: isVoice(o.voice) ? o.voice : "tiffany",
     callMinutes: toCallMinutes(o.callMinutes),
+    passMark: toPassMark(o.passMark),
+  };
+}
+
+/**
+ * Two names that count as the same: case, and spacing, don't matter ("Empathy" and
+ * " empathy "). The database refuses the same pairs (migration ..._unique_criteria_and_rules).
+ */
+export function sameNameKey(text: string) {
+  return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/** For each item, the index of an earlier one with the same name, or -1. */
+export function earlierTwin(names: string[]): number[] {
+  const seen = new Map<string, number>();
+  return names.map((name, i) => {
+    const key = sameNameKey(name);
+    if (!key) return -1;
+    const first = seen.get(key);
+    if (first === undefined) seen.set(key, i);
+    return first ?? -1;
+  });
+}
+
+/** A draft with later repeats of a criterion name or a rule's text dropped (for AI drafts). */
+export function withoutRepeats(d: PersonaDraft): PersonaDraft {
+  const rubricTwins = earlierTwin(d.rubric.map((c) => c.name));
+  const ruleTwins = earlierTwin(d.compliance.map((r) => r.text));
+  return {
+    ...d,
+    rubric: d.rubric.filter((_, i) => rubricTwins[i] === -1),
+    compliance: d.compliance.filter((_, i) => ruleTwins[i] === -1),
   };
 }
 
@@ -150,6 +214,11 @@ export function draftProblem(d: PersonaDraft): string | null {
   if (!d.briefing) return "Write the briefing your team reads before practising.";
   if (!d.instructions) return "Write the hidden instructions for how the AI plays this persona.";
   if (d.rubric.length === 0) return "Add at least one scoring criterion with a name.";
+  // Each criterion gets its own score, and each rule its own Pass or Fail, matched by name.
+  const twin = earlierTwin(d.rubric.map((c) => c.name)).findIndex((t) => t !== -1);
+  if (twin !== -1) return `Two scoring criteria are called “${d.rubric[twin].name}”. Give each one its own name.`;
+  const ruleTwin = earlierTwin(d.compliance.map((r) => r.text)).findIndex((t) => t !== -1);
+  if (ruleTwin !== -1) return `The rule “${d.compliance[ruleTwin].text}” is listed twice. Remove one.`;
   return null;
 }
 

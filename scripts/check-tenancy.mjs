@@ -240,10 +240,46 @@ try {
   expect("save_persona refuses more than 6 compliance rules", Boolean(tooMany.error));
   const badKind = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [rule("Say hello", "maybe")] });
   expect("save_persona refuses a rule of an unknown kind", Boolean(badKind.error));
+  // Issue #52: a list or an object in place of plain text got past the old check.
+  const oddShapes = [
+    [{ kind: {}, text: "Object kind" }],
+    [{ kind: ["must_say", "bogus"], text: "List kind" }],
+    [{ kind: "must_say", text: "List tip", tip: ["a", "b"] }],
+    [{ kind: "must_say", text: ["List text"] }],
+  ];
+  const oddSaves = await Promise.all(oddShapes.map((p_compliance) => a.client.rpc("save_persona", { ...rulesArgs, p_compliance })));
+  expect("save_persona refuses a rule whose kind, text or tip isn't plain text",
+    oddSaves.every((r) => r.error?.code === "23514"), oddSaves.map((r) => r.error?.code ?? "saved").join(","));
   const { data: rulesPersona, error: er } = await a.client.rpc("save_persona", {
     ...rulesArgs, p_compliance: [rule("Tell the customer the call is recorded")],
   });
   expect("Admin A can save a persona with compliance rules", !er && Boolean(rulesPersona), er?.message);
+  // Issue #50: each persona's own pass mark, 50-100%, set by admins only.
+  const lowMark = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 40 });
+  expect("save_persona refuses a pass mark below 50%", Boolean(lowMark.error), lowMark.error?.message);
+  const { data: markPersona, error: em } = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 85 });
+  const markRead = (await c.client.from("personas").select("pass_mark").eq("id", markPersona)).data ?? [];
+  expect("Admin A can set a pass mark, and employee C can read it", !em && markRead[0]?.pass_mark === 85, em?.message);
+  const cSetMark = await c.client.from("personas").update({ pass_mark: 50 }).eq("id", markPersona).select("id");
+  expect("Employee C can't change the pass mark", Boolean(cSetMark.error) || (cSetMark.data ?? []).length === 0);
+  const keepMark = await a.client.rpc("save_persona", { ...rulesArgs, p_id: markPersona, p_compliance: [] });
+  const kept = (await a.client.from("personas").select("pass_mark").eq("id", markPersona)).data ?? [];
+  expect("The older save_persona keeps the stored pass mark", !keepMark.error && kept[0]?.pass_mark === 85, keepMark.error?.message);
+  await a.client.from("personas").delete().eq("id", markPersona); // later checks count A's personas
+
+  // Issue #49: scores and verdicts are matched by name, so each needs its own.
+  const twinCriteria = await a.client.rpc("save_persona", {
+    ...rulesArgs, p_rubric: [{ name: "Empathy", description: "" }, { name: " empathy ", description: "" }],
+  });
+  expect("save_persona refuses two criteria with the same name", twinCriteria.error?.code === "23514", twinCriteria.error?.message);
+  const twinRules = await a.client.rpc("save_persona", {
+    ...rulesArgs, p_compliance: [rule("Say the call is recorded"), rule("say the call  is recorded", "must_not_say")],
+  });
+  expect("save_persona refuses the same rule twice", twinRules.error?.code === "23514", twinRules.error?.message);
+  const twinUpdate = await a.client.from("personas")
+    .update({ rubric: [{ name: "Tone", description: "" }, { name: "TONE", description: "" }] })
+    .eq("id", rulesPersona).select("id");
+  expect("Admin A can't write repeated criteria directly either", Boolean(twinUpdate.error) || (twinUpdate.data ?? []).length === 0);
   const cRules = (await c.client.from("personas").select("compliance").eq("id", rulesPersona)).data ?? [];
   expect("Employee C can read the rules (they're on the briefing)", cRules[0]?.compliance?.length === 1);
   const cSetRules = await c.client.from("personas").update({ compliance: [] }).eq("id", rulesPersona).select("id");
@@ -263,8 +299,17 @@ try {
   expect("Admin A can't sign a correction as someone else", Boolean(aSpoof.error));
   const aBlank = await correct(a.client, a.id, { reason: "   " });
   expect("A correction needs a reason", Boolean(aBlank.error));
+  const aMissingRule = await correct(a.client, a.id, { rule_index: 3 });
+  expect("Admin A can't correct a rule the scorecard doesn't have", Boolean(aMissingRule.error) || (aMissingRule.data ?? []).length === 0);
   const aCorrect = await correct(a.client, a.id);
   expect("Admin A can correct a verdict, with a reason", !aCorrect.error && (aCorrect.data ?? []).length === 1, aCorrect.error?.message);
+  const aBackdate = await a.client.from("compliance_reviews").update({ reviewed_at: "2020-01-01T00:00:00Z" })
+    .eq("session_id", sessionC.id).select("session_id");
+  await a.client.from("compliance_reviews").update({ reason: "Said it, clearly" }).eq("session_id", sessionC.id);
+  const stamp = (await service.from("compliance_reviews").select("reviewed_at").eq("session_id", sessionC.id).single()).data;
+  expect("A correction's time is the server's: it can't be back-dated",
+    Boolean(aBackdate.error) && Math.abs(Date.now() - new Date(stamp?.reviewed_at ?? 0).getTime()) < 5 * 60_000,
+    stamp?.reviewed_at);
   const seen = async (client) => ((await client.from("compliance_reviews").select("reason").eq("session_id", sessionC.id)).data ?? []).length;
   expect("C sees the correction on their own session; D and B don't",
     (await seen(c.client)) === 1 && (await seen(d.client)) === 0 && (await seen(b.client)) === 0);
@@ -341,6 +386,21 @@ try {
   await service.from("practice_sessions").update({ status: "scored", voice_seconds: 125 }).eq("id", call.id);
   const afterCall = await budgetLeft();
   expect("An ended call uses only its real length", afterCall === 3475, String(afterCall));
+  // Issue #52: two calls starting at the same moment can't both use the last minutes.
+  await service.from("practice_sessions").update({ voice_seconds: 3600 - 400 }).eq("id", call.id);
+  const waiting = (await service.from("practice_sessions").insert([0, 1].map(() => ({
+    company_id: companyA, persona_id: personaA, employee_id: c.id, mode: "voice",
+  }))).select("id")).data ?? [];
+  const start = (client, id) => client.rpc("start_voice_call", { p_session: id, p_limit: 600, p_min_seconds: 60 });
+  const cStart = await start(c.client, waiting[0]?.id);
+  expect("Only the server can start a voice call's clock", Boolean(cStart.error));
+  const starts = await Promise.all(waiting.map((w) => start(service, w.id)));
+  const caps = starts.map((r) => r.data).sort((x, y) => (y ?? 0) - (x ?? 0));
+  expect("Two calls starting together share the last 400 seconds, not both get them",
+    starts.every((r) => !r.error) && caps[0] === 400 && caps[1] === 0, JSON.stringify(starts.map((r) => r.error?.message ?? r.data)));
+  const again = await start(service, waiting.find((_, i) => starts[i].data === 400)?.id);
+  expect("A call's clock starts only once", !again.error && again.data === null, JSON.stringify(again.error ?? again.data));
+  await service.from("practice_sessions").delete().in("id", waiting.map((w) => w.id));
   await service.from("practice_sessions").update({ voice_seconds: 3600 }).eq("id", call.id);
   expect("Once the minutes are used up, none are left", (await budgetLeft()) === 0);
   const cCap = await c.client.from("practice_sessions").update({ call_cap_seconds: 36000, voice_seconds: 0 }).eq("id", call.id).select("id");
@@ -399,6 +459,22 @@ try {
   expect("Users and visitors can't rebuild the demo team", Boolean(aTeam.error) && Boolean(anonTeam.error));
   const aRegister = await a.client.rpc("register_demo_people", { p_admin: a.id, p_employee: c.id });
   expect("Users can't register themselves as the demo people", Boolean(aRegister.error));
+
+  // The demo company's name and invite links (issue #47): A's company plays the demo for a moment.
+  const { data: aInvite } = await a.client.from("invites").insert({ company_id: companyA }).select("id").single();
+  const aRename = await a.client.from("companies").update({ name: "Renamed by its admin" }).eq("id", companyA).select("id");
+  expect("Admin can rename their own company", !aRename.error && (aRename.data ?? []).length === 1);
+  await service.from("companies").update({ is_demo: true }).eq("id", companyA);
+  const demoRename = await a.client.from("companies").update({ name: "Vandalised demo" }).eq("id", companyA).select("id");
+  expect("Demo admin can't rename the demo company", Boolean(demoRename.error) || (demoRename.data ?? []).length === 0);
+  const demoInvite = await a.client.from("invites").insert({ company_id: companyA }).select("id");
+  expect("Demo admin can't make new invite links in the demo", Boolean(demoInvite.error));
+  const demoRevoke = await a.client.from("invites")
+    .update({ revoked_at: new Date().toISOString() }).eq("id", aInvite?.id ?? "").select("id");
+  expect("Demo admin can't turn off the demo's invite link", Boolean(demoRevoke.error) || (demoRevoke.data ?? []).length === 0);
+  await service.from("companies").update({ is_demo: false }).eq("id", companyA);
+  const nameAfter = await service.from("companies").select("name").eq("id", companyA).single();
+  expect("The demo company kept its name", nameAfter.data?.name === "Renamed by its admin");
   await service.from("members").update({ protected: false }).eq("user_id", c.id);
 
   // --- Pricing plans: everyone can read the active ones; only the server can change them.

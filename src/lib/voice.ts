@@ -5,6 +5,7 @@ import { Sha256 } from "@aws-crypto/sha256-js";
 import { defaultProvider } from "@aws-sdk/credential-provider-node";
 import { SignatureV4 } from "@smithy/signature-v4";
 import { serviceClient } from "@/lib/backend";
+import { MIN_CALL_SECONDS, OLD_RELAY_MAX_SECONDS } from "@/lib/practice";
 import { hasSecretHeader } from "@/lib/secret-header";
 
 // Voice calls. The browser never talks to the voice model directly: it opens a WebSocket to
@@ -19,7 +20,7 @@ import { hasSecretHeader } from "@/lib/secret-header";
  * claims the call (`maxCallSeconds`), and one that doesn't is kept to 7 minutes. The relay
  * asks the persona to wrap up 30 seconds before the end.
  */
-export const OLD_RELAY_MAX_SECONDS = 420;
+export { MIN_CALL_SECONDS, OLD_RELAY_MAX_SECONDS };
 /** The most any call may last: 10 hours, the most a persona allows. */
 const RELAY_MAX_SECONDS_LIMIT = 36000;
 
@@ -45,8 +46,6 @@ export const HANDOVER_GAP_SECONDS = 120; // the least time between two legs star
 export function maxCallLegs(capSeconds: number) {
   return Math.ceil(capSeconds / 600) + 2; // a relay hands over at most every 10 minutes
 }
-/** A call needs at least this much of today's voice minutes left to start. */
-export const MIN_CALL_SECONDS = 60;
 /**
  * How long the employee must pause before the persona replies (Nova 2 Sonic's turn detection:
  * HIGH 1.5 s, MEDIUM 1.75 s, LOW 2 s). An easy persona waits patiently; a hard one jumps in.
@@ -139,6 +138,16 @@ export async function voiceLink(sessionId: string, leg = 1) {
 }
 
 /**
+ * Could this call still be going on? A call ends at its limit; allow 2 minutes for the goodbye
+ * and the relay's report. A call that never connected isn't live here (see liveVoiceCalls).
+ */
+export function callMayBeLive(relayStartedAt: string | null, callCapSeconds: number | null, now = Date.now()) {
+  if (!relayStartedAt) return false;
+  const ends = new Date(relayStartedAt).getTime() + ((callCapSeconds ?? OLD_RELAY_MAX_SECONDS) + 120) * 1000;
+  return ends > now;
+}
+
+/**
  * Voice calls happening now, across all companies: connected and still within their limit
  * (plus 2 minutes' grace), or started in the last 2 minutes and still connecting.
  */
@@ -162,10 +171,7 @@ export async function liveVoiceCalls() {
       .gt("started_at", new Date(now - 2 * 60_000).toISOString()),
   ]);
   if (connected.error || connecting.error) throw new Error("Could not count live calls");
-  const live = (connected.data ?? []).filter((c) => {
-    const ends = new Date(c.relay_started_at ?? 0).getTime() + ((c.call_cap_seconds ?? OLD_RELAY_MAX_SECONDS) + 120) * 1000;
-    return ends > now;
-  }).length;
+  const live = (connected.data ?? []).filter((c) => callMayBeLive(c.relay_started_at, c.call_cap_seconds, now)).length;
   return live + (connecting.count ?? 0);
 }
 

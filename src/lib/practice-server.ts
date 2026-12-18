@@ -7,6 +7,7 @@ import {
   isVoice,
   toCallMinutes,
   toDraft,
+  toPassMark,
   toRules,
   type ComplianceRule,
   type Criterion,
@@ -24,6 +25,8 @@ export type PersonaForPractice = {
   voice: Voice;
   difficulty: Difficulty;
   callMinutes: number;
+  /** The overall score (%) that completes an assignment. */
+  passMark: number;
   personaName: string;
   personaRole: string;
   briefing: string;
@@ -42,7 +45,7 @@ export async function loadPersonaForPractice(
   const [persona, secret] = await Promise.all([
     db
       .from("personas")
-      .select("title, persona_name, persona_role, briefing, rubric, compliance, voice, difficulty, call_minutes")
+      .select("title, persona_name, persona_role, briefing, rubric, compliance, voice, difficulty, call_minutes, pass_mark")
       .eq("id", personaId)
       .eq("company_id", companyId)
       .maybeSingle(),
@@ -60,6 +63,7 @@ export async function loadPersonaForPractice(
     voice: isVoice(persona.data.voice) ? persona.data.voice : "tiffany",
     difficulty: DIFFICULTIES.includes(persona.data.difficulty as Difficulty) ? (persona.data.difficulty as Difficulty) : "medium",
     callMinutes: toCallMinutes(persona.data.call_minutes),
+    passMark: toPassMark(persona.data.pass_mark),
     personaName: persona.data.persona_name,
     personaRole: persona.data.persona_role,
     briefing: persona.data.briefing,
@@ -117,26 +121,68 @@ export async function updateReplies(session: PracticeSession) {
 }
 
 /**
- * Changes a session's status, only if it is in one of the `from` states (and, with
- * `endedBefore`, only if it ended before then). True if it changed. Two requests racing
- * for the same change can't both win, so a double-clicked End scores once.
+ * Changes a session's status, only if it is in one of the `from` states. True if it changed.
+ * Two requests racing for the same change can't both win, so a double-clicked End scores once.
+ * `set` writes more columns with it. For the scoring lock: `scoringStartedBefore` only takes
+ * a lock older than then, and `scoringStartedAt` only acts while the lock is still that one.
  */
 export async function moveStatus(
   sessionId: string,
   from: PracticeSession["status"][],
   to: PracticeSession["status"],
-  extra: { ended_at?: string } = {},
-  endedBefore?: string,
+  opts: {
+    set?: { ended_at?: string; scoring_started_at?: string };
+    scoringStartedBefore?: string;
+    scoringStartedAt?: string;
+  } = {},
 ) {
   let query = serviceClient()
     .from("practice_sessions")
-    .update({ status: to, ...extra })
+    .update({ status: to, ...opts.set })
     .eq("id", sessionId)
     .in("status", from);
-  if (endedBefore) query = query.lt("ended_at", endedBefore);
+  if (opts.scoringStartedBefore) query = query.lt("scoring_started_at", opts.scoringStartedBefore);
+  if (opts.scoringStartedAt) query = query.eq("scoring_started_at", opts.scoringStartedAt);
   const { data, error } = await query.select("id");
   if (error) throw new Error(`Could not update the session: ${error.code ?? ""}`);
   return (data ?? []).length > 0;
+}
+
+/** A text turn older than this is stale: a reply gives up after 30 seconds. */
+const TURN_STALE_MS = 45_000;
+
+/**
+ * Takes the session's turn: one persona reply at a time, so a second tab or a double send
+ * can't race the first (and lose its reply). Only on an active session. Returns the lock's
+ * stamp for releaseTurn, or null if another reply is on its way or the session has ended.
+ */
+export async function takeTurn(sessionId: string): Promise<string | null> {
+  const stamp = new Date().toISOString();
+  const stale = new Date(Date.now() - TURN_STALE_MS).toISOString();
+  const { data, error } = await serviceClient()
+    .from("practice_sessions")
+    .update({ turn_started_at: stamp })
+    .eq("id", sessionId)
+    .eq("status", "active")
+    .or(`turn_started_at.is.null,turn_started_at.lt."${stale}"`)
+    .select("id");
+  if (error) throw new Error(`Could not start the turn: ${error.code ?? ""}`);
+  return (data ?? []).length > 0 ? stamp : null;
+}
+
+/** Gives the turn back, unless a later request has taken over a stale one meanwhile. */
+export async function releaseTurn(sessionId: string, stamp: string) {
+  await serviceClient()
+    .from("practice_sessions")
+    .update({ turn_started_at: null })
+    .eq("id", sessionId)
+    .eq("turn_started_at", stamp);
+}
+
+/** Is the session still open for new lines? (Scoring may have started from another tab.) */
+export async function stillActive(sessionId: string) {
+  const { data } = await serviceClient().from("practice_sessions").select("status").eq("id", sessionId).maybeSingle();
+  return data?.status === "active";
 }
 
 /**

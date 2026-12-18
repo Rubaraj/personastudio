@@ -17,9 +17,13 @@ import {
   type CurrentUser,
 } from "@/lib/backend";
 import { getMembership } from "@/lib/data";
-import { NOTICES, type NoticeCode } from "@/lib/notices";
+import { NOTICES, failedChange, type NoticeCode } from "@/lib/notices";
 
-export type FormState = { error?: string; ok?: string };
+/**
+ * A form's answer. `values` brings back what was typed (never a password) with an error, so the
+ * form can show it again: React clears a form once its action finishes.
+ */
+export type FormState = { error?: string; ok?: string; values?: Record<string, string> };
 
 function text(formData: FormData, key: string, max = 200) {
   return String(formData.get(key) ?? "").trim().slice(0, max);
@@ -68,13 +72,14 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   const company = text(formData, "company", 80);
   const invite = text(formData, "invite", 100);
 
-  if (!name) return { error: "Please enter your name." };
-  if (!email.includes("@")) return { error: "Please enter a valid email address." };
-  if (password.length < 8) return { error: "Use a password with at least 8 characters." };
-  if (!invite && company.length < 2) return { error: "Please enter your company's name." };
+  const values = { name, email, company };
+  if (!name) return { error: "Please enter your name.", values };
+  if (!email.includes("@")) return { error: "Please enter a valid email address.", values };
+  if (password.length < 8) return { error: "Use a password with at least 8 characters.", values };
+  if (!invite && company.length < 2) return { error: "Please enter your company's name.", values };
 
   const result = await signUpOnServer(name, email, password);
-  if ("error" in result) return { error: authMessage(result.error) };
+  if ("error" in result) return { error: authMessage(result.error), values };
 
   const user = await userFromSessionCookie(result.cookie);
   await setSessionCookie(result.cookie);
@@ -90,10 +95,11 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   const email = text(formData, "email", 254).toLowerCase();
   const password = String(formData.get("password") ?? "");
   const invite = text(formData, "invite", 100);
-  if (!email || !password) return { error: "Please enter your email and password." };
+  const values = { email };
+  if (!email || !password) return { error: "Please enter your email and password.", values };
 
   const result = await signInOnServer(email, password);
-  if ("error" in result) return { error: authMessage(result.error) };
+  if ("error" in result) return { error: authMessage(result.error), values };
   await setSessionCookie(result.cookie);
 
   if (invite) {
@@ -120,10 +126,11 @@ async function siteOrigin() {
  */
 export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = text(formData, "email", 254).toLowerCase();
-  if (!email.includes("@")) return { error: "Please enter a valid email address." };
+  const values = { email };
+  if (!email.includes("@")) return { error: "Please enter a valid email address.", values };
 
   const result = await requestPasswordResetOnServer(email, `${await siteOrigin()}/reset-password`);
-  if ("error" in result) return { error: authMessage(result.error) };
+  if ("error" in result) return { error: authMessage(result.error), values };
   return {
     ok: "If an account uses that email, we've sent it a link to choose a new password. The link works for 1 hour. Check your spam folder if it doesn't arrive in a few minutes.",
   };
@@ -145,10 +152,15 @@ export async function resetPassword(_prev: FormState, formData: FormData): Promi
   redirect("/signin?notice=password_reset");
 }
 
-export async function signOut() {
+/**
+ * Signs out, then goes home, or back to an invite link (`next`): someone signed in to the wrong
+ * account can sign out right there and use the invite with another one.
+ */
+export async function signOut(formData?: FormData) {
   await signOutOnServer();
   await clearSessionCookie();
-  redirect("/");
+  const next = formData ? text(formData, "next", 120) : "";
+  redirect(/^\/join\/[A-Za-z0-9_-]{1,100}$/.test(next) ? next : "/");
 }
 
 /** For a signed-in user who has no company yet. */
@@ -156,9 +168,10 @@ export async function createCompany(_prev: FormState, formData: FormData): Promi
   const user = await readCurrentUser();
   if (!user) redirect("/signin");
   const company = text(formData, "company", 80);
-  if (company.length < 2) return { error: "Please enter your company's name." };
+  const values = { company };
+  if (company.length < 2) return { error: "Please enter your company's name.", values };
   const problem = await createCompanyAs(user, company);
-  if (problem) return { error: NOTICES[problem] };
+  if (problem) return { error: NOTICES[problem], values };
   redirect("/app");
 }
 
@@ -190,10 +203,11 @@ export async function createInvite(): Promise<FormState> {
 export async function revokeInvite(formData: FormData) {
   const user = await readCurrentUser();
   if (!user) redirect("/signin");
-  await clientAs(user)
+  const { error } = await clientAs(user)
     .from("invites")
     .update({ revoked_at: new Date().toISOString() })
     .eq("id", text(formData, "id", 64));
+  if (error) redirect(`/app?notice=${failedChange(error)}`);
   refresh();
 }
 
@@ -201,6 +215,7 @@ export async function revokeInvite(formData: FormData) {
 export async function removeMember(formData: FormData) {
   const user = await readCurrentUser();
   if (!user) redirect("/signin");
-  await clientAs(user).from("members").delete().eq("user_id", text(formData, "userId", 128));
+  const { error } = await clientAs(user).from("members").delete().eq("user_id", text(formData, "userId", 128));
+  if (error) redirect(`/app?notice=${failedChange(error)}`);
   refresh();
 }

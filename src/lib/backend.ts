@@ -143,21 +143,28 @@ export function resetPasswordOnServer(token: string, newPassword: string) {
   return postAuth("/auth/reset-password", { token, newPassword });
 }
 
-/** Ends the session on the backend. Best effort: the caller deletes the cookie either way. */
+/**
+ * Ends the session on the backend, for every session cookie the browser holds (after switching
+ * accounts it can hold more than one). Best effort: the caller deletes the cookies either way.
+ */
 export async function signOutOnServer() {
   const store = await cookies();
-  const session = store.getAll().find((c) => isSessionCookieName(c.name));
-  if (!session) return;
+  const sessions = store.getAll().filter((c) => isSessionCookieName(c.name) && c.value);
+  if (sessions.length === 0) return;
   const url = backendUrl();
-  await fetch(`${url}/auth/sign-out`, {
-    method: "POST",
-    headers: {
-      apikey: publishableKey(),
-      origin: new URL(url).origin,
-      cookie: `${session.name}=${encodeURIComponent(session.value)}`,
-    },
-    cache: "no-store",
-  }).catch(() => undefined);
+  await Promise.all(
+    sessions.map((session) =>
+      fetch(`${url}/auth/sign-out`, {
+        method: "POST",
+        headers: {
+          apikey: publishableKey(),
+          origin: new URL(url).origin,
+          cookie: `${session.name}=${encodeURIComponent(session.value)}`,
+        },
+        cache: "no-store",
+      }).catch(() => undefined),
+    ),
+  );
 }
 
 /** Sets the session cookie on the outgoing response (Server Functions and Route Handlers only). */

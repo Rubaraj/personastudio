@@ -6,15 +6,16 @@ import { Menu, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
+// Full paths, so the menu also works from /pricing (on the home page they just scroll).
 const NAV_LINKS = [
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#scenarios", label: "Scenarios" },
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#scenarios", label: "Scenarios" },
   { href: "/pricing", label: "Pricing" },
-  { href: "#demo", label: "Try live demo", accent: true },
+  { href: "/#demo", label: "Try live demo", accent: true },
 ];
 
-/** Compact mobile menu drawer for the landing page sticky header (< md). */
-export function MobileNav() {
+/** Compact mobile menu drawer for the public pages' sticky header (< md). */
+export function MobileNav({ current }: { current?: string }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function MobileNav() {
               <a
                 key={item.href}
                 href={item.href}
+                aria-current={item.href === current ? "page" : undefined}
                 onClick={() => setOpen(false)}
                 className={cn(
                   "rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-canvas-subtle",

@@ -6,6 +6,7 @@
 //   node scripts/scorecard-rules.mjs
 import { checkCompliance, checkScorecard, scoreSchema, scoringPrompt } from "../src/lib/scoring-core.ts";
 import { applyReviews, complianceStatus, statusSummary, toResults } from "../src/lib/compliance.ts";
+import { CALL_MINUTES, EMPTY_DRAFT, draftProblem, toCallMinutes, withoutRepeats } from "../src/lib/personas.ts";
 
 const rubric = [
   { name: "Empathy", description: "Acknowledges feelings" },
@@ -50,6 +51,23 @@ expect("full practice: no quote capped at 2", scores(card), [5, 4, 2]);
 card = checkScorecard(answer([1, 2, 1], [[], [], []]), rubric, short);
 expect("low scores unchanged", scores(card), [1, 2, 1]);
 
+// Issue #54: quotes the way the model may copy them from the transcript still count.
+card = checkScorecard(answer([5, 4, 5], [[`EMPLOYEE E1: ${e1}`], [`"E2: ${e2}"`], [`E3: "${e3}"`]]), rubric, full);
+expect("quotes with the transcript's label or quote marks count", scores(card), [5, 4, 5]);
+expect("their label is removed", card.criteria.map((c) => c.evidence[0]), [e1, e2, e3]);
+// Words stitched from two different replies were never said: no real quote, at most 2.
+card = checkScorecard(answer([5, 4, 5], [["arrived cracked too. I'll process your refund"], [e2], [e3]]), rubric, full);
+expect("a quote spanning two replies isn't evidence", scores(card), [2, 4, 5]);
+// A missing score is an error (the server retries), never a silent 1; "4" as text is fine.
+let threw = false;
+try { checkScorecard(answer([null, 4, 5], [[e1], [e2], [e3]]), rubric, full); } catch { threw = true; }
+expect("a null score is refused, not turned into 1", threw, true);
+threw = false;
+try { checkScorecard(answer(["", 4, 5], [[e1], [e2], [e3]]), rubric, full); } catch { threw = true; }
+expect("an empty score is refused", threw, true);
+card = checkScorecard(answer(["4", 4, 5], [[e1], [e2], [e3]]), rubric, full);
+expect("a score written as text still counts", scores(card), [4, 4, 5]);
+
 // ---------------------------------------------------------------------------
 // Compliance
 // ---------------------------------------------------------------------------
@@ -75,6 +93,15 @@ expect("real quotes: quotes kept", res.map((r) => r.quote), [recorded, promise])
 expect("one rule broken: Fail", complianceStatus(res), "fail");
 expect("summary text for a fail", statusSummary(res), "Fail, 1 rule not followed");
 expect("rule copied as it was", [res[1].text, res[1].kind, res[1].tip], [rules[1].text, rules[1].kind, rules[1].tip]);
+
+// Issue #54: rule ids written out ("R2. MUST NOT SAY: …", "Rule 1: …"), in another order,
+// and a quote with the transcript's label.
+res = checkCompliance([
+  { rule: "R2. MUST NOT SAY: Never promise a refund date", verdict: "not_followed", quote: promise, note: "" },
+  { rule: "Rule 1: Tell the customer", verdict: "followed", quote: `EMPLOYEE E1: "${recorded}"`, note: "" },
+], rules, talk(recorded, promise));
+expect("rule ids written out are matched to their rule", verdicts(res), ["followed", "not_followed"]);
+expect("a labelled quote is kept, without its label", res[0].quote, recorded);
 
 res = checkCompliance(ai(["followed", "this call is recorded"], ["not_followed", "refund by Friday"]), rules, talk(negation));
 expect("quotes only the persona said: needs review", verdicts(res), ["needs_review", "needs_review"]);
@@ -117,6 +144,29 @@ const input = { title: "t", personaName: "Sam", personaRole: "Customer", briefin
 expect("prompt without rules has no compliance", scoringPrompt(input).includes("Compliance rules"), false);
 expect("prompt with rules lists them", scoringPrompt({ ...input, rules }).includes("R2. MUST NOT SAY: Never promise a refund date"), true);
 expect("schema asks for compliance only with rules", [scoreSchema(false).required.includes("compliance"), scoreSchema(true).required.includes("compliance")], [false, true]);
+
+// Issue #49: each criterion and each rule needs its own name, matched case and spacing aside.
+const draft = { ...EMPTY_DRAFT, title: "Refund", personaName: "Emily", personaRole: "Customer", briefing: "b", instructions: "i" };
+const crit = (name) => ({ name, description: "" });
+const rul = (text, kind = "must_say") => ({ text, kind, tip: "" });
+expect("draft: own names save", draftProblem({ ...draft, rubric: [crit("Empathy"), crit("Ownership")] }), null);
+expect("draft: a repeated criterion name is refused",
+  draftProblem({ ...draft, rubric: [crit("Empathy"), crit("Ownership"), crit(" empathy ")] }),
+  "Two scoring criteria are called “ empathy ”. Give each one its own name.");
+expect("draft: a repeated rule is refused, whatever its kind",
+  draftProblem({ ...draft, rubric: [crit("Empathy")], compliance: [rul("Say the call is recorded"), rul("Say the call  is RECORDED", "must_not_say")] }),
+  "The rule “Say the call  is RECORDED” is listed twice. Remove one.");
+// Issue #56: a blank call length is the default, not 1 minute.
+expect("call length: blank means the default", [toCallMinutes(""), toCallMinutes("  "), toCallMinutes(null)], [CALL_MINUTES.default, CALL_MINUTES.default, CALL_MINUTES.default]);
+expect("call length: 0 is still 1 minute, 25 stays 25", [toCallMinutes("0"), toCallMinutes("25"), toCallMinutes(9999)], [1, 25, 600]);
+const cleaned = withoutRepeats({ ...draft, rubric: [crit("Tone"), crit("TONE"), crit("Pace")], compliance: [rul("A"), rul("a")] });
+expect("AI draft: later repeats dropped", [cleaned.rubric.map((c) => c.name), cleaned.compliance.map((r) => r.text)], [["Tone", "Pace"], ["A"]]);
+
+// A rubric saved before that, with "Empathy" twice: each copy takes its own score, in order.
+const twinRubric = [rubric[0], rubric[0], rubric[2]];
+const twinAnswer = { ...answer([4, 2, 5], [[e1], [e1], [e3]]), criteria: twinRubric.map((c, i) => ({ name: c.name, score: [4, 2, 5][i], evidence: [[e1], [e1], [e3]][i], feedback: `f${i}` })) };
+card = checkScorecard(twinAnswer, twinRubric, full);
+expect("repeated name: each copy keeps its own score", [scores(card), card.criteria.map((c) => c.feedback)], [[4, 2, 5], ["f0", "f1", "f2"]]);
 
 console.log(failed ? `${failed} check(s) failed.` : "All scorecard rules hold.");
 process.exit(failed ? 1 : 0);

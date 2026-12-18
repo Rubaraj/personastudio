@@ -8,7 +8,9 @@ export const MAX_REPLIES = 20;
 export const MAX_EMPLOYEE_CHARS = 800;
 
 export type Speaker = "persona" | "employee";
-export type SessionStatus = "active" | "scoring" | "scored" | "score_failed";
+// "empty": the employee never spoke, so there was nothing to score. Kept (not deleted) so a
+// call's voice minutes still count; left out of every list.
+export type SessionStatus = "active" | "scoring" | "scored" | "score_failed" | "empty";
 
 export type ChatMessage = { seq: number; speaker: Speaker; text: string };
 
@@ -52,12 +54,21 @@ export function formatWhen(iso: string) {
   return new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** A call needs at least this much of today's voice minutes left to start. */
+export const MIN_CALL_SECONDS = 60;
+/** The limit of a call that connected before calls had their own (a relay that couldn't renew). */
+export const OLD_RELAY_MAX_SECONDS = 420;
+
 /**
- * A voice call that has connected is over once the relay has recorded its length, or 8
- * minutes after it connected (calls last at most 7), even if it was never scored: one
- * session is one call.
+ * A voice call that has connected is over once the relay has recorded its length, or 2
+ * minutes after its own limit (for the goodbye and the relay's report), even if it was never
+ * scored: one session is one call.
  */
-export function callIsOver(s: { mode: string; relayStartedAt: string | null; voiceSeconds: number | null }) {
+export function callIsOver(
+  s: { mode: string; relayStartedAt: string | null; voiceSeconds: number | null; callCapSeconds: number | null },
+  now = Date.now(),
+) {
   if (s.mode !== "voice" || s.relayStartedAt === null) return false;
-  return s.voiceSeconds !== null || Date.now() - Date.parse(s.relayStartedAt) > 8 * 60_000;
+  const limit = ((s.callCapSeconds ?? OLD_RELAY_MAX_SECONDS) + 120) * 1000;
+  return s.voiceSeconds !== null || now - Date.parse(s.relayStartedAt) > limit;
 }

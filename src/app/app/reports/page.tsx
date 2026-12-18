@@ -14,9 +14,13 @@ import {
   filtersToQuery,
   gridScenario,
   parseFilters,
+  passMarkLabel,
   periodLabel,
+  reachedMark,
+  sameQuery,
   skillsGrid,
   type Report,
+  type Status,
   type View,
 } from "@/lib/report-core";
 import { ATTEMPT_CAP, loadReportData, requireReportAdmin } from "@/lib/reports";
@@ -46,7 +50,7 @@ async function TeamReport({ searchParams }: { searchParams: PageProps<"/app/repo
   const raw = new URLSearchParams(
     Object.entries(params).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : v === undefined ? [] : [[k, v]])),
   ).toString();
-  if (raw !== canonical) redirect(canonical ? `/app/reports?${canonical}` : "/app/reports");
+  if (!sameQuery(raw, canonical)) redirect(canonical ? `/app/reports?${canonical}` : "/app/reports");
 
   const data = await loadReportData(user);
   const report = buildReport(data, filters, new Date());
@@ -62,7 +66,7 @@ async function TeamReport({ searchParams }: { searchParams: PageProps<"/app/repo
         <div className="grid gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Team report</h1>
           <p className="text-sm text-muted-foreground">
-            How {membership.companyName} is doing · {periodLabel(filters)} · pass mark {filters.passMark}%
+            How {membership.companyName} is doing · {periodLabel(filters)} · {passMarkLabel(filters)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -237,7 +241,7 @@ function ByScenario({ report }: { report: Report }) {
 
 /** Every assignment in the filters with its status: who to chase, per scenario. */
 function AssignmentList({ report }: { report: Report }) {
-  const order = { overdue: 0, not_started: 1, practising: 2, passed_late: 3, passed: 4 };
+  const order: Record<Status, number> = { overdue: 0, not_started: 1, practising: 2, passed_late: 3, passed: 4, closed: 5 };
   const rows = report.pairs
     .filter((p) => p.assigned)
     .sort((a, b) => order[a.status] - order[b.status] || a.scenario.title.localeCompare(b.scenario.title) || a.person.name.localeCompare(b.person.name));
@@ -247,7 +251,9 @@ function AssignmentList({ report }: { report: Report }) {
       <CardHeader>
         <CardTitle>Assignments</CardTitle>
         <CardDescription>
-          Status uses every attempt, whatever the period: passed means a score of {report.filters.passMark}% or more.
+          Status uses every attempt, whatever the period: passed means a score at or above{" "}
+          {report.filters.passMark === null ? "the scenario's pass mark" : `${report.filters.passMark}%`}. An archived
+          scenario&apos;s open assignments are closed: they don&apos;t count as assigned or overdue.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -301,8 +307,8 @@ function Skills({ report }: { report: Report }) {
               <thead>
                 <tr>
                   <th className={`${th} w-44`}>Person</th>
-                  {grid.skills.map((s) => (
-                    <th key={s} className="px-1 py-2 text-center text-xs font-medium text-muted-foreground">
+                  {grid.skills.map((s, i) => (
+                    <th key={`${i}-${s}`} className="px-1 py-2 text-center text-xs font-medium text-muted-foreground">
                       {s}
                     </th>
                   ))}
@@ -314,7 +320,7 @@ function Skills({ report }: { report: Report }) {
                   <tr key={r.person.id}>
                     <td className="truncate px-3 py-1 font-medium">{r.person.name}</td>
                     {r.cells.map((v, i) => (
-                      <td key={grid.skills[i]}>
+                      <td key={i}>
                         <HeatCell
                           value={v}
                           href={personLink(r.person.id, `?${filtersToQuery(report.filters, { scenarios: [scenario.id] })}`)}
@@ -343,6 +349,7 @@ function Attempts({ report }: { report: Report }) {
   if (report.attempts.length === 0) return <Empty>No scored practice matches these filters.</Empty>;
   const people = new Map(report.people.map((r) => [r.person.id, r.person.name]));
   const scenarios = new Map(report.scenarios.map((s) => [s.scenario.id, s.scenario.title]));
+  const scenarioOf = new Map(report.scenarios.map((s) => [s.scenario.id, s.scenario]));
   const shown = report.attempts.slice(0, 300);
   const anyRules = report.attempts.some((a) => a.compliance);
   return (
@@ -374,7 +381,7 @@ function Attempts({ report }: { report: Report }) {
               </td>
               <td className={tdNum}>{a.overallPct}%</td>
               <td className={td}>
-                {a.overallPct >= report.filters.passMark ? STATUS_LABEL.passed : <span className="text-muted-foreground">Below</span>}
+                {reachedMark(report.filters, scenarioOf.get(a.personaId), a) ? STATUS_LABEL.passed : <span className="text-muted-foreground">Below</span>}
               </td>
               {anyRules ? (
                 <td className={td}>

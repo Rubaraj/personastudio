@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { endPractice } from "@/app/practice-actions";
-import { EndPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
+import { EndPracticeButton, StartPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { MessageBubble } from "@/components/transcript";
 import { Button } from "@/components/ui/button";
 import { VoiceWave } from "@/components/ui/loader";
@@ -22,7 +22,7 @@ import {
   setUsingHeadphones,
   usingHeadphones,
 } from "@/lib/microphones";
-import type { ChatMessage } from "@/lib/practice";
+import { type ChatMessage, MIN_CALL_SECONDS } from "@/lib/practice";
 
 type Line = { speaker: ChatMessage["speaker"]; text: string };
 type Phase = "idle" | "connecting" | "live" | "ended" | "failed";
@@ -33,7 +33,7 @@ type RelayEvent =
   | { type: "caption"; speaker: Line["speaker"]; text: string }
   | { type: "clear" }
   | { type: "ended"; reason: "time" | "hangup" | "error" }
-  | { type: "error"; message: string }
+  | { type: "error"; message: string; code?: "no_minutes" | "call_used" }
   | { type: "handover" }
   | { type: "drop-caption"; text: string };
 
@@ -166,6 +166,8 @@ export function VoiceCall({
   const [finishing, startFinishing] = useTransition();
   // Set once the call has connected: from then on it can only end, never be joined again.
   const [callOver, setCallOver] = useState(alreadyStarted);
+  // Not enough of today's voice minutes left to start a call (checked again when it connects).
+  const [noMinutes, setNoMinutes] = useState(!alreadyStarted && initialSecondsLeft < MIN_CALL_SECONDS);
   // Phones: the speaker guard is on unless the employee says they use headphones.
   const phone = useSyncExternalStore(noSubscription, isPhoneLike, () => false);
   const headphones = useSyncExternalStore(onHeadphonesChange, usingHeadphones, () => false);
@@ -193,6 +195,15 @@ export function VoiceCall({
   const quietSince = useRef<number | null>(null);
   const deadline = useRef(0);
   const endRef = useRef<HTMLDivElement>(null);
+  // False once the employee has left the page: nothing async may open a microphone, a
+  // connection or a redirect after that.
+  const alive = useRef(true);
+  // Timers that act after a delay (hanging up once the last words have played).
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  // A handover under way: its link request and its time limit, both stopped on hang-up.
+  const handoverAbort = useRef<AbortController | null>(null);
+  const handoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hangingUp = useRef(false);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -215,8 +226,14 @@ export function VoiceCall({
 
   // Hang up if the employee leaves the page mid-call.
   useEffect(() => {
+    alive.current = true;
     const nodes = playing.current;
+    const pending = timers.current;
     return () => {
+      alive.current = false;
+      for (const t of pending) clearTimeout(t);
+      pending.clear();
+      stopHandover();
       for (const node of nodes) {
         try {
           node.stop();
@@ -241,7 +258,32 @@ export function VoiceCall({
     setPersonaTalking(false);
   }
 
+  /** Runs `fn` after `ms`, unless the employee has left the page by then. */
+  function later(fn: () => void, ms: number) {
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      if (alive.current) fn();
+    }, ms);
+    timers.current.add(t);
+  }
+
+  /** Stops a handover under way: its link request, its time limit and its new connection. */
+  function stopHandover() {
+    handoverAbort.current?.abort();
+    handoverAbort.current = null;
+    if (handoverTimer.current) clearTimeout(handoverTimer.current);
+    handoverTimer.current = null;
+    const next = nextWs.current;
+    nextWs.current = null;
+    if (next) {
+      next.onclose = null;
+      next.onmessage = null;
+      next.close();
+    }
+  }
+
   function stopEverything() {
+    stopHandover();
     stopPlayback();
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
@@ -335,6 +377,7 @@ export function VoiceCall({
       setProblem("This browser can't run voice calls. Try the latest Chrome, Edge or Safari, or practise by text.");
       return false;
     }
+    if (!alive.current) return false;
     await ctx.resume().catch(() => {});
     const node = new AudioWorkletNode(ctx, "mic-processor");
     // The browser only runs audio steps that lead to the speakers. Silenced, so you don't hear yourself.
@@ -365,8 +408,14 @@ export function VoiceCall({
       setProblem(microphoneProblem(e));
       return false;
     }
-    // Names are only available once the microphone is allowed.
+    // Names are only available once the microphone is allowed. The list shows straight away,
+    // so another microphone can be picked even if the one below fails.
     const list = await listMicrophones().catch(() => [] as Microphone[]);
+    if (!alive.current) {
+      mic.getTracks().forEach((t) => t.stop());
+      return false;
+    }
+    setMics(list);
     if (!wanted) {
       const current = mic.getAudioTracks()[0];
       const better =
@@ -376,8 +425,17 @@ export function VoiceCall({
         mic.getTracks().forEach((t) => t.stop());
         try {
           mic = await openMicrophone(better.id);
-        } catch (e) {
-          setProblem(microphoneProblem(e));
+        } catch {
+          // That microphone is busy or gone: carry on with the default one.
+          try {
+            mic = await openMicrophone(null);
+          } catch (e) {
+            setProblem(microphoneProblem(e));
+            return false;
+          }
+        }
+        if (!alive.current) {
+          mic.getTracks().forEach((t) => t.stop());
           return false;
         }
       }
@@ -393,7 +451,6 @@ export function VoiceCall({
     track?.addEventListener("ended", () =>
       setProblem("Your microphone was disconnected. Plug it back in, or pick another one above."),
     );
-    setMics(list);
     setMicId(microphoneFor(list, track)?.id ?? null);
     quietSince.current = null;
     setSilent(false);
@@ -474,19 +531,22 @@ export function VoiceCall({
       // Let the persona's last words finish playing, then hang up.
       const wait = audio.current ? Math.max(0, playAt.current - audio.current.currentTime) * 1000 : 0;
       if (event.reason === "error") {
-        setTimeout(() => stopEverything(), wait + 300);
+        later(stopEverything, wait + 300);
         setProblem("The call dropped.");
         setPhase("failed");
         return;
       }
       setPhase("ended");
-      // Give the relay a moment to save the last line, then score.
-      setTimeout(() => {
+      // Give the relay a moment to save the last line, then score. (If the employee has left
+      // the page, the relay's report scores it.)
+      later(() => {
         stopEverything();
         finish();
       }, Math.max(wait + 300, 1500));
     } else if (event.type === "error") {
-      setProblem(event.message);
+      if (event.code === "no_minutes") setNoMinutes(true);
+      if (event.code === "call_used") setCallOver(true);
+      setProblem(event.code === "no_minutes" ? null : event.message); // the panel below says so
       setPhase("failed");
       stopEverything();
     } else if (event.type === "handover") {
@@ -522,8 +582,10 @@ export function VoiceCall({
    */
   async function handOver() {
     const old = ws.current;
-    if (!old || nextWs.current || held.current || phaseRef.current !== "live") return;
+    if (!old || nextWs.current || held.current || hangingUp.current || phaseRef.current !== "live") return;
     held.current = [];
+    const abort = new AbortController();
+    handoverAbort.current = abort;
     // Sends the held audio to the connection that carries the call on.
     const release = (socket: WebSocket) => {
       for (const chunk of held.current ?? []) if (socket.readyState === WebSocket.OPEN) socket.send(chunk);
@@ -539,14 +601,16 @@ export function VoiceCall({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ continue: true }),
+        signal: abort.signal,
       });
-      const body = (await r.json().catch(() => ({}))) as { url?: string };
+      const body = (await r.json()) as { url?: string };
       if (!r.ok || !body.url) throw new Error("no link");
       url = body.url;
     } catch {
-      giveUp();
+      if (!abort.signal.aborted) giveUp(); // aborted: hung up or left, nothing to hand over
       return;
     }
+    if (abort.signal.aborted) return;
     if (ws.current !== old || phaseRef.current !== "live") {
       held.current = null;
       return;
@@ -560,12 +624,14 @@ export function VoiceCall({
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (handoverAbort.current === abort) handoverAbort.current = null;
       if (nextWs.current === next) nextWs.current = null;
       next.onclose = null;
       next.close();
       giveUp();
     };
     const timer = setTimeout(fail, HANDOVER_TIMEOUT_MS);
+    handoverTimer.current = timer;
     next.onclose = fail;
     next.onmessage = (m) => {
       if (typeof m.data !== "string") return; // nothing plays before the switch
@@ -581,6 +647,8 @@ export function VoiceCall({
       // ws.current), and the old one is let go. Audio already received keeps playing.
       settled = true;
       clearTimeout(timer);
+      handoverTimer.current = null;
+      handoverAbort.current = null;
       nextWs.current = null;
       release(next);
       ws.current = next;
@@ -601,11 +669,14 @@ export function VoiceCall({
   }
 
   async function start() {
+    hangingUp.current = false;
     setProblem(null);
     setPhase("connecting");
 
     // 1. Audio and the microphone (already open if it was tested).
-    if (!(await ensureAudio()) || (!stream.current && !(await connectMicrophone(micId)))) {
+    const ready = (await ensureAudio()) && (stream.current !== null || (await connectMicrophone(micId)));
+    if (!alive.current) return stopEverything(); // left the page meanwhile
+    if (!ready) {
       setPhase("failed");
       stopEverything();
       return;
@@ -617,7 +688,15 @@ export function VoiceCall({
     try {
       const r = await fetch(`/api/practice/${sessionId}/voice-link`, { method: "POST" });
       const body = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!alive.current) return stopEverything();
       if (r.status === 409) setCallOver(true);
+      if (r.status === 410) {
+        // Today's minutes ran out since the page opened: the panel below says so.
+        setNoMinutes(true);
+        setPhase("failed");
+        stopEverything();
+        return;
+      }
       if (!r.ok || !body.url) throw new Error(body.error ?? "We couldn't connect the call. Please try again.");
       url = body.url;
     } catch (e) {
@@ -635,13 +714,10 @@ export function VoiceCall({
   }
 
   function hangUp() {
-    // A handover under way is dropped: the call ends on the connection it's on.
-    if (nextWs.current) {
-      const next = nextWs.current;
-      nextWs.current = null;
-      next.onclose = null;
-      next.close();
-    }
+    hangingUp.current = true;
+    // A handover under way is dropped (its link request too): the call ends on the
+    // connection it's on.
+    stopHandover();
     if (held.current && ws.current?.readyState === WebSocket.OPEN) {
       for (const chunk of held.current) ws.current.send(chunk);
     }
@@ -662,7 +738,8 @@ export function VoiceCall({
   const spoke = lines.some((l) => l.speaker === "employee");
   const live = phase === "live";
   const timeLeft = live ? secondsLeft : initialSecondsLeft;
-  const canCall = (phase === "idle" || phase === "failed") && !callOver && timeLeft > 5;
+  const canCall = (phase === "idle" || phase === "failed") && !callOver && !noMinutes && timeLeft > 5;
+  const outOfMinutes = noMinutes && !callOver && (phase === "idle" || phase === "failed");
   const over = callOver && (phase === "idle" || phase === "failed");
   const micOpen = testing || live || phase === "connecting";
 
@@ -688,13 +765,15 @@ export function VoiceCall({
           )}
           <div>
             <p className="font-medium">
-              {phase === "idle" && (callOver ? "Call ended" : `Ready to call ${personaName}`)}
+              {phase === "idle" &&
+                (callOver ? "Call ended" : noMinutes ? "No voice minutes left today" : `Ready to call ${personaName}`)}
               {phase === "connecting" && "Getting ready… (this can take a few seconds)"}
               {live && (personaTalking ? `${personaName} is talking` : muted ? "You're muted" : "Listening…")}
               {phase === "ended" && (finishing || spoke ? "Call ended. Scoring your call…" : "Call ended")}
-              {phase === "failed" && (callOver ? "Call dropped" : "Not connected")}
+              {phase === "failed" &&
+                (callOver ? "Call dropped" : noMinutes ? "No voice minutes left today" : "Not connected")}
             </p>
-            {over || phase === "ended" ? null : (
+            {over || outOfMinutes || phase === "ended" ? null : (
               <p className="text-sm text-muted-foreground" aria-live="off">
                 {clock(timeLeft)} left
               </p>
@@ -800,7 +879,7 @@ export function VoiceCall({
         </div>
       ) : null}
 
-      {phase === "idle" && lines.length === 0 ? (
+      {phase === "idle" && lines.length === 0 && !noMinutes ? (
         <p className="text-sm text-muted-foreground">
           Use headphones if you can, and test your microphone first. {personaName} speaks first; talk naturally, and you
           can interrupt. Captions appear below. Hanging up ends the practice and scores it. Your words are transcribed
@@ -827,7 +906,14 @@ export function VoiceCall({
         </ol>
       ) : null}
 
-      {over ? (
+      {outOfMinutes ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <p className="text-sm text-muted-foreground">
+            Today&apos;s voice minutes are used up. Practise this scenario by text now, or call again tomorrow.
+          </p>
+          <StartPracticeButton personaId={personaId} label="Practise by text" />
+        </div>
+      ) : over ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <p className="text-sm text-muted-foreground">
             {spoke

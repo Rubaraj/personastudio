@@ -74,6 +74,7 @@ MAX_CALL_SECONDS = int(os.environ.get("MAX_CALL_SECONDS", str(LEG_SECONDS - 60))
 HANDOVER_AFTER = float(os.environ.get("HANDOVER_AFTER", str(LEG_SECONDS - 300)))
 LEG_END = LEG_SECONDS - 30
 HANDOVER_DEADLINE = min(HANDOVER_AFTER + 120, LEG_END - 60)
+HANDOVER_RETRY_AFTER = 60  # seconds after a failed handover before asking again
 HANDOVER_WAIT = 30  # seconds the browser has to hand over before the relay tries again later
 
 # Nova Sonic closes a stream after about 8 minutes, so a call moves to a new stream (with the
@@ -83,6 +84,13 @@ SWAP_AFTER = float(os.environ.get("SONIC_SWAP_AFTER", "360"))
 SWAP_DEADLINE = SWAP_AFTER + 60
 STREAM_SAFE = SWAP_DEADLINE + 30  # a call ending within this of a stream's start needs no swap
 MAX_RECOVERIES = 3  # streams Sonic may drop in one call before the call ends
+# Saving a line or the call's end: after no answer or a 5xx, try again after these waits.
+APP_RETRY_DELAYS = (0.5, 2.0)
+# Why the app refused a call (its "code"), as the employee sees it.
+CLAIM_REFUSED = {
+    "no_minutes": "Today's voice minutes are used up. Practise by text, or call again tomorrow.",
+    "call_used": "This call has already been used. Get your score, or start a new call.",
+}
 MIC_QUIET_FOR = 0.7  # seconds of a quiet microphone that count as a pause
 LOUD = 400  # microphone level (mean absolute 16-bit sample) that counts as speech
 PENDING_MAX_BYTES = 16_000 * 2 * 15  # up to 15 s of untranscribed speech is replayed
@@ -344,7 +352,13 @@ class Call:
         self.role = None
         self.stage = None
         self.reply_draft = ""
+        # A reply the leak guard held back stays held back until the employee speaks, a new
+        # stream starts, or Sonic has finished it before the wrap-up cue (held_reply_over).
+        # Saving lines (for a handover) doesn't end it, so the rest can't slip through.
+        self.reply_open = False
         self.blocked = False
+        self.deflected = False  # the stand-in line for the held-back reply is already collected
+        self.persona_output_at = 0.0  # the persona's last text or audio from Sonic, even if dropped
         self.buffer_speaker = None
         self.buffer: list[str] = []
         self.send_lock = asyncio.Lock()
@@ -369,6 +383,12 @@ class Call:
         self.handover_asked_at = 0.0
         self.handover_failed_at = 0.0
         self.handed_over = False
+        # This connection's number in the call (from the app; an older app doesn't say). A new
+        # leg only carries the call once the browser has moved to it (sent it anything): one
+        # it never moved to (the handover was given up) must not end the call.
+        self.leg = claim.get("leg") if isinstance(claim.get("leg"), int) else None
+        self.adopted = not claim.get("continuation")
+        self.ready_sent = False
         # Echo on a phone speaker: see is_echo().
         self.persona_said: deque[tuple[float, str]] = deque(maxlen=20)  # (when, line)
         self.loud_while_playing_at = 0.0  # the microphone was loud while the persona's audio played
@@ -432,7 +452,8 @@ class Call:
         self.flush()
         history = build_history(self.transcript)
         self.role = self.stage = None
-        self.reply_draft, self.blocked = "", False
+        self.reply_draft, self.blocked, self.deflected = "", False, False
+        self.reply_open = False
         new = None
         for attempt in (1, 2):
             try:
@@ -442,12 +463,18 @@ class Call:
                 log.warning("sonic swap attempt %s failed: %s", attempt, type(e).__name__)
         if new is None:
             self.swapping = False
-            self.held.clear()
+            held, self.held = self.held, []
             if reason == "recover" or (old and old.ended):
                 self.end_reason = "error"
                 self.closed.set()
             else:
                 self.swap_failed_at = time.monotonic()  # the old stream still works: retry soon
+                # What the employee said during the attempt goes to the stream that carries on.
+                try:
+                    for frame in held:
+                        await old.mic(frame)
+                except Exception:
+                    pass  # the old stream is ending too; stream_ended() takes it from here
             return
         self.sonic = new
         # Replay what the employee said that Sonic hadn't transcribed yet, then what arrived
@@ -540,14 +567,35 @@ class Call:
             try:
                 if speaker is None:
                     return
-                r = await self.http.post(f"{APP_URL}/api/relay/turn",
-                                         json={"sessionId": self.session_id, "speaker": speaker, "text": text})
+                r = await self.post_app("/api/relay/turn",
+                                        {"sessionId": self.session_id, "speaker": speaker, "text": text})
                 if r.status_code != 200:
                     log.warning("turn not saved: %s", r.status_code)
             except Exception as e:
                 log.warning("turn not saved: %s", type(e).__name__)
             finally:
                 self.lines.task_done()
+
+    async def post_app(self, path: str, body: dict, timeout: float | None = None) -> httpx.Response:
+        """POSTs to the app, trying again after a brief failure (no answer, or a 5xx), up to
+        len(APP_RETRY_DELAYS) more times. A retry says so ("retry": true), so the app can tell
+        a line it already saved from a new one. Returns the last answer; raises if none came."""
+        answer, error = None, None
+        for attempt, delay in enumerate((0.0, *APP_RETRY_DELAYS)):
+            if delay:
+                await asyncio.sleep(delay)
+            payload = dict(body, retry=True) if attempt else body
+            try:
+                answer = await self.http.post(f"{APP_URL}{path}", json=payload,
+                                              **({"timeout": timeout} if timeout else {}))
+            except httpx.HTTPError as e:  # timed out, or couldn't connect
+                answer, error = None, e
+                continue
+            if answer.status_code < 500:
+                return answer
+        if answer is not None:
+            return answer
+        raise error or RuntimeError("no answer")
 
     # -- moving to a new leg --------------------------------------------------------------
 
@@ -578,7 +626,7 @@ class Call:
                     log.warning("handover not done in %ss: trying again later", HANDOVER_WAIT)
                     self.handover_asked_at, self.handover_failed_at = 0.0, now
                 continue
-            if self.swapping or now - self.handover_failed_at < 60:
+            if self.swapping or now - self.handover_failed_at < HANDOVER_RETRY_AFTER:
                 continue
             if handover_due(age, self.seconds_left()) and (age >= HANDOVER_DEADLINE or self.quiet()):
                 await self.ask_handover()
@@ -614,6 +662,7 @@ class Call:
                 await self.to_browser({"type": "clear"})
                 return
             if role == "USER":
+                self.reply_open = False  # the employee spoke: the persona's next words are a new reply
                 # Sonic has transcribed the employee's turn: nothing of it to replay any more.
                 self.pending.clear()
                 self.pending_bytes = 0
@@ -625,8 +674,13 @@ class Call:
                 # Sonic sends each sentence as text just before speaking it. That text is the
                 # persona's transcript line (Sonic's "final" text arrives only after the audio
                 # has played, too late to keep the transcript in order).
-                if self.buffer_speaker != "persona":
-                    self.reply_draft, self.blocked = "", False
+                self.persona_output_at = time.monotonic()
+                if not self.reply_open:
+                    # A new reply: the guard starts afresh, and the last reply is its own line.
+                    if self.buffer_speaker == "persona":
+                        self.flush()
+                    self.reply_open = True
+                    self.reply_draft, self.blocked, self.deflected = "", False, False
                 self.reply_draft += " " + text
                 if not self.blocked and self.guard.check(self.reply_draft):
                     # Hold the reply back: drop its audio and show the stand-in line instead.
@@ -637,12 +691,18 @@ class Call:
                     await self.to_browser({"type": "caption", "speaker": "persona",
                                            "text": self.claim["deflection"]})
                 if self.blocked:
-                    self.heard("persona", self.claim["deflection"])
-                    self.buffer = [self.claim["deflection"]]
+                    # The whole reply becomes the stand-in line, collected once (a handover
+                    # may have saved the lines so far in the middle of it).
+                    if self.buffer_speaker == "persona":
+                        self.buffer = [self.claim["deflection"]]
+                    elif not self.deflected:
+                        self.heard("persona", self.claim["deflection"])
+                    self.deflected = True
                 else:
                     self.heard("persona", text)
                     await self.to_browser({"type": "caption", "speaker": "persona", "text": text})
         elif "audioOutput" in e:
+            self.persona_output_at = time.monotonic()
             if self.blocked:
                 return
             pcm = base64.b64decode(e["audioOutput"]["content"])
@@ -685,6 +745,7 @@ class Call:
                 msg = await self.ws.receive()
                 if msg.get("type") == "websocket.disconnect":
                     break
+                self.adopted = True
                 if msg.get("bytes") is not None:
                     pcm = msg["bytes"]
                     if 0 < len(pcm) <= MAX_MIC_FRAME and len(pcm) % 2 == 0:
@@ -709,7 +770,12 @@ class Call:
                         if said:
                             self.heard("employee", said)
                             self.awaiting_reply = True
-                            await self.sonic.text_block("USER", said, True)
+                            try:
+                                await self.sonic.text_block("USER", said, True)
+                            except Exception as e:
+                                # The stream is ending: stream_ended() moves the call to a new
+                                # one, whose history has this line. The call goes on.
+                                log.warning("typed line not sent: %s", type(e).__name__)
         except (WebSocketDisconnect, json.JSONDecodeError, RuntimeError):
             pass
         except Exception as e:
@@ -717,39 +783,64 @@ class Call:
         finally:
             self.closed.set()
 
+    async def held_reply_over(self, quiet_for: float = 2.0, limit: float = 10.0):
+        """If the persona's reply is held back, waits for Sonic to finish it (no text or audio
+        for `quiet_for` seconds, at most `limit`), then ends it, so the reply to the next cue
+        starts afresh instead of being held back too. If it's still arriving, it stays held."""
+        waited_until = time.monotonic() + limit
+        while self.blocked and self.reply_open and time.monotonic() < waited_until:
+            if time.monotonic() - self.persona_output_at >= quiet_for:
+                self.reply_open = False
+                return
+            await asyncio.sleep(0.1)
+
     async def clock(self):
         """Asks the persona to wrap up near the end, then ends the call at the cap."""
         left = float(self.claim["secondsLeft"])
+        end_at = time.monotonic() + left
         try:
-            if left > WRAP_UP_BEFORE + 15:
-                await asyncio.wait_for(self.closed.wait(), left - WRAP_UP_BEFORE)
-            else:
-                await asyncio.wait_for(self.closed.wait(), max(0.0, left - WRAP_UP_BEFORE))
+            await asyncio.wait_for(self.closed.wait(), max(0.0, left - WRAP_UP_BEFORE))
         except asyncio.TimeoutError:
             if left > WRAP_UP_BEFORE + 15:
                 while self.swapping:
                     await asyncio.sleep(0.1)
+                await self.held_reply_over()
                 try:
                     await self.sonic.text_block("USER", self.claim["wrapUpCue"], True)
                 except Exception:
                     pass
             try:
-                await asyncio.wait_for(self.closed.wait(), min(WRAP_UP_BEFORE, left))
+                await asyncio.wait_for(self.closed.wait(), max(0.0, end_at - time.monotonic()))
             except asyncio.TimeoutError:
                 self.end_reason = "time"
                 self.closed.set()
 
     async def run(self):
-        self.sonic = await self.start_stream(build_history(self.transcript) if self.transcript else [])
-        log.info("sonic stream open: turn taking %s", self.turn_taking)
         saver = asyncio.create_task(self.saver())
-        tasks = [asyncio.create_task(self.from_browser()), asyncio.create_task(self.clock()),
-                 asyncio.create_task(self.renewer()), asyncio.create_task(self.handoverer())]
-        await self.to_browser({"type": "ready", "secondsLeft": self.claim["secondsLeft"]})
-        if self.claim.get("cue"):
-            await self.sonic.text_block("USER", self.claim["cue"], True)  # the persona speaks first
-        await self.closed.wait()
+        tasks: list[asyncio.Task] = []
+        failed: Exception | None = None
+        try:
+            self.sonic = await self.start_stream(build_history(self.transcript) if self.transcript else [])
+            log.info("sonic stream open: turn taking %s", self.turn_taking)
+            tasks = [asyncio.create_task(self.from_browser()), asyncio.create_task(self.clock()),
+                     asyncio.create_task(self.renewer()), asyncio.create_task(self.handoverer())]
+            await self.to_browser({"type": "ready", "secondsLeft": self.claim["secondsLeft"]})
+            self.ready_sent = True
+            if self.claim.get("cue"):
+                await self.sonic.text_block("USER", self.claim["cue"], True)  # the persona speaks first
+            await self.closed.wait()
+        except Exception as e:
+            # The call couldn't start (or carry on): still stop everything and report the end,
+            # so the call doesn't hold its minutes and a live-call slot for the rest of its time.
+            failed = e
+            self.end_reason = "error"
+            self.closed.set()
+        await self.wind_up(tasks, saver)
+        if failed:
+            raise failed
 
+    async def wind_up(self, tasks: list[asyncio.Task], saver: asyncio.Task):
+        """Stops the leg's work, saves every line, and reports how the leg ended."""
         # Close Sonic politely, then stop the rest.
         for stream in self.streams:
             await stream.close()
@@ -761,7 +852,7 @@ class Call:
         await saver
         leg_seconds = round(time.monotonic() - self.started)
         seconds = round(self.seconds_before) + leg_seconds  # the whole call, over all its legs
-        if not self.handed_over:
+        if not self.handed_over and self.ready_sent and self.adopted:
             # Every line is saved by now. Tell the browser first, so its screen moves on at
             # once, then report the end: the app scores the call there and then (5-15
             # seconds), even if the browser has already gone.
@@ -777,10 +868,13 @@ class Call:
         log.info("voice usage %s", json.dumps({"seconds": leg_seconds, **usage}))
         if self.handed_over:
             return  # the call goes on in the new leg, which reports its end
+        report: dict = {"sessionId": self.session_id, "seconds": seconds}
+        if self.leg is not None:
+            report["leg"] = self.leg  # the app ignores an older leg's end once a newer one carries the call
+        if not self.adopted:
+            report["unused"] = True  # the browser never moved here: the call goes on in the leg before
         try:
-            answer = await self.http.post(
-                f"{APP_URL}/api/relay/end", json={"sessionId": self.session_id, "seconds": seconds}, timeout=45
-            )
+            answer = await self.post_app("/api/relay/end", report, timeout=45)
             log.info("end reported: %s", (answer.json() or {}).get("outcome", answer.status_code))
         except Exception as e:
             log.warning("end not saved: %s", type(e).__name__)
@@ -794,6 +888,17 @@ def _ticket(ws: WebSocket, context) -> str:
     if LOCAL:  # a laptop has no AgentCore in front to turn the signed query into headers
         return ws.query_params.get(TICKET_HEADER, "")
     return ""
+
+
+def claim_refusal(status: int, answer) -> dict:
+    """What the browser is told when the app refuses a call. A known reason comes with its
+    code, so the page shows the right next step (text practice, or the score) instead of
+    "try again"."""
+    code = answer.get("code") if isinstance(answer, dict) else None
+    if code in CLAIM_REFUSED:
+        return {"type": "error", "message": CLAIM_REFUSED[code], "code": code}
+    return {"type": "error", "message": ("This call has used its time." if status == 410
+                                         else "This call link has expired. Please try again.")}
 
 
 @app.websocket
@@ -813,9 +918,11 @@ async def handler(websocket: WebSocket, context):
         if r is None or r.status_code != 200:
             status = r.status_code if r is not None else 0
             log.warning("claim refused: %s", status)
-            message = ("This call has used its time." if status == 410
-                       else "This call link has expired. Please try again.")
-            await websocket.send_text(json.dumps({"type": "error", "message": message}))
+            try:
+                answer = r.json() if r is not None else None
+            except Exception:
+                answer = None
+            await websocket.send_text(json.dumps(claim_refusal(status, answer)))
             await websocket.close(code=1008)
             return
         call = Call(websocket, http, r.json())

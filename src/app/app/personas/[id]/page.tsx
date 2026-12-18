@@ -22,7 +22,7 @@ import {
   type SessionSummary,
 } from "@/lib/data";
 import { noticeFor } from "@/lib/notices";
-import { DIFFICULTY_LABEL, formatDue, roleInSentence } from "@/lib/personas";
+import { DIFFICULTY_LABEL, assignmentStatusText, formatDue, roleInSentence } from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
 import { callMinutesText, voiceConfigured } from "@/lib/voice";
 import { PendingButton } from "@/components/pending-button";
@@ -119,7 +119,9 @@ function PublicSide({ persona }: { persona: Persona }) {
       <Card>
         <CardHeader>
           <CardTitle>How you&apos;ll be scored</CardTitle>
-          <CardDescription>Each of these gets a score after practice.</CardDescription>
+          <CardDescription>
+            Each of these gets a score after practice. Pass mark {persona.passMark}% overall.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="grid gap-3">
@@ -151,10 +153,10 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
         <CardDescription>
           {mine
             ? mine.completedAt
-              ? "Assigned to you, and completed. Practise again any time."
+              ? "Assigned to you, and passed. Practise again any time."
               : mine.dueOn
-                ? `Assigned to you, due ${formatDue(mine.dueOn)}.`
-                : "Assigned to you."
+                ? `Assigned to you, due ${formatDue(mine.dueOn)}. A score of ${persona.passMark}% or more passes it.`
+                : `Assigned to you. A score of ${persona.passMark}% or more passes it.`
             : "Not assigned to you, but you're welcome to practise it."}{" "}
           {persona.personaName} speaks first.{" "}
           {voice
@@ -367,7 +369,7 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{m?.displayName || m?.email || "Former member"}</p>
                         <p className="text-xs text-muted-foreground">
-                          {a.completedAt ? "Completed" : a.dueOn ? `Due ${formatDue(a.dueOn)}` : "No due date"}
+                          {assignmentStatusText(a, people.get(a.employeeId)?.best)}
                         </p>
                       </div>
                       {a.locked ? (
@@ -375,6 +377,7 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
                       ) : (
                         <form action={unassign}>
                           <input type="hidden" name="id" value={a.id} />
+                          <input type="hidden" name="personaId" value={persona.id} />
                           <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
                         </form>
                       )}

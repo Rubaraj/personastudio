@@ -321,6 +321,7 @@ export type Database = {
           demo_key: string | null
           difficulty: string
           id: string
+          pass_mark: number
           persona_name: string
           persona_role: string
           protected: boolean
@@ -340,6 +341,7 @@ export type Database = {
           demo_key?: string | null
           difficulty?: string
           id?: string
+          pass_mark?: number
           persona_name: string
           persona_role: string
           protected?: boolean
@@ -359,6 +361,7 @@ export type Database = {
           demo_key?: string | null
           difficulty?: string
           id?: string
+          pass_mark?: number
           persona_name?: string
           persona_role?: string
           protected?: boolean
@@ -390,8 +393,10 @@ export type Database = {
           relay_legs: number
           relay_started_at: string | null
           replies: number
+          scoring_started_at: string | null
           started_at: string
           status: string
+          turn_started_at: string | null
           voice_seconds: number | null
         }
         Insert: {
@@ -406,8 +411,10 @@ export type Database = {
           relay_legs?: number
           relay_started_at?: string | null
           replies?: number
+          scoring_started_at?: string | null
           started_at?: string
           status?: string
+          turn_started_at?: string | null
           voice_seconds?: number | null
         }
         Update: {
@@ -422,8 +429,10 @@ export type Database = {
           relay_legs?: number
           relay_started_at?: string | null
           replies?: number
+          scoring_started_at?: string | null
           started_at?: string
           status?: string
+          turn_started_at?: string | null
           voice_seconds?: number | null
         }
         Relationships: [
@@ -662,6 +671,27 @@ export type Database = {
             }
             Returns: string
           }
+        | {
+            Args: {
+              p_briefing: string
+              p_call_minutes: number
+              p_compliance: Json
+              p_difficulty: string
+              p_id: string
+              p_instructions: string
+              p_pass_mark: number
+              p_persona_name: string
+              p_persona_role: string
+              p_rubric: Json
+              p_title: string
+              p_voice: string
+            }
+            Returns: string
+          }
+      start_voice_call: {
+        Args: { p_limit: number; p_min_seconds: number; p_session: string }
+        Returns: number
+      }
       use_ai_quota: { Args: { p_kind: string }; Returns: boolean }
       use_ai_quota_for: {
         Args: { p_kind: string; p_user: string }

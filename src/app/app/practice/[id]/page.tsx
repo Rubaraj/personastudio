@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { EndPracticeButton, StartPracticeButton, StartVoicePracticeButton } from "@/components/practice-buttons";
 import { PracticeChat } from "@/components/practice-chat";
@@ -48,6 +48,8 @@ async function PracticeView({
   // who practised and their company's admins. Everyone else gets "not found".
   const session = await getPracticeSession(user, id);
   if (!session) notFound();
+  // Nothing was said, so there is nothing to show or score.
+  if (session.status === "empty") redirect(`/app/personas/${session.personaId}?notice=practice_empty`);
 
   const [persona, messages, card, membership] = await Promise.all([
     loadPersonaForPractice(session.personaId, session.companyId),

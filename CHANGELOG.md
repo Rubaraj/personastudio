@@ -8,6 +8,321 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Test scripts that can actually fail (issue #57)
+- **What:**
+  - **Persona leak test:** it used to check the guard's own output with the guard itself, so it could never find a leak. Now it judges every reply the employee would see with its own, stricter check (10 words copied from the hidden notes, or a plain "I'm an AI" / "I was told to") and fails on any it finds.
+  - **Voice scripts** (leak test, dropped call, long call):
+    - They now share one helper that never waits forever: a call must be ready within 30 seconds, and a connection that drops ends the run with a clear message.
+    - They pick the demo's real visitor employee, never one of the sample team members, and find personas by their demo key, so a visitor's own "Emily" can't confuse them.
+    - A reply the leak guard holds back no longer stalls the leak test for 20 seconds, and a call whose transcript wasn't saved fails it instead of passing.
+    - The long-call test waits for the score instead of sleeping 8 seconds, and gives up a stuck handover the way the browser does.
+    - The dropped-call test expects an empty call to be kept as "empty" (since Dec 17).
+  - **Compliance script:** it checks each rule's own verdict, not only the overall Pass/Fail.
+  - **Relay handover tests:** they reset the shared fakes, allow a slow test machine more time, and check that a failed handover really is asked again.
+- **Why:** the audit found test scripts that could pass while something was wrong.
+- **Checked:**
+  - **Local stack:**
+    - the new helper finds the visitor employee, finds Emily by key, and treats an empty or deleted call as finished;
+    - a relay that isn't running, closes at once, or never answers fails within its time limit instead of hanging;
+    - the new leak check catches a 10-word copy and "I was told to" that the guard lets through, and leaves quoted lines and the stand-in line alone.
+  - **Tests:** relay tests pass. The retry test sees the second handover request after about 2 seconds.
+  - **Not run:** the scripts that call paid AI (Bedrock, Nova Sonic) weren't run this time, because the AWS sign-in had expired. The README says which results predate these stricter checks.
+
+### 2026-12-18: Voice calls ride out more hiccups (issue #53)
+- **What:**
+  - **"In progress" badge:** a call now shows "In progress" for its own length plus 2 minutes. Before, any call over 8 minutes showed "Not scored" while it was still going.
+  - **Microphone list:** it always shows once the microphone is allowed. If the microphone picked last time is busy or unplugged, the call uses the default one instead of stopping with an error.
+  - **Out of voice minutes:** the call page says "No voice minutes left today" and offers "Practise by text". Before, it showed "0:00 left" with no buttons, or "This call link has expired. Please try again" in a loop.
+  - **Hanging up during a handover:** this now stops the handover completely. Leaving the page while a call is starting no longer opens a microphone or a connection afterwards, and leaving during the goodbye no longer pulls you back to the scorecard.
+  - **Relay** (needs a relay deploy to take effect):
+    - If the relay can't switch to a fresh voice stream, what you said meanwhile still reaches the persona.
+    - A typed line it can't pass on no longer ends the call.
+    - Saving a line or the call's end now tries again after a brief app hiccup, and a line that was saved before isn't saved twice.
+- **Why:** the audit found these voice edge cases.
+- **Checked:**
+  - **Chrome, local stack**, with a stand-in microphone so no real microphone was used:
+    - **Saved microphone busy:** the page fell back to the default and showed the list.
+    - **Out of minutes:** both cases ended in "No voice minutes left today" with "Practise by text": opening the page with the minutes already gone, and minutes running out after it opened.
+    - **Leaving while a call starts:** the microphone stopped and no connection opened (the old page opened one).
+    - **Badge:** 9 minutes into a 30-minute call, it says "In progress".
+  - **Local relay routes:** a call that was already used is refused with its reason, a retried line isn't saved twice, and a call with no minutes left gets a 410.
+  - **Tests:**
+    - 6 new relay tests (76 in all) and 5 new badge checks;
+    - `npm test`, 124/124 security checks, typecheck, lint and build pass.
+    - The local test calls were deleted.
+### 2026-12-18: Sign-in, keyboard and CSV fixes (issue #55)
+- **What:**
+  - **Invite page:**
+    - The sign-up and sign-in forms no longer share field ids. Clicking "Email" in the sign-in part used to type into the sign-up form.
+    - Someone signed in to the wrong account can sign out right there and come back to the same invite.
+    - The page is kept out of search results, and its secret link is never passed to another site.
+  - **Forms keep what you typed after an error:** sign up, sign in, forgot password, create company, and the compliance correction (your choice and reason). Passwords are never sent back.
+  - **Pricing page:** it gets the same phone menu as the home page.
+  - **Score chart:** each point is a link. Tab moves between points (each shows its tooltip), and Enter opens that scorecard. Dates show the same in every time zone.
+  - **Removing a team member:** it now asks once more, because it deletes their practice and scores too.
+  - **CSV export:** a cell starting with a line break and then a formula is defused too.
+  - **Sign-out:** it ends every session the browser holds, not just the first.
+  - **robots.txt:** it now also blocks `/app` itself.
+- **Not changed:**
+  - **Security headers:** preview and production already send both the nosniff and HSTS headers (Amplify adds them); only the laptop dev server lacks them.
+  - **"Two main sections":** the second one is the previous page, which Next.js keeps hidden (`display: none`) so Back is instant. Hidden content isn't read by screen readers, so they still find one main section.
+- **Why:** the audit found these accessibility, sign-in and data-safety gaps.
+- **Checked:**
+  - **Chrome, local stack:**
+    - **Invite page:** the noindex and no-referrer tags are there. "Sign out and use this invite" signs out and comes back to the invite. No ids repeat, and each label points at its own form.
+    - **Failed sign-in:** the email stays.
+    - **Leo's chart:** Tab moves point to point with its tooltip, and Enter opens the scorecard.
+    - **Correction form:** a blank reason shows the error and keeps the choice.
+  - **Tests:** 1 new CSV test. `npm test`, 124/124 security checks, typecheck, lint and build pass.
+
+### 2026-12-18: Forms check what they're given, and say when a change fails (issue #56)
+- **What:**
+  - **Call length:** a blank "Longest call" field now means the default 10 minutes, not 1 minute.
+  - **Assigning:**
+    - **Blank date:** people already assigned keep their due date. Before, it was wiped.
+    - **No due date:** a new checkbox removes the date on purpose.
+    - **Archived personas:** they can't be assigned, even from a page left open.
+    - **Other checks:** each person is counted once, a due date must be a real date, and locked demo assignments say they keep their own date.
+  - **Errors:** archiving, deleting, removing an assignment, turning off an invite link and removing a member now say when the change didn't go through. Before, a failure looked like success, or every failure was called "demo locked".
+  - **Malformed id:** saving a persona with one is refused instead of quietly creating a new persona.
+  - **Resuming practice:** an unfinished text practice is found even after five or more voice calls on the same persona. Before, a second session was started and charged.
+  - **Team report dates:** a custom date must be a real calendar date. "2026-99-99" used to match every date.
+- **Why:** the audit found these gaps in the admin forms, practice start and report filters.
+- **Where:**
+  - `src/app/persona-actions.ts`, `src/app/actions.ts` and `src/app/practice-actions.ts`;
+  - `listSessions` in `src/lib/data.ts`;
+  - `toCallMinutes` in `src/lib/personas.ts`;
+  - `isCalendarDate` in `src/lib/report-core.ts`;
+  - `failedChange` in `src/lib/notices.ts`;
+  - the assign form in `src/components/persona-manage.tsx`.
+- **Checked:**
+  - **Tests:** 4 new (call length, real dates, impossible report dates).
+  - **Chrome, local stack, demo admin, on a throwaway persona** (deleted afterwards):
+    - assigning with Dec 30, then re-assigning with a blank date, keeps Dec 30;
+    - "No due date" removes it;
+    - after archiving the persona behind the open page, Assign says "This persona is archived…";
+    - on the locked demo persona, the message says demo assignments keep their date.
+  - **Chrome, demo employee:** with a 2-hour-old text practice and 5 newer voice calls, "Continue text practice" reopened the old one.
+  - **Other checks:** `npm test`, typecheck and lint pass.
+### 2026-12-18: Scorecards read the AI's answer more carefully (issue #54)
+- **What:**
+  - **Quotes:** a quote the AI copies with the transcript's label ("EMPLOYEE E1: …", or "E1: …" inside quote marks) now counts as evidence. Before, the employee could lose points for something they really said.
+  - **Stitched quotes:** a "quote" made by stitching together the end of one reply and the start of the next no longer counts, because the employee never said it in one go.
+  - **Rule ids:** written out ("R1. MUST SAY: …", "Rule 1: …"), they are matched to the right rule.
+  - **Missing scores:** a missing or empty score is treated as an error and retried, instead of quietly becoming 1 out of 5.
+- **Why:** the audit found four ways the scorecard could misread the AI's answer and be unfair to the employee.
+- **Where:** `cleanQuote`, `saidByEmployee`, `ruleNumber` and `scoreOf` in `src/lib/scoring-core.ts`.
+- **Checked:**
+  - **Tests:** 8 new scoring tests. 7 of them fail on the old code; "a score written as text" already worked.
+  - `npm test`, typecheck and lint pass.
+### 2026-12-18: Tighter database rules for compliance and daily limits (issue #52)
+- **What:**
+  - **Compliance rules:** each rule's kind, text and tip must be plain text. A list or an object in their place used to get past the database's check.
+  - **Corrections:** the time on a correction is always the server's, so it can't be back-dated. A correction must point at a rule that scorecard really has. A new index makes deleting a session find its corrections quickly.
+  - **Daily limits:** a company's daily AI uses and voice minutes are counted one request at a time, so two requests at the same moment can't both take the last one.
+  - **Voice calls:** the database now reads the minutes left and starts the clock in one step (`start_voice_call`), which the relay's claim route uses.
+- **Why:** the audit showed the database accepted odd rule shapes, back-dated corrections and corrections for rules that don't exist. Requests at the same moment could also overspend a company's budget.
+- **Where:**
+  - migration `20261218135151_database_hardening.sql`;
+  - `src/app/api/relay/claim/route.ts`;
+  - `src/app/compliance-actions.ts` (no longer sends the time).
+- **Checked:**
+  - **Security checks:** 6 new, 124 of 124 pass:
+    - the four odd rule shapes are refused;
+    - a rule the scorecard doesn't have is refused;
+    - back-dating is refused, and the time is the server's;
+    - only the server can start a call's clock;
+    - two calls starting together share the last 400 seconds instead of both getting them;
+    - a call's clock starts only once.
+  - **Local stack:**
+    - a relay claim starts a 7-minute call, and a second claim is refused;
+    - in Chrome, an admin adds and then changes a correction, and both save with the server's time.
+  - **Other checks:** the database lint warning about the missing index is gone. `npm test`, typecheck, lint and build pass.
+
+### 2026-12-18: GitHub sign-in never leaves you stuck on the home page (issue #51)
+- **What:**
+  - **Cancelled at GitHub:** you go straight to the sign-in page with "GitHub sign-in didn't finish…".
+  - **Overlay:** "Finishing GitHub sign-in…" stays up until the sign-in moves on, and its 15-second safety net can no longer be cancelled by the address bar changing.
+- **Why:**
+  - **Stuck:** the home page only recognised two of the five sign-in parameters, so a cancelled sign-in left you on the home page with raw parameters in the address bar and nothing happening.
+  - **Overlay:** it was tied to the address bar, which the sign-in client clears as soon as it starts. A re-render at that moment could hide the overlay and cancel the safety net.
+- **Where:** `landingKind` in `src/lib/github-auth.ts`, used by `src/components/oauth-landing.tsx`. The overlay remembers what the page load was.
+- **Checked:**
+  - **Chrome, local stack:**
+    - a made-up resume handle: the address is cleared at once, but the overlay stays, and after 15 seconds you land on the sign-in page with the notice;
+    - a cancelled sign-in (`?amplifygen3_mode=token&error=access_denied`) goes straight there.
+  - **Preview, old code:** the cancelled sign-in stayed stuck on the home page. The overlay part didn't show up there in this test, but the fix removes the race either way.
+  - **Tests:** 7 new request-rules checks for the parameters.
+  - Typecheck, lint, build and `npm test` pass.
+### 2026-12-18: The team report no longer reloads itself forever
+- **What:** the team report only tidies its address when the filters really differ, never because the same filters arrive in another order.
+- **Why:** found while checking the last fixes on preview. Picking a period other than 30 days together with a pass mark, practice mode, compliance filter or "assigned only", then pressing Apply, made the page redirect to itself forever, and Chrome froze.
+  - **What happens:** on Amplify the page receives its address values in alphabetical order ("pass" before "period"), while the tidy address lists them in the report's own order.
+  - **Why tests missed it:** they never matched, so every visit redirected again. On a laptop the order is kept, so local tests never saw it. It is live in production too, and goes away with the next release.
+- **Where:** `sameQuery` in `src/lib/report-core.ts`, used by `src/app/app/reports/page.tsx`.
+- **Checked:**
+  - **Preview (before the fix):** `?period=7d&pass=85` answered with a redirect to itself, from any starting order.
+  - **Tests:** 2 new report tests, which compare the same values in another order and real differences.
+  - **Local stack:** both orders show the report with no redirect, and a default value or repeated parameter is still tidied once.
+  - `npm test`, typecheck and lint pass.
+
+### 2026-12-18: Each persona has its own pass mark, and every page agrees (issue #50)
+- **What:**
+  - **Setting it:** admins set a **pass mark** (50–100%, default 70) for each persona, next to the call length in the editor.
+  - **Employees** see it under "How you'll be scored" and on the practice card ("A score of 70% or more passes it").
+  - **Completion:** an assignment is complete only when an attempt reaches that mark. A lower score no longer completes it.
+  - **Wording:** the dashboard and the persona page say **"Passed"**, **"Practised, best 40% · Overdue"**, "Due Jan 15, 2027" or "No due date", the same as the team report.
+  - **Team report:** each scenario is judged by its own mark. The report's pass mark field is now an optional override (empty means "each scenario's own"), and the CSV's "Pass mark %" column is per row.
+  - **Archived scenarios:** an assignment that wasn't passed shows as **"Closed (archived)"**. It no longer counts as assigned or overdue, because employees can't open the scenario any more.
+  - **Admins** who were assigned a scenario appear in the team report even before they practise.
+- **Why:** the first scored attempt used to complete an assignment whatever its score. So Ethan's 40% showed "Completed" on the persona page and "Overdue" in the report. Archived scenarios stayed overdue forever, and assigned admins were missing from the report's counts.
+- **Existing assignments:** recalculated by the migration. Each one is complete at its first attempt at or above the mark, otherwise open again. The demo team's history is rebuilt the same way.
+- **Where:**
+  - database: `migrations/20261218132532_pass_mark_per_persona.sql` (the `pass_mark` column, a 12-argument `save_persona`, the demo refresh, and the recalculation). The older `save_persona` keeps the stored mark;
+  - app: `src/lib/personas.ts` (`toPassMark`, `assignmentStatusText`), `src/lib/score-session.ts`, `src/lib/report-core.ts` (`markFor`, `reportPeople`, the "closed" status), the editor, dashboard, persona page, team report, person page and score chart.
+- **Checked:**
+  - **Security checks:** 4 new, 118 in all, all passing. A mark below 50 is refused; employees can read the mark but not change it; the older save keeps it.
+  - **Report tests:** 10 new (own marks, the override, per-row CSV marks, archived scenarios, assigned admins, the status words).
+  - **Chrome, local stack:**
+    - Ethan shows "Practised, best 40% · Overdue" on the persona page, matching the report (before: "Completed");
+    - the report reads "each scenario's pass mark", and `?pass=90` reads "pass mark 90% for every scenario";
+    - the employee sees "Pass mark 70% overall";
+    - the editor row lines up.
+  - `npm test`, lint, build and `local db lint` pass.
+
+### 2026-12-18: The team report's filters always show what you're looking at (issue #48)
+- **What:**
+  - the filter bar is drawn again whenever its filters change through a link: Reset, "N need review", the tabs, or a skills-grid scenario;
+  - the skills grid's chosen scenario is kept when you press Apply.
+- **Why:**
+  - before, those links changed the report but left the old values in the fields. After Reset, the fields still said "Last 7 days" and pass mark 85, and the next Apply brought them back;
+  - "4 need review" showed the right attempts while the Compliance field still said "Any result";
+  - Apply on the skills grid jumped back to the default scenario.
+- **Where:** `src/components/report-filters.tsx`. The form is keyed by its filters, and the skills scenario is a hidden field.
+- **Checked in Chrome, local stack, demo admin:**
+  - from `?period=7d&pass=85`, Reset shows Last 30 days and 70;
+  - "4 need review" shows "Needs review only";
+  - on the skills grid, picking "New hire locked out on day one" then Apply keeps it;
+  - typecheck and lint pass.
+
+### 2026-12-18: Each scoring criterion and rule needs its own name (issue #49)
+- **What:**
+  - a persona can no longer have two scoring criteria with the same name, or the same compliance rule twice;
+  - case and spacing don't matter, so "Empathy" and " empathy " count as the same;
+  - the editor marks the repeat as you type ("Same name as criterion 1"), and saving explains what to fix;
+  - the database refuses repeats too, for anyone writing to it directly;
+  - an AI draft drops any repeat before you see it.
+- **Why:** scores are matched to criteria by name. Two criteria called "Empathy" both got the first one's score and feedback, and the second was lost. The team report showed the skill twice and counted it twice.
+- **Personas saved before this:**
+  - scoring gives each copy its own score, in order;
+  - the skills grid shows the name once;
+  - the next save asks for the fix.
+- **Where:**
+  - app: `src/lib/personas.ts` (`draftProblem`, `earlierTwin`, `withoutRepeats`), `src/components/persona-editor.tsx`, `src/lib/scoring-core.ts`, `src/lib/report-core.ts`; list keys in `src/components/scorecard.tsx` and `src/app/app/reports/page.tsx`;
+  - database: `migrations/20261218131334_unique_criteria_and_rules.sql`, plus `migrations/20261218131525_repeated_names_check_inline.sql`. The first version of the check used a helper the signed-in admin isn't allowed to call, so every save failed; the security checks caught it before it left my machine.
+- **Checked:**
+  - **Security checks:** 3 new, 114 in all, all passing. Both repeats are refused by the database, and a direct write is refused too.
+  - **Tests:** new scorecard and report tests. The repeated-name scoring test fails on the old code (both copies got 4 instead of 4 and 2).
+  - **Chrome, light and dark:** the editor shows the inline warning, and Save is refused with the message. Nothing was saved.
+  - `npm test`, lint and build pass.
+
+### 2026-12-18: Scoring can't be started twice (issue #46)
+- **The scoring lock:** moving a session to "scoring" is the lock that makes it scored only once. A lock older than 2 minutes (a crash mid-way) may be taken over.
+- **What:** every claim now stamps the lock's own time (`scoring_started_at`), and the takeover reads that. The conversation's end time is never moved. A request that fails only marks the session "not scored" if the lock is still its own.
+- **Why:** the age used to be read from the conversation's end time. So after a failed score, "Score it" made a lock that already looked stale. A second click, a second tab or "Check again" could take it over while the first was still scoring. That charged the daily limit twice, ran two AI scorings, and could mark a session "not scored" mid-way.
+- **Where:** `migrations/20261218130625_scoring_lock_time.sql`, `src/lib/score-session.ts` and `moveStatus` in `src/lib/practice-server.ts`.
+- **Checked on the local stack:**
+  - a session being scored right now, whose conversation ended 10 minutes ago, answers "busy" to a second request (before: taken over);
+  - a 5-minute-old lock is still taken over;
+  - retrying a failed score keeps the conversation's real end time;
+  - 111 out of 111 security checks; `npm test`, lint and build pass.
+
+### 2026-12-18: Long voice calls can't be cut off by their own handover (issue #43)
+- **What a handover is:** a long voice call moves to a new connection (a "leg") before AWS's connection limits.
+- **The end of an older leg no longer ends the call:**
+  - **What:** each leg now reports its end with its number. The app ignores the end of an older leg while a newer one carries the call, and only ever raises the call's recorded length.
+  - **Why:** before, if the old leg ran out or dropped in the middle of a handover, it ended and scored the call while the new leg was still running. Every line after that was refused.
+- **A new leg nobody moved to gives its place back:**
+  - **What:** if the browser gives up on a handover, the new leg says it was never used. The app gives back its place, and the call goes on in the leg before.
+  - **Why:** before, closing that unused leg could end and score the live call.
+- **A call that can't start still reports its end:**
+  - **What:** if the relay can't reach Nova Sonic or can't send the opening cue, it now stops everything and reports the end.
+  - **Why:** before, that call held its whole limit (up to 60 minutes) of the day's voice minutes, and a live-call slot, until its time ran out.
+- **Lost calls count what they used:**
+  - **What:** if a call's end is never reported (the relay stopped), it holds its whole limit only while it could still be live. After that it counts from when it connected to its last saved line.
+- **Where:**
+  - app: `src/app/api/relay/end/route.ts` and `src/app/api/relay/claim/route.ts` (the leg number);
+  - database: `migrations/20261218130030_voice_minutes_after_a_lost_call.sql`;
+  - relay: `relay/app.py` (`wind_up`, and `leg` / `unused` in the end report).
+- **Checked:**
+  - **Relay tests:** 4 new, in `relay/tests/test_call_lifecycle.py`, all 69 relay tests pass. On the old relay code all 4 fail.
+  - **On the local stack:** an older leg's end left the call active, and the newer leg's next line saved (before: 409). An unused leg gave its place back, and the current leg's end then scored the call.
+  - **Lost-call minutes:** a lost 5-minute call with no lines now costs 0 seconds instead of 300. With a line 2 minutes in, it costs about 2 minutes.
+  - **Test suites:** 111 out of 111 security checks; `npm test`, lint and build pass.
+- **Deploy:** the relay half goes live only with a relay deploy.
+
+### 2026-12-18: No lost replies, no lost calls, no lost minutes (issue #45)
+- **One text reply at a time:**
+  - **What:** a text conversation now takes a "turn lock" in the database while the persona answers. A second message meanwhile, from another tab or a fast double press, gets "Wait for the reply" instead of racing the first one.
+  - **Why:** before, the first reply could be silently lost.
+  - **Saving the reply:** a reply that can't be saved now shows a message instead of looking fine. A reply that arrives after scoring has started (from another tab) isn't added to the scored conversation.
+  - **On screen:** the chat box blocks a second send at once, before the screen updates.
+- **A call in another tab is left alone:**
+  - **What:** starting a new voice call used to delete an earlier call where you hadn't spoken yet, even if that call was still going in another tab. Now only calls whose time is over are tidied up.
+- **Empty sessions keep their minutes:**
+  - **What:** a session where the employee never spoke is now marked "empty" instead of being deleted. A call's voice minutes still count towards the day's budget.
+  - **Why:** before, they were wiped.
+  - **On screen:** empty sessions don't appear in any list. Opening one goes to the persona page with "That conversation ended before you said anything".
+- **Where:**
+  - `migrations/20261218124904_empty_sessions_and_turn_lock.sql` (the `empty` status, and `turn_started_at`);
+  - `src/app/api/practice/[id]/turn/route.ts`, and `src/lib/practice-server.ts` (`takeTurn`, `releaseTurn`, `stillActive`);
+  - `src/components/practice-chat.tsx`;
+  - `src/app/practice-actions.ts` and `src/lib/voice.ts` (`callMayBeLive`);
+  - `src/lib/score-session.ts`.
+- **Checked on the local stack:**
+  - **Text turns:** a message while a reply is on its way gets 409 "Wait for the reply". A stale lock (60 seconds old) is taken over and released afterwards. A conversation being scored refuses new messages.
+  - **An empty call** reported by the relay (42 seconds) is kept as empty, and the day's voice budget goes from 6,900 to 7,158 seconds left: the 42 seconds still count.
+  - **Starting a new voice call** in Chrome left a call that began 30 seconds earlier untouched, and marked a 20-minute-old silent call as empty.
+  - **Test suites:** 111 out of 111 security checks; `npm test`, lint and build pass.
+
+### 2026-12-18: Three gaps in the leak guard closed (issue #44)
+- **What it is:** the leak guard stops a persona from revealing its hidden instructions.
+- **Names with a title:**
+  - **What:** a persona called "Dr. Priya Patel" saying "You are Dr. Patel, a surgeon who..." is now caught. So are names with accents ("José") and personas with no name.
+  - **Why:** before, the name check silently never matched these. With no name, it also skipped the checks for "Curveball:" and "Mood:".
+- **Text chat while streaming:**
+  - **What:** replies now stream with "*sighs*" and tags removed before the check.
+  - **Why:** a stage direction in the middle of copied instructions used to hide the copy until the reply had finished, so up to 4 words reached the screen first. Now at most one can.
+  - **Held-back words:** they're now counted the way the guard counts them.
+- **Voice calls:**
+  - **What:** a reply the guard holds back now stays held back until the employee speaks or a new stream starts.
+  - **Why:** before, saving the lines for a handover in the middle of a held-back reply let the rest of it play.
+  - **Wrap-up:** if a held-back reply came just before the "please wrap up" cue, the relay waits for it to finish, so the wrap-up reply is heard. The call still ends exactly on time.
+- **Where:**
+  - app: `src/lib/roleplay-core.ts` (`callNames`, `streamStep`, `safeEnd`) and `src/lib/roleplay.ts`;
+  - relay: `relay/leak_guard.py` and `relay/app.py`.
+- **Checked:**
+  - **Shared cases:** 9 new, in `src/lib/leak-cases.json`, for a titled name, a name with accents and no name. Both guards pass all 24; the old code missed 5 of them.
+  - **Node streaming test:** the old code showed 4 words of a copied run, the new code shows none.
+  - **Relay tests:** 4 new, in `relay/tests/test_held_back_reply.py`, all 65 relay tests pass. On the old relay code, the handover test fails.
+
+### 2026-12-18: Demo sign-in only from our own pages, and a sturdier shared demo (issue #47)
+- **Demo sign-in:**
+  - **What:** "Try as Admin" and "Try as Employee" now only work from our own pages. Another website's hidden form gets a 403.
+  - **Why:** before, another site could secretly sign a visitor into the shared demo ("login CSRF"), replacing their own session.
+- **The demo company's name and invite link are now protected,** like its personas and people:
+  - **What:** a visitor signed in as the demo admin can no longer rename the demo company, turn off its invite link, or make new invite links. New links would let anyone join the shared demo with their own account.
+  - **On screen:** the admin page in the demo still shows the link to copy, but without "New link" or "Turn off".
+  - **Nightly repair:** it puts the company name back and makes sure there is always one active invite link (links expire after 30 days).
+- **Nightly repair reports failures:**
+  - **What:** the job now answers "failed" (500) if either step fails, so Amazon EventBridge tries again. Before, a failed team rebuild still answered "OK".
+  - **Overlapping runs:** the repair and the team rebuild each take a lock, so two overlapping runs can't create the sample team's history twice.
+- **Where:** `src/lib/same-origin.ts`, `src/app/api/demo/[role]/route.ts`, `src/app/api/jobs/demo-repair/route.ts` and `migrations/20261218122333_demo_company_and_invites.sql`. The demo seed script now makes the invite link as the server.
+- **Checked:**
+  - 9 new request rules in `npm test` (`scripts/request-rules.mjs`);
+  - 5 new security checks: 111 out of 111;
+  - locally: a cross-site POST gets 403 and our own form still signs in; the repair and team rebuild both answer ok.
+
 ### 2026-12-17: `npm test`, and a test gate in Amplify's build
 - **What:**
   - `npm test` runs the quick rule tests in one go (leak guard, scoring and compliance, team report), and `npm run test:security` runs the 106 security checks against the local stack.

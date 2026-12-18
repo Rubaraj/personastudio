@@ -24,7 +24,13 @@ export async function POST(request: Request) {
   // Lines arrive one at a time, but retry the position in case two land together.
   for (let attempt = 0; attempt < 3; attempt++) {
     const history = await transcriptForRelay(session.id);
-    const seq = (history.at(-1)?.seq ?? -1) + 1;
+    const last = history.at(-1);
+    // The relay tries again when an answer is lost: if the first try saved this line, it's
+    // the last one, so it isn't saved twice.
+    if (body.retry === true && last && last.speaker === speaker && last.text === text) {
+      return Response.json({ ok: true, seq: last.seq });
+    }
+    const seq = (last?.seq ?? -1) + 1;
     if (await addMessage(session, seq, speaker, text)) {
       if (speaker === "persona") await updateReplies(session);
       return Response.json({ ok: true, seq });

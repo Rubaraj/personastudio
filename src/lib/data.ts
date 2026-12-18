@@ -2,7 +2,7 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser, type CurrentUser } from "./backend";
-import { isVoice, toCallMinutes, toDraft, toRules, type ComplianceRule, type Criterion, type Difficulty, type Voice } from "./personas";
+import { isVoice, toCallMinutes, toDraft, toPassMark, toRules, type ComplianceRule, type Criterion, type Difficulty, type Voice } from "./personas";
 import type { ChatMessage, CriterionScore, Scorecard, SessionStatus } from "./practice";
 import { cleanText, splitLeakedTips } from "./scoring-core";
 import { applyReviews, toResults, type ComplianceReview } from "./compliance";
@@ -120,6 +120,8 @@ export type Persona = PersonaSummary & {
   voice: Voice;
   /** The longest a voice call with this persona may run. */
   callMinutes: number;
+  /** The overall score (%) that passes. */
+  passMark: number;
 };
 
 export type Assignment = {
@@ -178,7 +180,7 @@ export async function getPersona(user: CurrentUser, id: string): Promise<Persona
   if (!isUuid(id)) return null;
   const { data, error } = await clientAs(user)
     .from("personas")
-    .select(`${SUMMARY_COLUMNS}, briefing, rubric, compliance, voice, call_minutes`)
+    .select(`${SUMMARY_COLUMNS}, briefing, rubric, compliance, voice, call_minutes, pass_mark`)
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not load persona: ${error.code ?? ""} ${error.message}`);
@@ -190,6 +192,7 @@ export async function getPersona(user: CurrentUser, id: string): Promise<Persona
     rules: toRules(data.compliance),
     voice: isVoice(data.voice) ? data.voice : "tiffany",
     callMinutes: toCallMinutes(data.call_minutes),
+    passMark: toPassMark(data.pass_mark),
   };
 }
 
@@ -387,15 +390,18 @@ export async function listComplianceReviews(
  */
 export async function listSessions(
   user: CurrentUser,
-  filter: { personaId?: string; employeeId?: string; limit?: number } = {},
+  filter: { personaId?: string; employeeId?: string; status?: "active"; mode?: "text" | "voice"; limit?: number } = {},
 ): Promise<SessionSummary[]> {
   let query = clientAs(user)
     .from("practice_sessions")
     .select(`${SESSION_COLUMNS}, scorecards(overall_pct), personas(title)`)
+    .neq("status", "empty") // nothing was said: not an attempt
     .order("started_at", { ascending: false })
     .limit(filter.limit ?? 200);
   if (filter.personaId) query = query.eq("persona_id", filter.personaId);
   if (filter.employeeId) query = query.eq("employee_id", filter.employeeId);
+  if (filter.status) query = query.eq("status", filter.status);
+  if (filter.mode) query = query.eq("mode", filter.mode);
   const { data, error } = await query;
   if (error) throw new Error(`Could not load practice sessions: ${error.code ?? ""} ${error.message}`);
   return (data ?? []).map((s) => {
