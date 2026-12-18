@@ -139,12 +139,14 @@ function PublicSide({ persona }: { persona: Persona }) {
 }
 
 async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Persona }) {
-  const [assignments, attempts] = await Promise.all([
+  const [assignments, attempts, unfinished] = await Promise.all([
     listMyAssignments(user),
     listSessions(user, { personaId: persona.id, employeeId: user.id, limit: 20 }),
+    // Looked for on its own: after 20 newer attempts it isn't in the list above any more.
+    listSessions(user, { personaId: persona.id, employeeId: user.id, status: "active", mode: "text", limit: 1 }),
   ]);
   const mine = assignments.find((a) => a.personaId === persona.id);
-  const unfinishedText = attempts.some((s) => s.status === "active" && s.mode === "text");
+  const unfinishedText = unfinished.length > 0;
   const voice = voiceConfigured();
   return (
     <Card>
@@ -369,7 +371,7 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{m?.displayName || m?.email || "Former member"}</p>
                         <p className="text-xs text-muted-foreground">
-                          {assignmentStatusText(a, people.get(a.employeeId)?.best)}
+                          {assignmentStatusText({ ...a, archived: persona.archived }, people.get(a.employeeId)?.best)}
                         </p>
                       </div>
                       {a.locked ? (

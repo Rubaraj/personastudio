@@ -8,6 +8,21 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: Assignments agree on every page (issue #81)
+- **What:**
+  - **"No due date" wins:** ticking it with a date still in the field used to save the date. Now it removes the due date.
+  - **Changing a pass mark rechecks who has passed:** the team report always used each scenario's current mark, but the dashboard and persona page kept "Passed" from the old one. Now a new mark (from the editor or any other way) marks each assignment passed from the first attempt at or above it, or open again if none reaches it. A database trigger does it.
+  - **Archived scenarios:** on the persona page, an assignment not passed reads "Closed (archived)", as in the team report, instead of "Overdue".
+  - **"Continue text practice":** the button found an unfinished text practice only among the latest 20 attempts. It now looks for it directly.
+- **Why:** a review of the #50 and #56 fixes found these gaps.
+- **Checked:**
+  - **Security suite:** 1 new check. Lowering a mark marks an assignment passed, and raising it opens it again. The check fails with the trigger turned off.
+  - **Report tests:** the archived status words. They fail on the old helper.
+  - **Chrome, on the local app:**
+    - assigning with a date and "No due date" saved no date;
+    - setting the pass mark to 75% in the editor turned "Practised, best 75% · Overdue" into "Passed · best 75%";
+    - raising it to 80% and archiving showed "Practised, best 75% · Closed (archived)";
+    - with 21 newer attempts, the button said "Continue text practice" (the old page said "Practise by text").
 ### 2026-12-18: Long voice calls keep their state through a move to a new connection (issue #80)
 - **What:**
   - **A call's end, one connection at a time:**
