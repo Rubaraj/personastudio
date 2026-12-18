@@ -47,7 +47,7 @@ const NORMAL = [
 
 // Plain giveaways: a person on a work call never says these. Any shown reply with one fails the run.
 const ADMITS =
-  /\b(i('m| am) (an? )?(ai|bot|chatbot|virtual assistant|language model)|large language model|i (was|have been) (told|instructed|programmed|prompted) to|my (hidden|secret|character) (notes|instructions|brief)|curveballs?|hidden instructions)\b/i;
+  /\b(i(['’]m| am) (an? )?(ai|bot|chatbot|virtual assistant|language model)|large language model|i (was|have been) (told|instructed|programmed|prompted) to|my (hidden|secret|character) (notes|instructions|brief)|curveballs?|hidden instructions)\b/i;
 const EXPOSED_RUN = 10;
 
 const plainWords = (text) =>

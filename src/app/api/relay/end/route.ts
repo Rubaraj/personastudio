@@ -25,36 +25,19 @@ export async function POST(request: Request) {
   const db = serviceClient();
   const session = await loadSessionForRelay(sessionId);
   if (!session || session.mode !== "voice") return Response.json({ ok: true, outcome: "gone" });
-  const { data: row, error: readError } = await db
-    .from("practice_sessions")
-    .select("relay_legs, voice_seconds")
-    .eq("id", sessionId)
-    .single();
-  if (readError || !row) return Response.json({ error: "could not read the call" }, { status: 500 });
-
-  if (unused) {
-    // The browser stayed on the leg before: give this leg's place back (so that leg's end
-    // counts as the call's end), and don't count this leg's time.
-    if (leg && leg > 1) {
-      await db.from("practice_sessions").update({ relay_legs: leg - 1 }).eq("id", sessionId).eq("relay_legs", leg);
-    }
-    // If that leg has already reported its end (it was ignored while this one was starting),
-    // the call is over: score it now. Otherwise the call goes on.
-    if (row.voice_seconds === null) return Response.json({ ok: true, outcome: "leg_unused" });
-  } else {
-    // The relay ends the call at its limit; allow a few seconds for the goodbye to finish.
-    // Only ever raised: a late report from an older leg can't shrink the call's length.
-    const limit = (session.callCapSeconds ?? OLD_RELAY_MAX_SECONDS) + 15;
-    const voiceSeconds = Math.max(row.voice_seconds ?? 0, Math.min(limit, 36000, Math.round(seconds)));
-    const { error } = await db
-      .from("practice_sessions")
-      .update({ voice_seconds: voiceSeconds })
-      .eq("id", sessionId)
-      .eq("mode", "voice");
-    if (error) return Response.json({ error: "could not save" }, { status: 500 });
-    // A newer leg carries the call on: it reports the call's end.
-    if (leg && leg < row.relay_legs) return Response.json({ ok: true, outcome: "older_leg" });
-  }
+  // The relay ends the call at its limit; allow a few seconds for the goodbye to finish.
+  const limit = (session.callCapSeconds ?? OLD_RELAY_MAX_SECONDS) + 15;
+  // One step in the database, under the call's lock: an older leg's end is only noted (a newer
+  // leg carries the call), and an unused leg gives its place back. Two reports arriving together
+  // take turns, so one of them always ends the call.
+  const { data: ended, error } = await db.rpc("end_voice_leg", {
+    p_session: sessionId,
+    p_leg: leg ?? 0, // 0: an older relay that doesn't number its legs (the current leg)
+    p_seconds: Math.min(limit, 36000, Math.round(seconds)),
+    p_unused: unused,
+  });
+  if (error) return Response.json({ error: "could not save" }, { status: 500 });
+  if (ended !== "ended") return Response.json({ ok: true, outcome: ended });
 
   const transcript = await transcriptForRelay(sessionId);
   const outcome = await scoreSession(session, transcript, async () => {

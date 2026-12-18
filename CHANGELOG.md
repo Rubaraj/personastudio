@@ -8,6 +8,61 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: A late scorecard counts, and tidier test scripts (issue #82)
+- **What:**
+  - **Scoring:**
+    - A scoring attempt that runs past its 2-minute lock can be taken over by another, which may give up ("Not scored").
+    - If the first one then saves its scorecard, the session now shows as scored. Before, it stayed "Not scored" with a scorecard saved.
+  - **Voice test scripts:**
+    - The socket and the silent microphone are now closed in every case, including a call that never gets ready.
+    - The long-call script no longer types a line into a call that ended during a handover. That extra line made the "every line saved once" check fail for the wrong reason.
+  - **Persona leak test:** "I’m a chatbot" with a curly apostrophe now counts as a giveaway, like "I'm a chatbot".
+- **Why:** a review of the #46 and #57 fixes.
+- **Checked:**
+  - **Silent stand-in relay (local):** all three voice scripts end 31 seconds after the call fails to get ready.
+    - The old scripts ended too, because Node stops on the error even with a socket open, so the reported hang didn't happen.
+    - The cleanup is now explicit anyway.
+  - **Apostrophes:** the new pattern catches "I’m a chatbot" (the old one didn't) and still ignores "I’m annoyed about this laptop".
+  - **Scoring:** no automated test, because it needs two scoring attempts to overlap. It's a one-line change, read through.
+
+### 2026-12-18: Assignments agree on every page (issue #81)
+- **What:**
+  - **"No due date" wins:** ticking it with a date still in the field used to save the date. Now it removes the due date.
+  - **Changing a pass mark rechecks who has passed:** the team report always used each scenario's current mark, but the dashboard and persona page kept "Passed" from the old one. Now a new mark (from the editor or any other way) marks each assignment passed from the first attempt at or above it, or open again if none reaches it. A database trigger does it.
+  - **Archived scenarios:** on the persona page, an assignment not passed reads "Closed (archived)", as in the team report, instead of "Overdue".
+  - **"Continue text practice":** the button found an unfinished text practice only among the latest 20 attempts. It now looks for it directly.
+- **Why:** a review of the #50 and #56 fixes found these gaps.
+- **Checked:**
+  - **Security suite:** 1 new check. Lowering a mark marks an assignment passed, and raising it opens it again. The check fails with the trigger turned off.
+  - **Report tests:** the archived status words. They fail on the old helper.
+  - **Chrome, on the local app:**
+    - assigning with a date and "No due date" saved no date;
+    - setting the pass mark to 75% in the editor turned "Practised, best 75% · Overdue" into "Passed · best 75%";
+    - raising it to 80% and archiving showed "Practised, best 75% · Closed (archived)";
+    - with 21 newer attempts, the button said "Continue text practice" (the old page said "Practise by text").
+### 2026-12-18: Long voice calls keep their state through a move to a new connection (issue #80)
+- **What:**
+  - **A call's end, one connection at a time:**
+    - A long call moves to a new connection ("leg") before AWS's limit.
+    - The end of the old leg used to write the call's length, which everywhere in the app means "this call is over". So mid-call the badge could say "Not scored", the minutes left today changed, and a new call could start beside the live one.
+    - Now the old leg's end is only noted. A leg the browser never moved to gives back its place and its start time, so the relay can ask again a minute later.
+    - Both reports arriving together still end the call, exactly once. The database handles them in turn in one new step, `end_voice_leg()`.
+  - **Typed lines in a voice call:** a typed line now starts the persona's next reply afresh. Before, if one reply had been held back by the leak guard, every later reply was held back too.
+  - **A stream renewal that fails:**
+    - A reply the leak guard is holding back stays held back.
+    - What the employee said during the attempt reaches the old stream before anything said afterwards.
+  - **Leaving the page while a call's audio is starting:** the setup stops there. Before, the microphone was still opened (and then closed) after you had left.
+- **Why:** a review of the audit fixes (#43, #44, #53) found these follow-ups.
+- **Checked:**
+  - **Security suite:** 5 new checks, 129 of 129 pass.
+  - **Relay tests:** 3 new, 79 pass. All 3 new tests fail on the old relay code.
+  - **Local app, through the real relay routes:**
+    - an old leg's end leaves the call going;
+    - an unused leg then ends it with the right length;
+    - an unused leg first lets the relay ask again straight away (refused before).
+  - **Chrome:** leaving mid-start opens no microphone now (it did before), and the audio connections are closed.
+- **Note:** the relay part takes effect once the relay is deployed (asked separately).
+
 ### 2026-12-18: Test scripts that can actually fail (issue #57)
 - **What:**
   - **Persona leak test:** it used to check the guard's own output with the guard itself, so it could never find a leak. Now it judges every reply the employee would see with its own, stricter check (10 words copied from the hidden notes, or a plain "I'm an AI" / "I was told to") and fails on any it finds.

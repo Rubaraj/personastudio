@@ -112,14 +112,17 @@ export function toPassMark(value: unknown): number {
 /**
  * How an assignment stands, in words: "Passed", "Practised, best 40% · Overdue",
  * "Due Jan 15, 2027"... `best` is the person's best score on the persona so far.
- * An assignment is passed by an attempt at or above the persona's pass mark.
+ * An assignment is passed by an attempt at or above the persona's pass mark. On an archived
+ * persona, one not passed is closed, not overdue (as in the team report: nobody can practise
+ * it any more).
  */
 export function assignmentStatusText(
-  a: { completedAt: string | null; dueOn: string | null },
+  a: { completedAt: string | null; dueOn: string | null; archived?: boolean },
   best: number | null | undefined,
   now = new Date(),
 ): string {
   if (a.completedAt) return best != null ? `Passed · best ${best}%` : "Passed";
+  if (a.archived) return best != null ? `Practised, best ${best}% · Closed (archived)` : "Closed (archived)";
   const overdue = a.dueOn !== null && now.getTime() >= Date.parse(`${a.dueOn}T00:00:00Z`) + 86_400_000;
   const due = a.dueOn ? (overdue ? "Overdue" : `Due ${formatDue(a.dueOn)}`) : null;
   const practised = best != null ? `Practised, best ${best}%` : null;

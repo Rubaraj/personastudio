@@ -1,5 +1,6 @@
 """A call rides out brief failures: a planned stream swap that fails keeps what the employee
-said meanwhile, a typed line Sonic can't take doesn't end the call, saving a line or the
+said meanwhile (in order) and the leak guard's hold on a reply, a typed line Sonic can't take
+doesn't end the call, a typed line starts the persona's next reply afresh, saving a line or the
 call's end tries again after a brief app failure (without saving a line twice), and a refused
 call says why. Fake streams, browser and app: no AWS."""
 
@@ -17,6 +18,7 @@ import app  # noqa: E402
 from app import claim_refusal  # noqa: E402
 from test_handover import make_call as make_handover_call, until  # noqa: E402
 from test_stream_renewal import LOUD_FRAME, QUIET_FRAME, FakeStream, make_call, reset_fakes  # noqa: E402
+from test_held_back_reply import LEAK_REST, LEAK_START, audio_frames, captions, persona_says  # noqa: E402
 
 
 def run(scenario):
@@ -49,6 +51,55 @@ def test_a_failed_planned_swap_sends_what_was_said_meanwhile_to_the_old_stream()
     run(scenario)
 
 
+def test_a_failed_swap_replays_held_audio_before_new_microphone_audio():
+    """Issue #80: the microphone goes back to the old stream only after what was held."""
+    class Slow(FakeStream):
+        async def mic(self, pcm):
+            await asyncio.sleep(0.02)  # each frame takes a moment to send
+            self.frames.append(pcm)
+            first_sent.set()
+
+    first_sent = asyncio.Event()
+
+    async def scenario():
+        call = make_call()
+        call.new_stream = lambda: Slow(call)
+        call.sonic = await call.start_stream([])
+        old = call.sonic
+        FakeStream.fail_opens, FakeStream.open_delay = 2, 0.05  # both attempts fail
+        swap = asyncio.create_task(call.swap("renew"))
+        await asyncio.sleep(0.01)
+        held = [bytes([n]) * 960 for n in (1, 2, 3)]
+        for frame in held:
+            await call.mic(frame)  # said during the attempt
+        await asyncio.wait_for(first_sent.wait(), 5)  # the held audio is being replayed...
+        late = bytes([9]) * 960
+        await call.mic(late)  # ...when the employee says more
+        await swap
+        assert old.frames == held + [late]
+        assert not call.swapping and call.held == []
+        call.closed.set()
+
+    run(scenario)
+
+
+def test_a_failed_swap_keeps_a_held_back_reply_held_back():
+    """Issue #80: the leak guard starts afresh only once a new stream is open."""
+    async def scenario():
+        call = make_call()
+        call.sonic = await call.start_stream([])
+        await persona_says(call, LEAK_START)
+        assert call.blocked
+        FakeStream.fail_opens = 2  # renewing fails: the old stream carries on
+        await call.swap("renew")
+        assert call.blocked
+        await persona_says(call, LEAK_REST)  # the rest of the same reply, on the old stream
+        assert LEAK_REST not in captions(call) and audio_frames(call) == []
+        call.closed.set()
+
+    run(scenario)
+
+
 # -- typed lines ---------------------------------------------------------------------------
 
 
@@ -70,6 +121,26 @@ def test_a_typed_line_sonic_cant_take_doesnt_end_the_call():
         browser.say({"type": "end"})
         await asyncio.wait_for(reader, 2)
         assert call.end_reason == "hangup"
+
+    run(scenario)
+
+
+def test_the_reply_after_a_typed_line_starts_afresh():
+    """Issue #80: Sonic doesn't echo a typed line back as the employee's words, so the typed
+    line itself ends the held-back reply; otherwise every later reply stayed held back."""
+    async def scenario():
+        call, browser = make_handover_call([])
+        call.sonic = await call.start_stream([])
+        reader = asyncio.create_task(call.from_browser())
+        await persona_says(call, LEAK_START)
+        assert call.blocked
+        browser.say({"type": "say", "text": "Sorry, what was that?"})
+        assert await until(lambda: ("USER", "Sorry, what was that?") in call.sonic.texts)
+        await persona_says(call, "I said my laptop arrived cracked.")
+        assert not call.blocked
+        assert "I said my laptop arrived cracked." in captions(call)
+        browser.say({"type": "end"})
+        await asyncio.wait_for(reader, 2)
 
     run(scenario)
 

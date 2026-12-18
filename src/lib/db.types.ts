@@ -389,8 +389,11 @@ export type Database = {
           id: string
           mode: string
           persona_id: string
+          relay_ended_leg: number | null
+          relay_ended_seconds: number | null
           relay_leg_at: string | null
           relay_legs: number
+          relay_prev_leg_at: string | null
           relay_started_at: string | null
           replies: number
           scoring_started_at: string | null
@@ -407,8 +410,11 @@ export type Database = {
           id?: string
           mode?: string
           persona_id: string
+          relay_ended_leg?: number | null
+          relay_ended_seconds?: number | null
           relay_leg_at?: string | null
           relay_legs?: number
+          relay_prev_leg_at?: string | null
           relay_started_at?: string | null
           replies?: number
           scoring_started_at?: string | null
@@ -425,8 +431,11 @@ export type Database = {
           id?: string
           mode?: string
           persona_id?: string
+          relay_ended_leg?: number | null
+          relay_ended_seconds?: number | null
           relay_leg_at?: string | null
           relay_legs?: number
+          relay_prev_leg_at?: string | null
           relay_started_at?: string | null
           replies?: number
           scoring_started_at?: string | null
@@ -599,6 +608,15 @@ export type Database = {
     Functions: {
       accept_invite: { Args: { invite_token: string }; Returns: string }
       create_company: { Args: { company_name: string }; Returns: string }
+      end_voice_leg: {
+        Args: {
+          p_leg: number
+          p_seconds: number
+          p_session: string
+          p_unused: boolean
+        }
+        Returns: string
+      }
       invite_info: {
         Args: { invite_token: string }
         Returns: {

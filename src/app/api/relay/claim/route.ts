@@ -78,10 +78,12 @@ export async function POST(request: Request) {
     if (since < HANDOVER_GAP_SECONDS || legs.relay_legs >= maxCallLegs(capSeconds)) {
       return refuse(409, "too many connections for this call");
     }
-    // Counted only if no other leg connected meanwhile.
+    // Counted only if no other leg connected meanwhile. The time it replaces is kept: if the
+    // browser never moves to this leg, the leg gives its place back, time included, so asking
+    // again a minute later isn't refused as too soon.
     const { data: joined } = await db
       .from("practice_sessions")
-      .update({ relay_legs: legs.relay_legs + 1, relay_leg_at: now })
+      .update({ relay_legs: legs.relay_legs + 1, relay_leg_at: now, relay_prev_leg_at: legs.relay_leg_at })
       .eq("id", session.id)
       .eq("relay_legs", legs.relay_legs)
       .select("id");
