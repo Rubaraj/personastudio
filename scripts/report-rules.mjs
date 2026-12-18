@@ -221,6 +221,8 @@ const data = {
 {
   check("formula defused", csvCell("=HYPERLINK(1)") === "'=HYPERLINK(1)" && csvCell("+1") === "'+1" && csvCell("@x") === "'@x");
   check("negative numbers stay numbers", csvCell(-5) === "-5");
+  // Issue #55: a line break before the formula still starts a formula in some spreadsheets.
+  check("a formula after a line break is defused too", csvCell("\n=HYPERLINK(1)") === `"'\n=HYPERLINK(1)"`);
   check("quotes, commas and line breaks quoted", csvCell('a "b", c\nd') === '"a ""b"", c\nd"');
   check("BOM and CRLF", toCsv([["a", "b"]]) === "﻿a,b\r\n");
   const r = buildReport(data, parseFilters({}), NOW);

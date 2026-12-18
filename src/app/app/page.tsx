@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { signOut, revokeInvite, removeMember } from "@/app/actions";
+import { signOut, revokeInvite } from "@/app/actions";
 import { CreateCompanyForm, NewInviteButton } from "@/components/auth-forms";
 import { CopyLinkButton } from "@/components/copy-button";
 import { SiteHeader } from "@/components/site-header";
@@ -25,6 +25,7 @@ import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
 import { formatWhen } from "@/lib/practice";
 import { PendingButton } from "@/components/pending-button";
+import { RemoveMemberButton } from "@/components/remove-member";
 import { SessionBadge } from "@/components/session-badge";
 import { buildReport, parseFilters } from "@/lib/report-core";
 import { loadReportData } from "@/lib/reports";
@@ -165,10 +166,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
                       {m.role === "admin" ? "Admin" : "Employee"}
                     </Badge>
                     {m.role === "employee" && !m.locked ? (
-                      <form action={removeMember}>
-                        <input type="hidden" name="userId" value={m.userId} />
-                        <PendingButton variant="ghost" size="xs" idle="Remove" busy="Removing…" />
-                      </form>
+                      <RemoveMemberButton userId={m.userId} name={m.displayName || m.email} />
                     ) : null}
                   </div>
                 </li>
