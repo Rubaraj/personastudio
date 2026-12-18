@@ -8,6 +8,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-18: The team report no longer reloads itself forever
+- **What:** the team report only tidies its address when the filters really differ, never because the same filters arrive in another order.
+- **Why:** found while checking the last fixes on preview. Picking a period other than 30 days together with a pass mark, practice mode, compliance filter or "assigned only", then pressing Apply, made the page redirect to itself forever, and Chrome froze.
+  - **What happens:** on Amplify the page receives its address values in alphabetical order ("pass" before "period"), while the tidy address lists them in the report's own order.
+  - **Why tests missed it:** they never matched, so every visit redirected again. On a laptop the order is kept, so local tests never saw it. It is live in production too, and goes away with the next release.
+- **Where:** `sameQuery` in `src/lib/report-core.ts`, used by `src/app/app/reports/page.tsx`.
+- **Checked:**
+  - **Preview (before the fix):** `?period=7d&pass=85` answered with a redirect to itself, from any starting order.
+  - **Tests:** 2 new report tests, which compare the same values in another order and real differences.
+  - **Local stack:** both orders show the report with no redirect, and a default value or repeated parameter is still tidied once.
+  - `npm test`, typecheck and lint pass.
+
 ### 2026-12-18: Each persona has its own pass mark, and every page agrees (issue #50)
 - **What:**
   - **Setting it:** admins set a **pass mark** (50–100%, default 70) for each persona, next to the call length in the editor.
