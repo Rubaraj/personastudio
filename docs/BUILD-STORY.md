@@ -292,6 +292,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The fix keeps it static: after the page loads, it asks a tiny endpoint "signed in, yes or no?" and swaps "Sign in" for "Dashboard". The logo on signed-in pages now goes to the dashboard, and the sign-in page sends signed-in visitors straight there.
 - Lesson: a bug report describes what the user *saw*. Here "signed out" really meant "the page looked signed out", and the fix was in the page, not in sign-in.
 
+**Two admins, and never zero (Dec 21).**
+- Adding "Make admin" was the easy part. The interesting rule was the opposite one: a company must never end up with *no* admin, or nobody could manage it again.
+- That can happen in more than one way (stepping down, being removed, later deleting your account), and two admins could each demote the other at the same moment. So the rule lives in one place, the database, and each change takes a lock on the company first, so two changes happen one after the other, never together.
+- As before, we proved the test really tests it: with the guard switched off, exactly the "last admin" checks failed.
+
 ---
 
 ## Tips for other builders (collected as we go)

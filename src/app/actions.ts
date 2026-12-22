@@ -233,7 +233,23 @@ export async function revokeInvite(formData: FormData) {
   refresh();
 }
 
-/** Admins only: remove an employee from the company (never yourself). */
+/**
+ * Admins only: make someone an admin, or an admin an employee (yourself included). The database
+ * checks who may do it, and never lets a company end up without an admin.
+ */
+export async function setMemberRole(formData: FormData) {
+  const user = await readCurrentUser();
+  if (!user) redirect("/signin");
+  const role = text(formData, "role", 16);
+  const { error } = await clientAs(user).rpc("set_member_role", {
+    p_user: text(formData, "userId", 128),
+    p_role: role === "admin" ? "admin" : "employee",
+  });
+  if (error) redirect(`/app?notice=${failedChange(error)}`);
+  redirect("/app?notice=role_changed");
+}
+
+/** Admins only: remove someone else from the company (never yourself; never the last admin). */
 export async function removeMember(formData: FormData) {
   const user = await readCurrentUser();
   if (!user) redirect("/signin");

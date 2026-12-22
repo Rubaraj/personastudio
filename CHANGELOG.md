@@ -8,6 +8,22 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-21: A company can have more than one admin
+- **What:**
+  - **Make admin / Make employee:** on the dashboard's Team list, an admin can make an employee an admin, or an admin an employee. Each asks once more on the page.
+  - **Step down:** an admin can make themselves an employee, as long as another admin stays.
+  - **Remove:** admins can now also remove another admin (never themselves).
+  - **Always one admin:** a company can never be left without an admin. This is checked in the database for every way it could happen: a role change, removing someone, and (coming next) deleting an account. Two admins acting at the same moment can't get around it, because each change waits for the other.
+  - **Your assignments for admins:** someone made an admin keeps what was assigned to them before, in a "Your assignments" card on their dashboard.
+  - **The shared demo:** its people keep their roles; the buttons don't show there.
+  - Invite links still join people as employees.
+- **Why:** the owner pointed out that a company had exactly one admin, with no way to add another or hand over.
+- **How:** a new database step, `set_member_role()`, checks who is asking. A guard on the members table (`keep_an_admin`) refuses any change that would leave a company with no admin, except when the whole company is being deleted.
+- **Checked:**
+  - **Security suite:** 10 new checks, 141 of 141 pass. An employee can't make themselves an admin; another company's admin can't change roles; the only admin can't step down, and even the server can't remove a company's last admin; a new admin sees the invite links; roles can't be changed in the demo.
+  - With the guard switched off, the last-admin checks fail, so they really test it.
+  - **Chrome, on the laptop copy:** made a team member an admin ("Role updated", the badge changed), then an employee again. The confirmation wraps onto its own line on narrow cards.
+
 ### 2026-12-21: The logo no longer looks like it signs you out
 - **What:**
   - **Logo:** on signed-in pages, the PersonaStudio logo now goes to your dashboard instead of the public home page.

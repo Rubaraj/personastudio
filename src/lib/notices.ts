@@ -12,6 +12,8 @@ export const NOTICES = {
   demo_locked: "Demo personas are shared by every visitor, so they can’t be changed. Create your own persona to try editing.",
   demo_item_locked: "This is part of the shared demo, so it can’t be changed.",
   change_failed: "That change didn’t go through. Please try again.",
+  last_admin: "A company needs at least one admin. Make someone else an admin first.",
+  role_changed: "Role updated.",
   practice_limit:
     "Today's practice limit is used up. Please come back tomorrow.",
   practice_empty: "That conversation ended before you said anything, so there was nothing to score.",
@@ -26,6 +28,7 @@ export type NoticeCode = keyof typeof NOTICES;
 
 /** The notice for a failed change: the shared demo's own rows refuse changes with their own message. */
 export function failedChange(error: { message?: string }, demo: NoticeCode = "demo_item_locked"): NoticeCode {
+  if (error.message?.includes("at least one admin")) return "last_admin";
   return error.message?.includes("shared demo") ? demo : "change_failed";
 }
 

@@ -549,6 +549,32 @@ try {
   expect("A pricing button can't link to a script", Boolean(badLink.error));
   await service.from("pricing_plans").delete().eq("id", "check-hidden");
 
+  // --- More than one admin: who can change roles, and a company always keeps an admin.
+  const roleOf = async (id) => (await service.from("members").select("role").eq("user_id", id).single()).data?.role;
+  const cSelfPromote = await c.client.rpc("set_member_role", { p_user: c.id, p_role: "admin" });
+  expect("Employee C can't make themselves an admin", Boolean(cSelfPromote.error) && (await roleOf(c.id)) === "employee");
+  const bPromotesC = await b.client.rpc("set_member_role", { p_user: c.id, p_role: "admin" });
+  expect("Admin B can't change roles in company A", Boolean(bPromotesC.error) && (await roleOf(c.id)) === "employee");
+  const aStepsDown = await a.client.rpc("set_member_role", { p_user: a.id, p_role: "employee" });
+  expect("The only admin can't step down", Boolean(aStepsDown.error) && (await roleOf(a.id)) === "admin");
+  const lastAdminGone = await service.from("members").delete().eq("user_id", a.id).select("user_id");
+  expect("Even the server can't remove a company's last admin", Boolean(lastAdminGone.error) && (await roleOf(a.id)) === "admin");
+  const aPromotesC = await a.client.rpc("set_member_role", { p_user: c.id, p_role: "admin" });
+  expect("Admin A can make employee C an admin", !aPromotesC.error && (await roleOf(c.id)) === "admin", aPromotesC.error?.message);
+  const cSeesInvitesNow = (await c.client.from("invites").select("id")).data ?? [];
+  expect("New admin C now sees the invite links", cSeesInvitesNow.length > 0);
+  const cDemotesA = await c.client.rpc("set_member_role", { p_user: a.id, p_role: "employee" });
+  expect("Admin C can make admin A an employee", !cDemotesA.error && (await roleOf(a.id)) === "employee", cDemotesA.error?.message);
+  const cStepsDown = await c.client.rpc("set_member_role", { p_user: c.id, p_role: "employee" });
+  expect("Now the only admin, C can't step down", Boolean(cStepsDown.error) && (await roleOf(c.id)) === "admin");
+  await c.client.rpc("set_member_role", { p_user: a.id, p_role: "admin" });
+  const aDemotesC = await a.client.rpc("set_member_role", { p_user: c.id, p_role: "employee" });
+  expect("Back to one admin: A makes C an employee again", !aDemotesC.error && (await roleOf(c.id)) === "employee" && (await roleOf(a.id)) === "admin");
+  await service.from("companies").update({ is_demo: true }).eq("id", companyA);
+  const demoPromote = await a.client.rpc("set_member_role", { p_user: c.id, p_role: "admin" });
+  expect("Roles can't be changed in the demo company", Boolean(demoPromote.error) && (await roleOf(c.id)) === "employee");
+  await service.from("companies").update({ is_demo: false }).eq("id", companyA);
+
   // --- Admin A turns the link off and removes C.
   await a.client.from("invites").update({ revoked_at: new Date().toISOString() }).eq("id", inviteRow.id);
   const after = (await anon.rpc("invite_info", { invite_token: inviteRow.token })).data?.[0];
