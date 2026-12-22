@@ -302,6 +302,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - Instead the rule went into the database, where every page reads through it: the dashboard, the persona page and "start practice" all follow it without being told.
 - A nice side effect: two older security checks failed straight away, because they read a persona as an employee without assigning it first. A failing old test was the proof that the new rule was really on.
 
+**"How many tries do they get?" (Dec 21).**
+- Early on we chose unlimited retakes. Using the app as a buyer would, the owner saw that a company running real training needs a say: some assessments are one shot, others are practice.
+- The count lives in the database, at the moment a conversation starts, not in the buttons. Hiding the Start button is only the friendly part: a page left open, two tabs, or a quick double-click all hit the same check, and two starts at the same moment queue up behind each other, so only one gets the last attempt. A security check fires two starts at once to prove it.
+- Small rule, big fairness: a call where the employee never said a word doesn't count, so a dropped connection doesn't cost anyone an attempt.
+
 ---
 
 ## Tips for other builders (collected as we go)

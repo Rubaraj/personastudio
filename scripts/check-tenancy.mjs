@@ -567,6 +567,48 @@ try {
   expect("A pricing button can't link to a script", Boolean(badLink.error));
   await service.from("pricing_plans").delete().eq("id", "check-hidden");
 
+  // --- Attempt limits: the database refuses the session that would go over the limit.
+  const tooManyTries = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 70, p_max_attempts: 51 });
+  expect("save_persona refuses more than 50 attempts", Boolean(tooManyTries.error));
+  const { data: triesPersona, error: et } = await a.client.rpc("save_persona", {
+    ...rulesArgs, p_title: "Check limited persona", p_compliance: [], p_pass_mark: 70, p_max_attempts: 2,
+  });
+  expect("Admin A can give a persona a limit of 2 attempts", !et && Boolean(triesPersona), et?.message);
+  await a.client.from("assignments").insert({ company_id: companyA, persona_id: triesPersona, employee_id: d.id });
+  const startFor = (employee, status = "active") => service.from("practice_sessions")
+    .insert({ company_id: companyA, persona_id: triesPersona, employee_id: employee, status }).select("id").single();
+  const try1 = await startFor(d.id);
+  const try2 = await startFor(d.id, "scored");
+  const try3 = await startFor(d.id);
+  expect("Employee D gets 2 attempts, and the 3rd is refused",
+    !try1.error && !try2.error && Boolean(try3.error) && try3.error.message.includes("no attempts left"), try3.error?.message);
+  await service.from("practice_sessions").update({ status: "empty" }).eq("id", try1.data?.id ?? "");
+  const afterEmpty = await startFor(d.id);
+  expect("A conversation where nothing was said doesn't count", !afterEmpty.error, afterEmpty.error?.message);
+  const dRaises = (await d.client.from("assignments").update({ max_attempts: 10 }).eq("employee_id", d.id).select("id")).data ?? [];
+  const dRaisesPersona = (await d.client.from("personas").update({ max_attempts: 10 }).eq("id", triesPersona).select("id")).data ?? [];
+  expect("Employee D can't raise their own limit", dRaises.length === 0 && dRaisesPersona.length === 0);
+  const extra = await a.client.from("assignments").update({ max_attempts: 3 })
+    .eq("persona_id", triesPersona).eq("employee_id", d.id).select("id");
+  const try4 = await startFor(d.id);
+  const try5 = await startFor(d.id);
+  expect("Admin A gives D one more try: it starts, and the next is refused",
+    !extra.error && !try4.error && Boolean(try5.error), try4.error?.message ?? extra.error?.message);
+  await service.from("assignments").update({ max_attempts: 4 }).eq("persona_id", triesPersona).eq("employee_id", d.id);
+  const lastTwo = await Promise.all([startFor(d.id), startFor(d.id)]);
+  expect("Two starts at the same moment can't both take the last attempt", lastTwo.filter((r) => !r.error).length === 1);
+  const adminTries = await Promise.all([1, 2, 3].map(() => startFor(a.id)));
+  expect("An admin trying an unassigned persona has no limit", adminTries.every((r) => !r.error));
+  const oldSave = await a.client.rpc("save_persona", { ...rulesArgs, p_id: triesPersona, p_title: "Check limited persona", p_compliance: [], p_pass_mark: 70 });
+  const keptLimit = (await service.from("personas").select("max_attempts").eq("id", triesPersona).single()).data?.max_attempts;
+  expect("The older save_persona keeps the stored limit", !oldSave.error && keptLimit === 2, oldSave.error?.message);
+  const unlimited = await a.client.rpc("save_persona", {
+    ...rulesArgs, p_id: triesPersona, p_title: "Check limited persona", p_compliance: [], p_pass_mark: 70, p_max_attempts: 0,
+  });
+  const noLimit = (await service.from("personas").select("max_attempts").eq("id", triesPersona).single()).data?.max_attempts;
+  expect("0 attempts means unlimited", !unlimited.error && noLimit === null, unlimited.error?.message);
+  await a.client.from("personas").delete().eq("id", triesPersona);
+
   // --- More than one admin: who can change roles, and a company always keeps an admin.
   const roleOf = async (id) => (await service.from("members").select("role").eq("user_id", id).single()).data?.role;
   const cSelfPromote = await c.client.rpc("set_member_role", { p_user: c.id, p_role: "admin" });

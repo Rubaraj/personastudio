@@ -8,6 +8,23 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-21: Admins decide how many attempts employees get
+- **What:**
+  - **A limit per persona:** the persona editor has a new field, "Attempts per employee". Leave it blank for unlimited (as before), or choose 1 to 50.
+  - **A different number for one person:** the Assign form has "Attempts for these people (optional)". Raising it gives someone an extra try. "Use the persona's default" removes their own number again.
+  - **What employees see:** "2 of 3 attempts used" on the persona page and the dashboard. Once they're used up, the Start buttons are replaced by "You've used all your attempts… Ask your admin if you need another." An unfinished text conversation can still be continued.
+  - **What admins see:** each person in the persona's "Assigned" list shows how many attempts they've used, and "own limit" when they have their own number.
+  - **What counts:** every conversation that starts, except one where nothing was said. Lowering a limit never deletes attempts already made; it only stops new ones.
+  - **Admins trying a persona** that isn't assigned to them have no limit. The shared demo's personas stay unlimited.
+- **Why:** the owner wants admins to control how many tries employees get, from one to as many as they like. This replaces the earlier "unlimited retakes" decision.
+- **How:** the database checks the limit when a conversation starts, for text and voice alike (`check_attempt_limit`). Two clicks at the same moment wait for each other, so they can't both take the last attempt. If the page was open before the last attempt was used, clicking Start comes back with a clear message, not an error.
+- **Checked:**
+  - **Security suite:** 10 new checks, 155 of 155 pass (run twice). The 3rd attempt on a limit of 2 is refused; a silent conversation doesn't count; an employee can't raise their own limit; a person's own number beats the persona's; two starts at once can't both take the last attempt; an admin without an assignment is never limited; the older save step keeps the stored limit, and 0 means unlimited.
+  - **Unit tests:** 4 new checks for reading the field and the "2 of 3 attempts used" wording.
+  - **Chrome, on the laptop copy:** as the demo employee, saw "1 of 1 attempt used" and the "used all your attempts" message; clicked Start on a page opened before the last attempt was used and got the message. As the demo admin, saved a persona with a limit of 2, then cleared it back to unlimited; saw "1 of 1 attempt used · own limit" in the Assigned list. Test data removed afterwards.
+- **Note:** the team report already has an "Attempts" column (scored attempts in the chosen period), so it's unchanged.
+- **Landing page (owner's OK):** step 02 now says "Assign personas to the people who need them, with due dates and a set number of attempts", and the demo's Employee view card says "See your assigned scenarios, read the public briefings & rubrics, and track your attempts and scores." The old "company library" and "practice library" wording is gone.
+
 ### 2026-12-21: Employees see only what's assigned to them
 - **What:**
   - **No more open library:** an employee's dashboard shows only "Your assignments". The "Practice library" card, which listed every other persona in the company, is gone.
@@ -20,7 +37,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
   - **Security suite:** 4 new checks, 145 of 145 pass. An employee can't see an unassigned persona, sees it once assigned and not after it's unassigned; the admin sees all.
   - Two older checks that read a persona as the employee without assigning it failed under the new rule, as they should; they now assign first.
   - **Chrome, on the laptop copy:** the demo employee sees three assignments and no library; opening an unassigned persona's address shows "not found".
-- **Still to do:** the landing page mentions "your company library" and "the practice library". New wording waits for the owner's OK.
+- **Landing page:** the "library" wording was updated in the next entry, with the owner's OK.
 
 ### 2026-12-21: A company can have more than one admin
 - **What:**
