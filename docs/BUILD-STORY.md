@@ -297,6 +297,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - That can happen in more than one way (stepping down, being removed, later deleting your account), and two admins could each demote the other at the same moment. So the rule lives in one place, the database, and each change takes a lock on the company first, so two changes happen one after the other, never together.
 - As before, we proved the test really tests it: with the guard switched off, exactly the "last admin" checks failed.
 
+**Nothing until it's assigned (Dec 21).**
+- The owner decided employees should see only what an admin assigns. It could have been a one-line change on the dashboard (hide the library card), but then the personas would still be one link away.
+- Instead the rule went into the database, where every page reads through it: the dashboard, the persona page and "start practice" all follow it without being told.
+- A nice side effect: two older security checks failed straight away, because they read a persona as an employee without assigning it first. A failing old test was the proof that the new rule was really on.
+
 ---
 
 ## Tips for other builders (collected as we go)

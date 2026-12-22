@@ -8,6 +8,20 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-21: Employees see only what's assigned to them
+- **What:**
+  - **No more open library:** an employee's dashboard shows only "Your assignments". The "Practice library" card, which listed every other persona in the company, is gone.
+  - **Enforced in the database:** an employee can't read, open or practise a persona that isn't assigned to them, even with its link (the page says "not found"). Admins still see all of their company's personas.
+  - **Past practice stays:** if an admin removes an assignment, the employee's earlier sessions and scorecards still open, and a conversation already in progress can still be finished and scored.
+  - **Empty state:** "Your admin hasn't assigned you anything yet. It will show up here when they do."
+  - **The shared demo:** Jordan (the demo employee) now has all three demo personas assigned, so visitors trying the employee view still see them all. The nightly demo repair keeps it that way.
+- **Why:** the owner wants employees to see nothing until an admin assigns it, so training follows the admin's plan.
+- **Checked:**
+  - **Security suite:** 4 new checks, 145 of 145 pass. An employee can't see an unassigned persona, sees it once assigned and not after it's unassigned; the admin sees all.
+  - Two older checks that read a persona as the employee without assigning it failed under the new rule, as they should; they now assign first.
+  - **Chrome, on the laptop copy:** the demo employee sees three assignments and no library; opening an unassigned persona's address shows "not found".
+- **Still to do:** the landing page mentions "your company library" and "the practice library". New wording waits for the owner's OK.
+
 ### 2026-12-21: A company can have more than one admin
 - **What:**
   - **Make admin / Make employee:** on the dashboard's Team list, an admin can make an employee an admin, or an admin an employee. Each asks once more on the page.
