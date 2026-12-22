@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { signOut, revokeInvite } from "@/app/actions";
+import { revokeInvite } from "@/app/actions";
 import { CreateCompanyForm, NewInviteButton } from "@/components/auth-forms";
 import { CompanyName } from "@/components/company-name";
 import { CopyLinkButton } from "@/components/copy-button";
+import { SignedInNav } from "@/components/signed-in-nav";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,9 +39,7 @@ export default function AppPage({ searchParams }: PageProps<"/app">) {
   return (
     <>
       <SiteHeader homeHref="/app">
-        <form action={signOut}>
-          <PendingButton variant="ghost" size="sm" idle="Sign out" busy="Signing out…" />
-        </form>
+        <SignedInNav />
       </SiteHeader>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
         <Suspense fallback={<DashboardSkeleton />}>
@@ -102,8 +101,15 @@ function NoCompany({ user }: { user: CurrentUser }) {
           its admin, or ask your admin for an invite link.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="grid gap-4">
         <CreateCompanyForm />
+        <p className="text-xs text-muted-foreground">
+          Don&apos;t need an account any more?{" "}
+          <Link href="/app/account" className="underline underline-offset-4">
+            Delete it
+          </Link>
+          .
+        </p>
       </CardContent>
     </Card>
   );
@@ -156,7 +162,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
         </CardContent>
       </Card>
       <div className="grid gap-6 md:grid-cols-2">
-        <Card>
+        <Card id="team" className="scroll-mt-20">
           <CardHeader>
             <CardTitle>Team ({members.length})</CardTitle>
             <CardDescription>Everyone who can practice in {membership.companyName}.</CardDescription>

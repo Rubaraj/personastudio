@@ -3,7 +3,11 @@ import "server-only";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
-import { createServerAuth, defaultChainCredentialsProvider } from "@aws-amplifygen3/auth-js/server";
+import {
+  createServerAdmin,
+  createServerAuth,
+  defaultChainCredentialsProvider,
+} from "@aws-amplifygen3/auth-js/server";
 import type { Database } from "@/lib/db.types";
 
 // The backend's address and publishable key. Local runs and every deployment set both.
@@ -165,6 +169,20 @@ export async function signOutOnServer() {
       }).catch(() => undefined),
     ),
   );
+}
+
+/**
+ * Deletes a sign-in account for good, through the server-side admin API (signed like the
+ * service client, never from the browser). Their sessions end with it. Our own rows are
+ * removed first, by `delete_my_account_data`.
+ */
+export async function deleteSignInAccount(userId: string): Promise<{ ok: true } | { error: string }> {
+  const admin = createServerAdmin({
+    baseUrl: `${backendUrl()}/auth`,
+    awsCredentialsProvider: defaultChainCredentialsProvider("personastudio-server"),
+  });
+  const { error } = await admin.deleteUser({ userId });
+  return error ? { error: error.code ?? error.message ?? "unknown" } : { ok: true };
 }
 
 /** Sets the session cookie on the outgoing response (Server Functions and Route Handlers only). */

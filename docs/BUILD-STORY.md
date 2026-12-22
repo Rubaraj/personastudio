@@ -307,6 +307,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The count lives in the database, at the moment a conversation starts, not in the buttons. Hiding the Start button is only the friendly part: a page left open, two tabs, or a quick double-click all hit the same check, and two starts at the same moment queue up behind each other, so only one gets the last attempt. A security check fires two starts at once to prove it.
 - Small rule, big fairness: a call where the employee never said a word doesn't count, so a dropped connection doesn't cost anyone an attempt.
 
+**A delete button that can't surprise anyone (Dec 21).**
+- A real product needs a way out: delete your account, and if you're the last admin, the company too. The database work was the easy part, because every table was already linked to its company and goes with it.
+- The hard part was making sure nobody deletes more than they meant to. Deleting a company asks you to type its name, and the database itself checks that you did. Without that, the other admin leaving at the same second would have turned "leave the company" into "delete the company".
+- The security suite now checks its own set-up too. A test that says "the rows are gone" proves nothing if they were never there, and on the first run that's exactly what it caught.
+
 ---
 
 ## Tips for other builders (collected as we go)

@@ -643,6 +643,81 @@ try {
   expect("Admin A can remove employee C", removed.length === 1);
   const aSelf = (await a.client.from("members").delete().eq("user_id", a.id).select("user_id")).data ?? [];
   expect("Admin A can't remove themselves", aSelf.length === 0);
+
+  // --- Deleting your account. Runs last: it removes people and companies.
+  // Now: company A has admin A and employee D; company B has admin B; C has no company.
+  const anonDelete = await anon.rpc("delete_my_account_data", { p_company_too: false });
+  expect("Someone signed out can't delete anything", Boolean(anonDelete.error));
+  const memberOf = async (id) => (await service.from("members").select("company_id, role").eq("user_id", id).maybeSingle()).data;
+  await service.from("companies").update({ is_demo: true }).eq("id", companyA);
+  const demoDelete = await d.client.rpc("delete_my_account_data", { p_company_too: false });
+  await service.from("companies").update({ is_demo: false }).eq("id", companyA);
+  await service.from("members").update({ protected: true }).eq("user_id", d.id);
+  const lockedDelete = await d.client.rpc("delete_my_account_data", { p_company_too: false });
+  await service.from("members").update({ protected: false }).eq("user_id", d.id);
+  expect("The shared demo, and anyone in it, can't be deleted",
+    Boolean(demoDelete.error) && Boolean(lockedDelete.error) && (await memberOf(d.id))?.company_id === companyA);
+
+  // D, made an admin next to A, practises, then deletes their account: only D's rows go.
+  const { data: delPersona } = await a.client.rpc("save_persona", { ...rulesArgs, p_title: "Check delete persona", p_compliance: [], p_pass_mark: 70, p_max_attempts: 0 });
+  await a.client.from("assignments").insert({ company_id: companyA, persona_id: delPersona, employee_id: d.id });
+  const { data: dSession } = await service.from("practice_sessions")
+    .insert({ company_id: companyA, persona_id: delPersona, employee_id: d.id, status: "scored" }).select("id").single();
+  const dMessage = await service.from("messages").insert({ company_id: companyA, session_id: dSession.id, employee_id: d.id, seq: 1, speaker: "employee", text: "Hello" });
+  const dUsage = await service.from("ai_usage").upsert({ company_id: companyA, user_id: d.id, day: new Date().toISOString().slice(0, 10), kind: "turn", count: 1 });
+  const dPromoted = await a.client.rpc("set_member_role", { p_user: d.id, p_role: "admin" });
+  expect("Set-up: D is an admin with an assignment, a session, a message and AI usage",
+    Boolean(delPersona) && Boolean(dSession) && !dMessage.error && !dUsage.error && !dPromoted.error && (await memberOf(d.id))?.role === "admin",
+    dMessage.error?.message ?? dUsage.error?.message ?? dPromoted.error?.message);
+  const dDelete = await d.client.rpc("delete_my_account_data", { p_company_too: false });
+  const dLeft = {
+    member: await memberOf(d.id),
+    sessions: (await service.from("practice_sessions").select("id").eq("employee_id", d.id)).data ?? [],
+    messages: (await service.from("messages").select("id").eq("employee_id", d.id)).data ?? [],
+    assignments: (await service.from("assignments").select("id").eq("employee_id", d.id)).data ?? [],
+    usage: (await service.from("ai_usage").select("day").eq("user_id", d.id)).data ?? [],
+  };
+  expect("An admin with another admin beside them leaves; their membership, sessions, messages, assignments and usage go",
+    dDelete.data === "left_company" && !dLeft.member && !dLeft.sessions.length && !dLeft.messages.length &&
+      !dLeft.assignments.length && !dLeft.usage.length, dDelete.error?.message ?? JSON.stringify(dDelete.data));
+  const aStill = await memberOf(a.id);
+  const personaStill = (await service.from("personas").select("id").eq("id", delPersona)).data ?? [];
+  expect("Company A, its admin and its personas stay", aStill?.role === "admin" && personaStill.length === 1);
+
+  // B is company B's only admin, with an employee (C) and a persona: the whole company goes.
+  await service.from("members").insert({ company_id: companyB, user_id: c.id, role: "employee" });
+  const { data: bPersona } = await b.client.rpc("save_persona", { ...rulesArgs, p_title: "Check B persona", p_compliance: [], p_pass_mark: 70, p_max_attempts: 0 });
+  await b.client.from("invites").insert({ company_id: companyB });
+  const bInvites = (await service.from("invites").select("id").eq("company_id", companyB)).data ?? [];
+  expect("Set-up: company B has an employee, a persona and an invite link",
+    (await memberOf(c.id))?.company_id === companyB && Boolean(bPersona) && bInvites.length > 0);
+  const bWithoutName = await b.client.rpc("delete_my_account_data", { p_company_too: false });
+  expect("The only admin must agree to the company going (typing its name)",
+    Boolean(bWithoutName.error) && ((await service.from("companies").select("id").eq("id", companyB)).data ?? []).length === 1);
+  const bDelete = await b.client.rpc("delete_my_account_data", { p_company_too: true });
+  const bGone = {
+    company: (await service.from("companies").select("id").eq("id", companyB)).data ?? [],
+    members: (await service.from("members").select("user_id").eq("company_id", companyB)).data ?? [],
+    personas: (await service.from("personas").select("id").eq("id", bPersona ?? "")).data ?? [],
+    invites: (await service.from("invites").select("id").eq("company_id", companyB)).data ?? [],
+  };
+  expect("The only admin deletes their account: the company and everything in it go",
+    bDelete.data === "company_deleted" && !bGone.company.length && !bGone.members.length && !bGone.personas.length && !bGone.invites.length,
+    bDelete.error?.message ?? JSON.stringify(bDelete.data));
+  const cSignedIn = await c.client.from("members").select("user_id");
+  expect("Its employee keeps their sign-in, with no company", !cSignedIn.error && (cSignedIn.data ?? []).length === 0);
+  expect("Company A is untouched by company B going", (await memberOf(a.id))?.company_id === companyA &&
+    ((await service.from("personas").select("id").eq("id", delPersona)).data ?? []).length === 1);
+  const cNoCompany = await c.client.rpc("delete_my_account_data", { p_company_too: false });
+  expect("Someone with no company can still delete their account", cNoCompany.data === "no_company", cNoCompany.error?.message);
+
+  // Two admins delete at the same moment: one leaves, and the company goes with the other.
+  await service.from("members").insert({ company_id: companyA, user_id: c.id, role: "admin" });
+  const both = await Promise.all([a.client.rpc("delete_my_account_data", { p_company_too: true }), c.client.rpc("delete_my_account_data", { p_company_too: true })]);
+  const outcomes = both.map((r) => r.data).sort();
+  const aGone = (await service.from("companies").select("id").eq("id", companyA)).data ?? [];
+  expect("Two admins deleting at once never leave a company with no admin",
+    outcomes[0] === "company_deleted" && outcomes[1] === "left_company" && aGone.length === 0, JSON.stringify(both.map((r) => r.error?.message ?? r.data)));
 } finally {
   // Clean up: the test companies (their members and invites go with them), then the test users.
   for (const id of created.companies) await service.from("companies").delete().eq("id", id);
