@@ -8,7 +8,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
-### 2026-12-21: Admins can rename their company
+### 2026-12-21: Admins can rename their company (PR #89)
 - **What:**
   - A pencil next to the company name on the dashboard opens a small field: type the new name, then **Save** (or **Cancel** / Esc).
   - The new name shows at once everywhere: the dashboard, the team card, the invite text and the invite page.
@@ -18,6 +18,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 - **Checked:**
   - The security check now also proves an employee can't rename their company: 131 of 131 checks pass on a laptop copy of the stack.
   - Renamed a test company in a real browser on the laptop copy.
+- **Status:** merged into `dev` on Dec 21, so it's on the preview site. It reaches production with the next `dev` → `main` pull request.
 
 ### 2026-12-18: A late scorecard counts, and tidier test scripts (issue #82)
 - **What:**
