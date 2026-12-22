@@ -139,6 +139,21 @@ try {
   const cDue = (await c.client.from("assignments").update({ due_on: "2099-01-01" }).eq("employee_id", c.id).select("id")).data ?? [];
   expect("Employee C can't change their due date", cDue.length === 0);
 
+  // Employees see only the personas assigned to them (no open library).
+  const { data: personaA2 } = await a.client.rpc("save_persona", { ...personaArgs(null), p_title: "Check persona two" });
+  const cSeesUnassigned = (await c.client.from("personas").select("id").eq("id", personaA2 ?? "")).data ?? [];
+  const aSeesBoth = (await a.client.from("personas").select("id").in("id", [personaA, personaA2 ?? ""])).data ?? [];
+  expect("Employee C can't see a persona that isn't assigned to them", Boolean(personaA2) && cSeesUnassigned.length === 0);
+  expect("Admin A still sees every persona", aSeesBoth.length === 2);
+  const { data: assign2 } = await a.client.from("assignments")
+    .insert({ company_id: companyA, persona_id: personaA2, employee_id: c.id }).select("id").single();
+  const cSeesAssigned = (await c.client.from("personas").select("id").eq("id", personaA2 ?? "")).data ?? [];
+  expect("Once assigned, employee C sees it", cSeesAssigned.length === 1);
+  await a.client.from("assignments").delete().eq("id", assign2?.id ?? "");
+  const cSeesAfterUnassign = (await c.client.from("personas").select("id").eq("id", personaA2 ?? "")).data ?? [];
+  expect("Unassigned again, employee C can't see it", cSeesAfterUnassign.length === 0);
+  await a.client.from("personas").delete().eq("id", personaA2 ?? "");
+
   const bPersonas = (await b.client.from("personas").select("id").eq("id", personaA)).data ?? [];
   expect("B can't see A's personas", bPersonas.length === 0);
   const bSecrets = (await b.client.from("persona_secrets").select("instructions")).data ?? [];
@@ -260,6 +275,8 @@ try {
   const lowMark = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 40 });
   expect("save_persona refuses a pass mark below 50%", Boolean(lowMark.error), lowMark.error?.message);
   const { data: markPersona, error: em } = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 85 });
+  // Employees read only personas assigned to them, so assign it first.
+  await a.client.from("assignments").insert({ company_id: companyA, persona_id: markPersona, employee_id: c.id });
   const markRead = (await c.client.from("personas").select("pass_mark").eq("id", markPersona)).data ?? [];
   expect("Admin A can set a pass mark, and employee C can read it", !em && markRead[0]?.pass_mark === 85, em?.message);
   const cSetMark = await c.client.from("personas").update({ pass_mark: 50 }).eq("id", markPersona).select("id");
@@ -269,9 +286,9 @@ try {
   expect("The older save_persona keeps the stored pass mark", !keepMark.error && kept[0]?.pass_mark === 85, keepMark.error?.message);
   // Issue #81: changing the mark rechecks who has passed (as the team report does), for any
   // way the mark is changed. C's best is 75%: not a pass at 85%, a pass at 70%.
-  const { data: markAssign } = await service.from("assignments").insert({
-    company_id: companyA, persona_id: markPersona, employee_id: c.id,
-  }).select("id").single();
+  // (C was assigned this persona above, to read its pass mark.)
+  const { data: markAssign } = await service.from("assignments")
+    .select("id").eq("persona_id", markPersona).eq("employee_id", c.id).single();
   const { data: markSession } = await service.from("practice_sessions").insert({
     company_id: companyA, persona_id: markPersona, employee_id: c.id, status: "scored",
   }).select("id").single();
@@ -303,6 +320,7 @@ try {
     .update({ rubric: [{ name: "Tone", description: "" }, { name: "TONE", description: "" }] })
     .eq("id", rulesPersona).select("id");
   expect("Admin A can't write repeated criteria directly either", Boolean(twinUpdate.error) || (twinUpdate.data ?? []).length === 0);
+  await a.client.from("assignments").insert({ company_id: companyA, persona_id: rulesPersona, employee_id: c.id });
   const cRules = (await c.client.from("personas").select("compliance").eq("id", rulesPersona)).data ?? [];
   expect("Employee C can read the rules (they're on the briefing)", cRules[0]?.compliance?.length === 1);
   const cSetRules = await c.client.from("personas").update({ compliance: [] }).eq("id", rulesPersona).select("id");

@@ -331,7 +331,9 @@ async function MyAssignments({ user, hideWhenEmpty = false }: { user: CurrentUse
       </CardHeader>
       <CardContent>
         {open.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing assigned yet.</p>
+          <p className="text-sm text-muted-foreground">
+            Your admin hasn&apos;t assigned you anything yet. It will show up here when they do.
+          </p>
         ) : (
           <PersonaList
             personas={open.map((a) => a.persona!)}
@@ -347,33 +349,11 @@ async function MyAssignments({ user, hideWhenEmpty = false }: { user: CurrentUse
 }
 
 async function EmployeeHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
-  const [mine, personas, sessions] = await Promise.all([
-    listMyAssignments(user),
-    listPersonas(user),
-    listSessions(user, { employeeId: user.id, limit: 200 }),
-  ]);
-  const best = bestScores(sessions);
-  const open = mine.filter((a) => a.persona && !a.persona.archived);
-  const assignedIds = new Set(open.map((a) => a.personaId));
-  const library = personas.filter((p) => !assignedIds.has(p.id));
+  // Employees see only what their admin assigned them (the database enforces it too).
   return (
     <>
       <Greeting user={user} membership={membership} />
       <MyAssignments user={user} />
-      {library.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Practice library</CardTitle>
-            <CardDescription>Other personas in {membership.companyName} you can try any time.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <PersonaList
-              personas={library}
-              detail={(p) => (best.has(p.id) ? `Best ${best.get(p.id)}%` : "Not tried yet")}
-            />
-          </CardContent>
-        </Card>
-      ) : null}
     </>
   );
 }
