@@ -176,10 +176,15 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
                 : `Assigned to you. A score of ${persona.passMark}% or more passes it.`
             : "Not assigned to you."}{" "}
           {usedText ? `${usedText}. ` : ""}
-          {persona.personaName} speaks first.{" "}
-          {voice
-            ? `Talk it through on a live voice call (up to ${callMinutesText(persona.callMinutes)}; hanging up gets your scorecard), or reply by typing and end the conversation when you're done.`
-            : "Reply by typing, then end the conversation to get your scorecard."}
+          {outOfAttempts && !unfinishedText
+            ? null // How to start would only confuse: the message below says there's nothing left to start.
+            : outOfAttempts
+              ? "Finish your unfinished text practice to get your scorecard."
+              : `${persona.personaName} speaks first. ${
+                  voice
+                    ? `Talk it through on a live voice call (up to ${callMinutesText(persona.callMinutes)}; hanging up gets your scorecard), or reply by typing and end the conversation when you're done.`
+                    : "Reply by typing, then end the conversation to get your scorecard."
+                }`}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
