@@ -35,7 +35,7 @@ const STEPS = [
     number: "02",
     title: "Speak live — the AI persona talks right back.",
     description:
-      "Assign personas with due dates or publish them to your company library. Employees talk aloud into their mic while the AI listens, answers out loud in character, and yields mid-sentence if interrupted — just like a real call. Text mode is built in too.",
+      "Assign personas to the people who need them, with due dates and a set number of attempts. Employees talk aloud into their mic while the AI listens, answers out loud in character, and yields mid-sentence if interrupted — just like a real call. Text mode is built in too.",
     tag: "Live Voice-to-Voice + Text",
     icon: Mic,
   },
@@ -235,8 +235,8 @@ export default function Home() {
                     <div>
                       <p className="text-sm font-semibold text-foreground">Employee view</p>
                       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        See assigned scenarios, review public briefings &amp; rubrics, and browse
-                        the practice library.
+                        See your assigned scenarios, read the public briefings &amp; rubrics, and
+                        track your attempts and scores.
                       </p>
                     </div>
                     <DemoSubmitButton

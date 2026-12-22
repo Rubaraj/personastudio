@@ -19,7 +19,7 @@ export function RemoveMemberButton({ userId, name }: { userId: string; name: str
     );
   }
   return (
-    <form action={removeMember} className="flex flex-wrap items-center justify-end gap-2">
+    <form action={removeMember} className="flex w-full flex-wrap items-center justify-end gap-2">
       <input type="hidden" name="userId" value={userId} />
       <span className="text-xs">Remove {name}, with their practice and scores?</span>
       <PendingButton variant="destructive" size="xs" idle="Yes, remove" busy="Removing…" />

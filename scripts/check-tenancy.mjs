@@ -139,6 +139,21 @@ try {
   const cDue = (await c.client.from("assignments").update({ due_on: "2099-01-01" }).eq("employee_id", c.id).select("id")).data ?? [];
   expect("Employee C can't change their due date", cDue.length === 0);
 
+  // Employees see only the personas assigned to them (no open library).
+  const { data: personaA2 } = await a.client.rpc("save_persona", { ...personaArgs(null), p_title: "Check persona two" });
+  const cSeesUnassigned = (await c.client.from("personas").select("id").eq("id", personaA2 ?? "")).data ?? [];
+  const aSeesBoth = (await a.client.from("personas").select("id").in("id", [personaA, personaA2 ?? ""])).data ?? [];
+  expect("Employee C can't see a persona that isn't assigned to them", Boolean(personaA2) && cSeesUnassigned.length === 0);
+  expect("Admin A still sees every persona", aSeesBoth.length === 2);
+  const { data: assign2 } = await a.client.from("assignments")
+    .insert({ company_id: companyA, persona_id: personaA2, employee_id: c.id }).select("id").single();
+  const cSeesAssigned = (await c.client.from("personas").select("id").eq("id", personaA2 ?? "")).data ?? [];
+  expect("Once assigned, employee C sees it", cSeesAssigned.length === 1);
+  await a.client.from("assignments").delete().eq("id", assign2?.id ?? "");
+  const cSeesAfterUnassign = (await c.client.from("personas").select("id").eq("id", personaA2 ?? "")).data ?? [];
+  expect("Unassigned again, employee C can't see it", cSeesAfterUnassign.length === 0);
+  await a.client.from("personas").delete().eq("id", personaA2 ?? "");
+
   const bPersonas = (await b.client.from("personas").select("id").eq("id", personaA)).data ?? [];
   expect("B can't see A's personas", bPersonas.length === 0);
   const bSecrets = (await b.client.from("persona_secrets").select("instructions")).data ?? [];
@@ -260,6 +275,8 @@ try {
   const lowMark = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 40 });
   expect("save_persona refuses a pass mark below 50%", Boolean(lowMark.error), lowMark.error?.message);
   const { data: markPersona, error: em } = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 85 });
+  // Employees read only personas assigned to them, so assign it first.
+  await a.client.from("assignments").insert({ company_id: companyA, persona_id: markPersona, employee_id: c.id });
   const markRead = (await c.client.from("personas").select("pass_mark").eq("id", markPersona)).data ?? [];
   expect("Admin A can set a pass mark, and employee C can read it", !em && markRead[0]?.pass_mark === 85, em?.message);
   const cSetMark = await c.client.from("personas").update({ pass_mark: 50 }).eq("id", markPersona).select("id");
@@ -269,9 +286,9 @@ try {
   expect("The older save_persona keeps the stored pass mark", !keepMark.error && kept[0]?.pass_mark === 85, keepMark.error?.message);
   // Issue #81: changing the mark rechecks who has passed (as the team report does), for any
   // way the mark is changed. C's best is 75%: not a pass at 85%, a pass at 70%.
-  const { data: markAssign } = await service.from("assignments").insert({
-    company_id: companyA, persona_id: markPersona, employee_id: c.id,
-  }).select("id").single();
+  // (C was assigned this persona above, to read its pass mark.)
+  const { data: markAssign } = await service.from("assignments")
+    .select("id").eq("persona_id", markPersona).eq("employee_id", c.id).single();
   const { data: markSession } = await service.from("practice_sessions").insert({
     company_id: companyA, persona_id: markPersona, employee_id: c.id, status: "scored",
   }).select("id").single();
@@ -303,6 +320,7 @@ try {
     .update({ rubric: [{ name: "Tone", description: "" }, { name: "TONE", description: "" }] })
     .eq("id", rulesPersona).select("id");
   expect("Admin A can't write repeated criteria directly either", Boolean(twinUpdate.error) || (twinUpdate.data ?? []).length === 0);
+  await a.client.from("assignments").insert({ company_id: companyA, persona_id: rulesPersona, employee_id: c.id });
   const cRules = (await c.client.from("personas").select("compliance").eq("id", rulesPersona)).data ?? [];
   expect("Employee C can read the rules (they're on the briefing)", cRules[0]?.compliance?.length === 1);
   const cSetRules = await c.client.from("personas").update({ compliance: [] }).eq("id", rulesPersona).select("id");
@@ -549,6 +567,74 @@ try {
   expect("A pricing button can't link to a script", Boolean(badLink.error));
   await service.from("pricing_plans").delete().eq("id", "check-hidden");
 
+  // --- Attempt limits: the database refuses the session that would go over the limit.
+  const tooManyTries = await a.client.rpc("save_persona", { ...rulesArgs, p_compliance: [], p_pass_mark: 70, p_max_attempts: 51 });
+  expect("save_persona refuses more than 50 attempts", Boolean(tooManyTries.error));
+  const { data: triesPersona, error: et } = await a.client.rpc("save_persona", {
+    ...rulesArgs, p_title: "Check limited persona", p_compliance: [], p_pass_mark: 70, p_max_attempts: 2,
+  });
+  expect("Admin A can give a persona a limit of 2 attempts", !et && Boolean(triesPersona), et?.message);
+  await a.client.from("assignments").insert({ company_id: companyA, persona_id: triesPersona, employee_id: d.id });
+  const startFor = (employee, status = "active") => service.from("practice_sessions")
+    .insert({ company_id: companyA, persona_id: triesPersona, employee_id: employee, status }).select("id").single();
+  const try1 = await startFor(d.id);
+  const try2 = await startFor(d.id, "scored");
+  const try3 = await startFor(d.id);
+  expect("Employee D gets 2 attempts, and the 3rd is refused",
+    !try1.error && !try2.error && Boolean(try3.error) && try3.error.message.includes("no attempts left"), try3.error?.message);
+  await service.from("practice_sessions").update({ status: "empty" }).eq("id", try1.data?.id ?? "");
+  const afterEmpty = await startFor(d.id);
+  expect("A conversation where nothing was said doesn't count", !afterEmpty.error, afterEmpty.error?.message);
+  const dRaises = (await d.client.from("assignments").update({ max_attempts: 10 }).eq("employee_id", d.id).select("id")).data ?? [];
+  const dRaisesPersona = (await d.client.from("personas").update({ max_attempts: 10 }).eq("id", triesPersona).select("id")).data ?? [];
+  expect("Employee D can't raise their own limit", dRaises.length === 0 && dRaisesPersona.length === 0);
+  const extra = await a.client.from("assignments").update({ max_attempts: 3 })
+    .eq("persona_id", triesPersona).eq("employee_id", d.id).select("id");
+  const try4 = await startFor(d.id);
+  const try5 = await startFor(d.id);
+  expect("Admin A gives D one more try: it starts, and the next is refused",
+    !extra.error && !try4.error && Boolean(try5.error), try4.error?.message ?? extra.error?.message);
+  await service.from("assignments").update({ max_attempts: 4 }).eq("persona_id", triesPersona).eq("employee_id", d.id);
+  const lastTwo = await Promise.all([startFor(d.id), startFor(d.id)]);
+  expect("Two starts at the same moment can't both take the last attempt", lastTwo.filter((r) => !r.error).length === 1);
+  const adminTries = await Promise.all([1, 2, 3].map(() => startFor(a.id)));
+  expect("An admin trying an unassigned persona has no limit", adminTries.every((r) => !r.error));
+  const oldSave = await a.client.rpc("save_persona", { ...rulesArgs, p_id: triesPersona, p_title: "Check limited persona", p_compliance: [], p_pass_mark: 70 });
+  const keptLimit = (await service.from("personas").select("max_attempts").eq("id", triesPersona).single()).data?.max_attempts;
+  expect("The older save_persona keeps the stored limit", !oldSave.error && keptLimit === 2, oldSave.error?.message);
+  const unlimited = await a.client.rpc("save_persona", {
+    ...rulesArgs, p_id: triesPersona, p_title: "Check limited persona", p_compliance: [], p_pass_mark: 70, p_max_attempts: 0,
+  });
+  const noLimit = (await service.from("personas").select("max_attempts").eq("id", triesPersona).single()).data?.max_attempts;
+  expect("0 attempts means unlimited", !unlimited.error && noLimit === null, unlimited.error?.message);
+  await a.client.from("personas").delete().eq("id", triesPersona);
+
+  // --- More than one admin: who can change roles, and a company always keeps an admin.
+  const roleOf = async (id) => (await service.from("members").select("role").eq("user_id", id).single()).data?.role;
+  const cSelfPromote = await c.client.rpc("set_member_role", { p_user: c.id, p_role: "admin" });
+  expect("Employee C can't make themselves an admin", Boolean(cSelfPromote.error) && (await roleOf(c.id)) === "employee");
+  const bPromotesC = await b.client.rpc("set_member_role", { p_user: c.id, p_role: "admin" });
+  expect("Admin B can't change roles in company A", Boolean(bPromotesC.error) && (await roleOf(c.id)) === "employee");
+  const aStepsDown = await a.client.rpc("set_member_role", { p_user: a.id, p_role: "employee" });
+  expect("The only admin can't step down", Boolean(aStepsDown.error) && (await roleOf(a.id)) === "admin");
+  const lastAdminGone = await service.from("members").delete().eq("user_id", a.id).select("user_id");
+  expect("Even the server can't remove a company's last admin", Boolean(lastAdminGone.error) && (await roleOf(a.id)) === "admin");
+  const aPromotesC = await a.client.rpc("set_member_role", { p_user: c.id, p_role: "admin" });
+  expect("Admin A can make employee C an admin", !aPromotesC.error && (await roleOf(c.id)) === "admin", aPromotesC.error?.message);
+  const cSeesInvitesNow = (await c.client.from("invites").select("id")).data ?? [];
+  expect("New admin C now sees the invite links", cSeesInvitesNow.length > 0);
+  const cDemotesA = await c.client.rpc("set_member_role", { p_user: a.id, p_role: "employee" });
+  expect("Admin C can make admin A an employee", !cDemotesA.error && (await roleOf(a.id)) === "employee", cDemotesA.error?.message);
+  const cStepsDown = await c.client.rpc("set_member_role", { p_user: c.id, p_role: "employee" });
+  expect("Now the only admin, C can't step down", Boolean(cStepsDown.error) && (await roleOf(c.id)) === "admin");
+  await c.client.rpc("set_member_role", { p_user: a.id, p_role: "admin" });
+  const aDemotesC = await a.client.rpc("set_member_role", { p_user: c.id, p_role: "employee" });
+  expect("Back to one admin: A makes C an employee again", !aDemotesC.error && (await roleOf(c.id)) === "employee" && (await roleOf(a.id)) === "admin");
+  await service.from("companies").update({ is_demo: true }).eq("id", companyA);
+  const demoPromote = await a.client.rpc("set_member_role", { p_user: c.id, p_role: "admin" });
+  expect("Roles can't be changed in the demo company", Boolean(demoPromote.error) && (await roleOf(c.id)) === "employee");
+  await service.from("companies").update({ is_demo: false }).eq("id", companyA);
+
   // --- Admin A turns the link off and removes C.
   await a.client.from("invites").update({ revoked_at: new Date().toISOString() }).eq("id", inviteRow.id);
   const after = (await anon.rpc("invite_info", { invite_token: inviteRow.token })).data?.[0];
@@ -557,6 +643,81 @@ try {
   expect("Admin A can remove employee C", removed.length === 1);
   const aSelf = (await a.client.from("members").delete().eq("user_id", a.id).select("user_id")).data ?? [];
   expect("Admin A can't remove themselves", aSelf.length === 0);
+
+  // --- Deleting your account. Runs last: it removes people and companies.
+  // Now: company A has admin A and employee D; company B has admin B; C has no company.
+  const anonDelete = await anon.rpc("delete_my_account_data", { p_company_too: false });
+  expect("Someone signed out can't delete anything", Boolean(anonDelete.error));
+  const memberOf = async (id) => (await service.from("members").select("company_id, role").eq("user_id", id).maybeSingle()).data;
+  await service.from("companies").update({ is_demo: true }).eq("id", companyA);
+  const demoDelete = await d.client.rpc("delete_my_account_data", { p_company_too: false });
+  await service.from("companies").update({ is_demo: false }).eq("id", companyA);
+  await service.from("members").update({ protected: true }).eq("user_id", d.id);
+  const lockedDelete = await d.client.rpc("delete_my_account_data", { p_company_too: false });
+  await service.from("members").update({ protected: false }).eq("user_id", d.id);
+  expect("The shared demo, and anyone in it, can't be deleted",
+    Boolean(demoDelete.error) && Boolean(lockedDelete.error) && (await memberOf(d.id))?.company_id === companyA);
+
+  // D, made an admin next to A, practises, then deletes their account: only D's rows go.
+  const { data: delPersona } = await a.client.rpc("save_persona", { ...rulesArgs, p_title: "Check delete persona", p_compliance: [], p_pass_mark: 70, p_max_attempts: 0 });
+  await a.client.from("assignments").insert({ company_id: companyA, persona_id: delPersona, employee_id: d.id });
+  const { data: dSession } = await service.from("practice_sessions")
+    .insert({ company_id: companyA, persona_id: delPersona, employee_id: d.id, status: "scored" }).select("id").single();
+  const dMessage = await service.from("messages").insert({ company_id: companyA, session_id: dSession.id, employee_id: d.id, seq: 1, speaker: "employee", text: "Hello" });
+  const dUsage = await service.from("ai_usage").upsert({ company_id: companyA, user_id: d.id, day: new Date().toISOString().slice(0, 10), kind: "turn", count: 1 });
+  const dPromoted = await a.client.rpc("set_member_role", { p_user: d.id, p_role: "admin" });
+  expect("Set-up: D is an admin with an assignment, a session, a message and AI usage",
+    Boolean(delPersona) && Boolean(dSession) && !dMessage.error && !dUsage.error && !dPromoted.error && (await memberOf(d.id))?.role === "admin",
+    dMessage.error?.message ?? dUsage.error?.message ?? dPromoted.error?.message);
+  const dDelete = await d.client.rpc("delete_my_account_data", { p_company_too: false });
+  const dLeft = {
+    member: await memberOf(d.id),
+    sessions: (await service.from("practice_sessions").select("id").eq("employee_id", d.id)).data ?? [],
+    messages: (await service.from("messages").select("id").eq("employee_id", d.id)).data ?? [],
+    assignments: (await service.from("assignments").select("id").eq("employee_id", d.id)).data ?? [],
+    usage: (await service.from("ai_usage").select("day").eq("user_id", d.id)).data ?? [],
+  };
+  expect("An admin with another admin beside them leaves; their membership, sessions, messages, assignments and usage go",
+    dDelete.data === "left_company" && !dLeft.member && !dLeft.sessions.length && !dLeft.messages.length &&
+      !dLeft.assignments.length && !dLeft.usage.length, dDelete.error?.message ?? JSON.stringify(dDelete.data));
+  const aStill = await memberOf(a.id);
+  const personaStill = (await service.from("personas").select("id").eq("id", delPersona)).data ?? [];
+  expect("Company A, its admin and its personas stay", aStill?.role === "admin" && personaStill.length === 1);
+
+  // B is company B's only admin, with an employee (C) and a persona: the whole company goes.
+  await service.from("members").insert({ company_id: companyB, user_id: c.id, role: "employee" });
+  const { data: bPersona } = await b.client.rpc("save_persona", { ...rulesArgs, p_title: "Check B persona", p_compliance: [], p_pass_mark: 70, p_max_attempts: 0 });
+  await b.client.from("invites").insert({ company_id: companyB });
+  const bInvites = (await service.from("invites").select("id").eq("company_id", companyB)).data ?? [];
+  expect("Set-up: company B has an employee, a persona and an invite link",
+    (await memberOf(c.id))?.company_id === companyB && Boolean(bPersona) && bInvites.length > 0);
+  const bWithoutName = await b.client.rpc("delete_my_account_data", { p_company_too: false });
+  expect("The only admin must agree to the company going (typing its name)",
+    Boolean(bWithoutName.error) && ((await service.from("companies").select("id").eq("id", companyB)).data ?? []).length === 1);
+  const bDelete = await b.client.rpc("delete_my_account_data", { p_company_too: true });
+  const bGone = {
+    company: (await service.from("companies").select("id").eq("id", companyB)).data ?? [],
+    members: (await service.from("members").select("user_id").eq("company_id", companyB)).data ?? [],
+    personas: (await service.from("personas").select("id").eq("id", bPersona ?? "")).data ?? [],
+    invites: (await service.from("invites").select("id").eq("company_id", companyB)).data ?? [],
+  };
+  expect("The only admin deletes their account: the company and everything in it go",
+    bDelete.data === "company_deleted" && !bGone.company.length && !bGone.members.length && !bGone.personas.length && !bGone.invites.length,
+    bDelete.error?.message ?? JSON.stringify(bDelete.data));
+  const cSignedIn = await c.client.from("members").select("user_id");
+  expect("Its employee keeps their sign-in, with no company", !cSignedIn.error && (cSignedIn.data ?? []).length === 0);
+  expect("Company A is untouched by company B going", (await memberOf(a.id))?.company_id === companyA &&
+    ((await service.from("personas").select("id").eq("id", delPersona)).data ?? []).length === 1);
+  const cNoCompany = await c.client.rpc("delete_my_account_data", { p_company_too: false });
+  expect("Someone with no company can still delete their account", cNoCompany.data === "no_company", cNoCompany.error?.message);
+
+  // Two admins delete at the same moment: one leaves, and the company goes with the other.
+  await service.from("members").insert({ company_id: companyA, user_id: c.id, role: "admin" });
+  const both = await Promise.all([a.client.rpc("delete_my_account_data", { p_company_too: true }), c.client.rpc("delete_my_account_data", { p_company_too: true })]);
+  const outcomes = both.map((r) => r.data).sort();
+  const aGone = (await service.from("companies").select("id").eq("id", companyA)).data ?? [];
+  expect("Two admins deleting at once never leave a company with no admin",
+    outcomes[0] === "company_deleted" && outcomes[1] === "left_company" && aGone.length === 0, JSON.stringify(both.map((r) => r.error?.message ?? r.data)));
 } finally {
   // Clean up: the test companies (their members and invites go with them), then the test users.
   for (const id of created.companies) await service.from("companies").delete().eq("id", id);

@@ -6,7 +6,16 @@
 //   node scripts/scorecard-rules.mjs
 import { checkCompliance, checkScorecard, scoreSchema, scoringPrompt } from "../src/lib/scoring-core.ts";
 import { applyReviews, complianceStatus, statusSummary, toResults } from "../src/lib/compliance.ts";
-import { CALL_MINUTES, EMPTY_DRAFT, draftProblem, toCallMinutes, withoutRepeats } from "../src/lib/personas.ts";
+import {
+  CALL_MINUTES,
+  EMPTY_DRAFT,
+  attemptLimit,
+  attemptsText,
+  draftProblem,
+  toCallMinutes,
+  toMaxAttempts,
+  withoutRepeats,
+} from "../src/lib/personas.ts";
 
 const rubric = [
   { name: "Empathy", description: "Acknowledges feelings" },
@@ -159,6 +168,17 @@ expect("draft: a repeated rule is refused, whatever its kind",
 // Issue #56: a blank call length is the default, not 1 minute.
 expect("call length: blank means the default", [toCallMinutes(""), toCallMinutes("  "), toCallMinutes(null)], [CALL_MINUTES.default, CALL_MINUTES.default, CALL_MINUTES.default]);
 expect("call length: 0 is still 1 minute, 25 stays 25", [toCallMinutes("0"), toCallMinutes("25"), toCallMinutes(9999)], [1, 25, 600]);
+
+// Attempt limits: blank or 0 is unlimited (null), otherwise 1 to 50.
+expect("attempts: blank, 0 and nonsense are unlimited", [toMaxAttempts(""), toMaxAttempts("0"), toMaxAttempts("abc"), toMaxAttempts(null)], [null, null, null, null]);
+expect("attempts: 3 stays 3, 2.6 rounds, 999 caps at 50", [toMaxAttempts("3"), toMaxAttempts(2.6), toMaxAttempts("999")], [3, 3, 50]);
+expect("attempts: a person's own number beats the persona's", [
+  attemptLimit({ maxAttempts: 5 }, { maxAttempts: 2 }),
+  attemptLimit({ maxAttempts: null }, { maxAttempts: 2 }),
+  attemptLimit(undefined, { maxAttempts: null }),
+], [5, 2, null]);
+expect("attempts: the words", [attemptsText(2, 3), attemptsText(1, 1), attemptsText(4, 3), attemptsText(9, null)],
+  ["2 of 3 attempts used", "1 of 1 attempt used", "3 of 3 attempts used", null]);
 const cleaned = withoutRepeats({ ...draft, rubric: [crit("Tone"), crit("TONE"), crit("Pace")], compliance: [rul("A"), rul("a")] });
 expect("AI draft: later repeats dropped", [cleaned.rubric.map((c) => c.name), cleaned.compliance.map((r) => r.text)], [["Tone", "Pace"], ["A"]]);
 

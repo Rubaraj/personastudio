@@ -3,7 +3,14 @@
 import { redirect } from "next/navigation";
 import { clientAs, readCurrentUser } from "@/lib/backend";
 import { getMembership, getPersona, getPracticeSession, isUuid, listMessages, listSessions } from "@/lib/data";
-import { addMessage, createSession, loadPersonaForPractice, moveStatus, updateReplies } from "@/lib/practice-server";
+import {
+  NoAttemptsLeft,
+  addMessage,
+  createSession,
+  loadPersonaForPractice,
+  moveStatus,
+  updateReplies,
+} from "@/lib/practice-server";
 import { openingLine } from "@/lib/roleplay";
 import { scoreSession } from "@/lib/score-session";
 import {
@@ -37,7 +44,7 @@ export async function startPractice(formData: FormData) {
   const { data: allowed, error } = await clientAs(user).rpc("use_ai_quota", { p_kind: "turn" });
   if (error || !allowed) redirect(`/app/personas/${personaId}?notice=practice_limit`);
 
-  const sessionId = await createSession(membership.companyId, personaId, user.id);
+  const sessionId = await startSessionOrSay(membership.companyId, personaId, user.id, "text");
   try {
     const toPlay = await loadPersonaForPractice(personaId, membership.companyId);
     if (toPlay) {
@@ -88,8 +95,18 @@ export async function startVoicePractice(formData: FormData) {
   // Daily voice use is counted in minutes (the employee's and their company's).
   if ((await voiceSecondsLeftToday(user.id)) < MIN_CALL_SECONDS) redirect(`${back}?notice=voice_limit`);
 
-  const sessionId = await createSession(membership.companyId, personaId, user.id, "voice");
+  const sessionId = await startSessionOrSay(membership.companyId, personaId, user.id, "voice");
   redirect(`/app/practice/${sessionId}`);
+}
+
+/** A new session, or back to the persona page with "no attempts left". */
+async function startSessionOrSay(companyId: string, personaId: string, userId: string, mode: "text" | "voice") {
+  try {
+    return await createSession(companyId, personaId, userId, mode);
+  } catch (e) {
+    if (e instanceof NoAttemptsLeft) redirect(`/app/personas/${personaId}?notice=attempts_used`);
+    throw e;
+  }
 }
 
 /**

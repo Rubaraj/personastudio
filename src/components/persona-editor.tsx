@@ -17,6 +17,7 @@ import {
   earlierTwin,
   LIMITS,
   PASS_MARK,
+  ATTEMPTS,
   RULE_KIND_LABEL,
   RULE_KINDS,
   VOICE_LABEL,
@@ -46,6 +47,8 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
   // Kept as typed, so the field can be cleared and retyped; the server rounds it into range.
   const [minutesText, setMinutesText] = useState(String(draft.callMinutes));
   const [passText, setPassText] = useState(String(draft.passMark));
+  // Blank means unlimited.
+  const [attemptsText, setAttemptsText] = useState(draft.maxAttempts === null ? "" : String(draft.maxAttempts));
   // True when the rules came from an AI draft, so the editor asks the admin to check them.
   const [aiRules, setAiRules] = useState(false);
 
@@ -158,6 +161,26 @@ export function PersonaEditor({ id, initialDraft }: { id?: string; initialDraft?
             </div>
             <p id="passMark-hint" className="-mt-2 text-xs text-muted-foreground sm:col-span-4">
               Pass mark: an attempt scoring at or above it completes an assignment, and the team report uses it.
+            </p>
+            <div className="grid gap-2">
+              <Label htmlFor="maxAttempts">Attempts per employee</Label>
+              <Input
+                id="maxAttempts"
+                name="maxAttempts"
+                type="number"
+                inputMode="numeric"
+                min={ATTEMPTS.min}
+                max={ATTEMPTS.max}
+                step={1}
+                placeholder="Unlimited"
+                aria-describedby="maxAttempts-hint"
+                value={attemptsText}
+                onChange={(e) => setAttemptsText(e.target.value)}
+              />
+            </div>
+            <p id="maxAttempts-hint" className="self-end text-xs text-muted-foreground sm:col-span-3 sm:pb-2.5">
+              Leave blank for unlimited. You can give one person a different number when you assign it.
+              Conversations where nothing was said don&apos;t count.
             </p>
           </div>
           <AreaField

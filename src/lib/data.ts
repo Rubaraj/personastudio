@@ -110,6 +110,8 @@ export type PersonaSummary = {
   updatedAt: string;
   /** Part of the shared demo: only the server may change or remove it. */
   locked: boolean;
+  /** Attempts each employee gets by default; null is unlimited. */
+  maxAttempts: number | null;
 };
 
 export type Persona = PersonaSummary & {
@@ -132,6 +134,8 @@ export type Assignment = {
   completedAt: string | null;
   /** Part of the shared demo: only the server may change or remove it. */
   locked: boolean;
+  /** This person's own attempt limit; null means the persona's default. */
+  maxAttempts: number | null;
 };
 
 export type MyAssignment = Assignment & { persona: PersonaSummary | null };
@@ -148,9 +152,10 @@ type PersonaRow = {
   archived_at: string | null;
   updated_at: string;
   protected: boolean;
+  max_attempts: number | null;
 };
 
-const SUMMARY_COLUMNS = "id, title, persona_name, persona_role, difficulty, archived_at, updated_at, protected";
+const SUMMARY_COLUMNS = "id, title, persona_name, persona_role, difficulty, archived_at, updated_at, protected, max_attempts";
 
 function toSummary(p: PersonaRow): PersonaSummary {
   return {
@@ -162,6 +167,7 @@ function toSummary(p: PersonaRow): PersonaSummary {
     archived: p.archived_at !== null,
     updatedAt: p.updated_at,
     locked: p.protected === true,
+    maxAttempts: p.max_attempts ?? null,
   };
 }
 
@@ -215,6 +221,7 @@ type AssignmentRow = {
   due_on: string | null;
   completed_at: string | null;
   protected: boolean;
+  max_attempts: number | null;
 };
 
 function toAssignment(a: AssignmentRow): Assignment {
@@ -225,6 +232,7 @@ function toAssignment(a: AssignmentRow): Assignment {
     dueOn: a.due_on,
     completedAt: a.completed_at,
     locked: a.protected === true,
+    maxAttempts: a.max_attempts ?? null,
   };
 }
 
@@ -232,7 +240,7 @@ function toAssignment(a: AssignmentRow): Assignment {
 export async function listAssignments(user: CurrentUser, personaId?: string): Promise<Assignment[]> {
   let query = clientAs(user)
     .from("assignments")
-    .select("id, persona_id, employee_id, due_on, completed_at, protected")
+    .select("id, persona_id, employee_id, due_on, completed_at, protected, max_attempts")
     .order("created_at", { ascending: true });
   if (personaId) query = query.eq("persona_id", personaId);
   const { data, error } = await query;
@@ -244,7 +252,7 @@ export async function listAssignments(user: CurrentUser, personaId?: string): Pr
 export async function listMyAssignments(user: CurrentUser): Promise<MyAssignment[]> {
   const { data, error } = await clientAs(user)
     .from("assignments")
-    .select(`id, persona_id, employee_id, due_on, completed_at, protected, personas(${SUMMARY_COLUMNS})`)
+    .select(`id, persona_id, employee_id, due_on, completed_at, protected, max_attempts, personas(${SUMMARY_COLUMNS})`)
     .eq("employee_id", user.id)
     .order("due_on", { ascending: true, nullsFirst: false });
   if (error) throw new Error(`Could not load your assignments: ${error.code ?? ""} ${error.message}`);
