@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut, revokeInvite } from "@/app/actions";
 import { CreateCompanyForm, NewInviteButton } from "@/components/auth-forms";
+import { CompanyName } from "@/components/company-name";
 import { CopyLinkButton } from "@/components/copy-button";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
@@ -76,7 +77,10 @@ function Greeting({ user, membership }: { user: CurrentUser; membership: Members
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{membership.companyName}</h1>
+        <CompanyName
+          name={membership.companyName}
+          canRename={membership.role === "admin" && !membership.isDemo}
+        />
         <Badge variant="secondary">{membership.role === "admin" ? "Admin" : "Employee"}</Badge>
         {membership.isDemo ? <Badge variant="outline">Demo company</Badge> : null}
       </div>

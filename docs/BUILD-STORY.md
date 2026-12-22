@@ -283,6 +283,10 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
   - **A stored answer that went stale:** changing a pass mark now rechecks who has passed, so the dashboard and the team report agree again.
   - **Again, not every claim held up:** a test script "hang" didn't happen when tried (Node stops on the error anyway). The tidier cleanup went in, and the pull request says the hang didn't reproduce.
 
+**A missing button, not a missing rule (Dec 21).**
+- The owner noticed a company's name couldn't be changed after sign-up. The fix turned out to be small: the database had allowed admins to rename their company since Phase 1, and refused everyone else; the page just never offered it.
+- Lesson: when security lives in the database, a new feature is often only a new button. The tests that prove "nobody else can do this" were already there; we added one more (an employee can't rename it either).
+
 ---
 
 ## Tips for other builders (collected as we go)

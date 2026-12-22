@@ -175,6 +175,28 @@ export async function createCompany(_prev: FormState, formData: FormData): Promi
   redirect("/app");
 }
 
+/** Admins only (the database refuses anyone else, and the shared demo's name): rename the company. */
+export async function renameCompany(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await readCurrentUser();
+  if (!user) redirect("/signin");
+  const company = text(formData, "company", 80);
+  const values = { company };
+  if (company.length < 2) return { error: "Please enter your company's name.", values };
+  const membership = await getMembership(user);
+  if (membership?.role !== "admin") return { error: "Only admins can rename the company.", values };
+
+  const { data, error } = await clientAs(user)
+    .from("companies")
+    .update({ name: company })
+    .eq("id", membership.companyId)
+    .select("id");
+  if (error || !data?.length) {
+    return { error: NOTICES[error ? failedChange(error) : "change_failed"], values };
+  }
+  refresh();
+  return { ok: "Company name saved." };
+}
+
 /** For a signed-in user who opens an invite link. */
 export async function joinWithInvite(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await readCurrentUser();

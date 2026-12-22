@@ -95,6 +95,8 @@ try {
   expect("Employee C can't remove the admin", cRemoveAdmin.length === 0);
   const cSeesB = (await c.client.from("companies").select("id").eq("id", companyB)).data ?? [];
   expect("Employee C can't see company B", cSeesB.length === 0);
+  const cRename = (await c.client.from("companies").update({ name: "hijacked" }).eq("id", companyA).select("id")).data ?? [];
+  expect("Employee C can't rename A", cRename.length === 0);
 
   // --- Phase 2: personas, hidden instructions and assignments.
   const SECRET = `secret-instructions-${run}`;
