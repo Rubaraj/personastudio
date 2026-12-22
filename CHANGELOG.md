@@ -23,6 +23,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
   - **Unit tests:** 4 new checks for reading the field and the "2 of 3 attempts used" wording.
   - **Chrome, on the laptop copy:** as the demo employee, saw "1 of 1 attempt used" and the "used all your attempts" message; clicked Start on a page opened before the last attempt was used and got the message. As the demo admin, saved a persona with a limit of 2, then cleared it back to unlimited; saw "1 of 1 attempt used · own limit" in the Assigned list. Test data removed afterwards.
 - **Note:** the team report already has an "Attempts" column (scored attempts in the chosen period), so it's unchanged.
+- **Landing page (owner's OK):** step 02 now says "Assign personas to the people who need them, with due dates and a set number of attempts", and the demo's Employee view card says "See your assigned scenarios, read the public briefings & rubrics, and track your attempts and scores." The old "company library" and "practice library" wording is gone.
 
 ### 2026-12-21: Employees see only what's assigned to them
 - **What:**
@@ -36,7 +37,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
   - **Security suite:** 4 new checks, 145 of 145 pass. An employee can't see an unassigned persona, sees it once assigned and not after it's unassigned; the admin sees all.
   - Two older checks that read a persona as the employee without assigning it failed under the new rule, as they should; they now assign first.
   - **Chrome, on the laptop copy:** the demo employee sees three assignments and no library; opening an unassigned persona's address shows "not found".
-- **Still to do:** the landing page mentions "your company library" and "the practice library". New wording waits for the owner's OK.
+- **Landing page:** the "library" wording was updated in the next entry, with the owner's OK.
 
 ### 2026-12-21: A company can have more than one admin
 - **What:**
