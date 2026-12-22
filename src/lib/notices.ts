@@ -16,6 +16,7 @@ export const NOTICES = {
   role_changed: "Role updated.",
   practice_limit:
     "Today's practice limit is used up. Please come back tomorrow.",
+  attempts_used: "You've used all your attempts for this persona. Ask your admin if you need another.",
   practice_empty: "That conversation ended before you said anything, so there was nothing to score.",
   score_limit: "Today's scoring limit is used up. Try “Score it” again tomorrow.",
   score_failed: "We couldn't score this conversation just now. Please try again.",

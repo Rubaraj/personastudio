@@ -21,7 +21,7 @@ import {
   type Membership,
   type PersonaSummary,
 } from "@/lib/data";
-import { DIFFICULTY_LABEL, assignmentStatusText } from "@/lib/personas";
+import { DIFFICULTY_LABEL, assignmentStatusText, attemptLimit, attemptsText } from "@/lib/personas";
 import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
 import { formatWhen } from "@/lib/practice";
@@ -318,6 +318,8 @@ async function MyAssignments({ user, hideWhenEmpty = false }: { user: CurrentUse
     listSessions(user, { employeeId: user.id, limit: 200 }),
   ]);
   const best = bestScores(sessions);
+  const tries = new Map<string, number>();
+  for (const s of sessions) tries.set(s.personaId, (tries.get(s.personaId) ?? 0) + 1);
   const open = mine.filter((a) => a.persona && !a.persona.archived);
   if (hideWhenEmpty && open.length === 0) return null;
   return (
@@ -339,7 +341,9 @@ async function MyAssignments({ user, hideWhenEmpty = false }: { user: CurrentUse
             personas={open.map((a) => a.persona!)}
             detail={(p) => {
               const a = open.find((x) => x.personaId === p.id);
-              return a ? assignmentStatusText(a, best.get(p.id)) : "";
+              if (!a) return "";
+              const used = attemptsText(tries.get(p.id) ?? 0, attemptLimit(a, p));
+              return [assignmentStatusText(a, best.get(p.id)), used].filter(Boolean).join(" · ");
             }}
           />
         )}

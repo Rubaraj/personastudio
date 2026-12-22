@@ -22,7 +22,15 @@ import {
   type SessionSummary,
 } from "@/lib/data";
 import { noticeFor } from "@/lib/notices";
-import { DIFFICULTY_LABEL, assignmentStatusText, formatDue, roleInSentence } from "@/lib/personas";
+import {
+  ATTEMPTS,
+  DIFFICULTY_LABEL,
+  assignmentStatusText,
+  attemptLimit,
+  attemptsText,
+  formatDue,
+  roleInSentence,
+} from "@/lib/personas";
 import { formatWhen } from "@/lib/practice";
 import { callMinutesText, voiceConfigured } from "@/lib/voice";
 import { PendingButton } from "@/components/pending-button";
@@ -139,15 +147,22 @@ function PublicSide({ persona }: { persona: Persona }) {
 }
 
 async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Persona }) {
-  const [assignments, attempts, unfinished] = await Promise.all([
+  const [assignments, allAttempts, unfinished] = await Promise.all([
     listMyAssignments(user),
-    listSessions(user, { personaId: persona.id, employeeId: user.id, limit: 20 }),
+    // Enough to count up to the highest limit (50); the list below shows the latest 20.
+    listSessions(user, { personaId: persona.id, employeeId: user.id, limit: ATTEMPTS.max + 1 }),
     // Looked for on its own: after 20 newer attempts it isn't in the list above any more.
     listSessions(user, { personaId: persona.id, employeeId: user.id, status: "active", mode: "text", limit: 1 }),
   ]);
   const mine = assignments.find((a) => a.personaId === persona.id);
   const unfinishedText = unfinished.length > 0;
   const voice = voiceConfigured();
+  const attempts = allAttempts.slice(0, 20);
+  const limit = attemptLimit(mine, persona);
+  const used = allAttempts.length;
+  // Continuing an unfinished text practice is never a new attempt.
+  const outOfAttempts = limit !== null && used >= limit;
+  const usedText = attemptsText(used, limit);
   return (
     <Card>
       <CardHeader>
@@ -159,7 +174,8 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
               : mine.dueOn
                 ? `Assigned to you, due ${formatDue(mine.dueOn)}. A score of ${persona.passMark}% or more passes it.`
                 : `Assigned to you. A score of ${persona.passMark}% or more passes it.`
-            : "Not assigned to you, but you're welcome to practise it."}{" "}
+            : "Not assigned to you."}{" "}
+          {usedText ? `${usedText}. ` : ""}
           {persona.personaName} speaks first.{" "}
           {voice
             ? `Talk it through on a live voice call (up to ${callMinutesText(persona.callMinutes)}; hanging up gets your scorecard), or reply by typing and end the conversation when you're done.`
@@ -167,16 +183,23 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <div className="flex flex-wrap gap-2">
-          {voice ? (
-            <StartVoicePracticeButton personaId={persona.id} />
-          ) : null}
-          <StartPracticeButton
-            personaId={persona.id}
-            label={unfinishedText ? "Continue text practice" : voice ? "Practise by text" : "Start practice"}
-            variant={voice ? "outline" : "default"}
-          />
-        </div>
+        {outOfAttempts && !unfinishedText ? (
+          <p role="status" className="rounded-lg border bg-muted px-4 py-3 text-sm">
+            You&apos;ve used all {limit} {limit === 1 ? "attempt" : "attempts"} for this persona. Ask your admin if
+            you need another.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {voice && !outOfAttempts ? (
+              <StartVoicePracticeButton personaId={persona.id} />
+            ) : null}
+            <StartPracticeButton
+              personaId={persona.id}
+              label={unfinishedText ? "Continue text practice" : voice ? "Practise by text" : "Start practice"}
+              variant={voice && !outOfAttempts ? "outline" : "default"}
+            />
+          </div>
+        )}
         {attempts.length > 0 ? (
           <div className="grid gap-2">
             <h2 className="text-sm font-medium">Your attempts</h2>
@@ -344,6 +367,7 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
             <CardContent>
               <AssignForm
                 personaId={persona.id}
+                defaultAttempts={persona.maxAttempts}
                 people={members.map((m) => ({
                   userId: m.userId,
                   label: m.displayName || m.email,
@@ -371,7 +395,13 @@ async function AdminSide({ user, persona }: { user: CurrentUser; persona: Person
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{m?.displayName || m?.email || "Former member"}</p>
                         <p className="text-xs text-muted-foreground">
-                          {assignmentStatusText({ ...a, archived: persona.archived }, people.get(a.employeeId)?.best)}
+                          {[
+                            assignmentStatusText({ ...a, archived: persona.archived }, people.get(a.employeeId)?.best),
+                            attemptsText(people.get(a.employeeId)?.attempts ?? 0, attemptLimit(a, persona)),
+                            a.maxAttempts !== null ? "own limit" : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </p>
                       </div>
                       {a.locked ? (

@@ -6,7 +6,7 @@ import { clientAs, readCurrentUser, type CurrentUser } from "@/lib/backend";
 import { draftPersonaWithAI } from "@/lib/ai";
 import { getMembership, isUuid, type Membership } from "@/lib/data";
 import { failedChange } from "@/lib/notices";
-import { LIMITS, draftProblem, toDraft, type PersonaDraft } from "@/lib/personas";
+import { LIMITS, draftProblem, toDraft, toMaxAttempts, type PersonaDraft } from "@/lib/personas";
 import { isCalendarDate } from "@/lib/report-core";
 import type { FormState } from "@/app/actions";
 
@@ -74,6 +74,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
     voice: formData.get("voice"),
     callMinutes: formData.get("callMinutes"),
     passMark: formData.get("passMark"),
+    maxAttempts: formData.get("maxAttempts"),
     rubric,
     compliance,
   });
@@ -93,6 +94,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
     p_call_minutes: draft.callMinutes,
     p_compliance: draft.compliance,
     p_pass_mark: draft.passMark,
+    p_max_attempts: draft.maxAttempts ?? 0, // 0 = unlimited
   });
   if (error?.message?.includes("shared demo")) {
     return { error: "This demo persona is shared by every visitor, so it can't be changed. Create your own to try editing." };
@@ -145,6 +147,11 @@ export async function assignPersona(_prev: FormState, formData: FormData): Promi
   const dueOn = clearDue ? "" : String(formData.get("dueOn") ?? "");
   if (dueOn && !isCalendarDate(dueOn)) return { error: "That due date isn't a real date." };
   const due = dueOn || null;
+  // Their own attempt limit: a number sets it, "use the default" removes it, blank leaves it.
+  const resetAttempts = formData.get("resetAttempts") === "on";
+  const attemptsRaw = resetAttempts ? "" : String(formData.get("maxAttempts") ?? "").trim();
+  const attempts = attemptsRaw ? toMaxAttempts(attemptsRaw) : null;
+  if (attemptsRaw && attempts === null) return { error: "Attempts must be a whole number from 1 to 50." };
   if (!isUuid(personaId)) return { error: "That persona couldn't be found." };
   if (people.length === 0) return { error: "Choose at least one person." };
 
@@ -160,11 +167,18 @@ export async function assignPersona(_prev: FormState, formData: FormData): Promi
       persona_id: personaId,
       employee_id: employeeId,
       due_on: due,
+      max_attempts: attempts,
     })),
     { onConflict: "persona_id,employee_id", ignoreDuplicates: true },
   );
   if (error) return { error: "We couldn't assign this persona. Please try again." };
   const done = people.length === 1 ? "Assigned to 1 person." : `Assigned to ${people.length} people.`;
+  // People who already had it get the new attempt limit too (demo assignments stay as they are).
+  if (attempts !== null || resetAttempts) {
+    const { error: attemptsError } = await db.from("assignments").update({ max_attempts: attempts })
+      .eq("persona_id", personaId).in("employee_id", people).eq("protected", false);
+    if (attemptsError) return { error: "The assignment is saved, but the attempts couldn't be changed. Please try again." };
+  }
   if (!due && !clearDue) {
     refresh();
     return { ok: done };
