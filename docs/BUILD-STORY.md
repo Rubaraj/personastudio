@@ -312,6 +312,10 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The hard part was making sure nobody deletes more than they meant to. Deleting a company asks you to type its name, and the database itself checks that you did. Without that, the other admin leaving at the same second would have turned "leave the company" into "delete the company".
 - The security suite now checks its own set-up too. A test that says "the rows are gone" proves nothing if they were never there, and on the first run that's exactly what it caught.
 
+**Five fixes, one release (Dec 22).**
+- All five changes from one evening of using the app reached production in a single release, after a full run on preview with throwaway accounts that were deleted afterwards.
+- One process lesson: the five pull requests were stacked, each on top of the one before. Merging them into each other meant none of them reached `dev`, and a catch-up PR had to bring them in. From now on every PR goes straight to `dev`.
+
 ---
 
 ## Tips for other builders (collected as we go)

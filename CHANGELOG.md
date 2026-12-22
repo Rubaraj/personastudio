@@ -8,6 +8,15 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-22: Live on production (PR #99)
+- **Shipped:** the owner merged #98 (the attempts wording) into `dev`, then the release #99 into `main`. The production deploy succeeded and is live at personastudio.amplify.app.
+- **What production gained:** the logo goes to the dashboard when signed in; several admins per company (make admin / make employee); employees see only what's assigned to them; attempt limits per persona or per person; account deletion, with the company going too when the last admin deletes theirs; and the clearer "attempts used up" wording.
+- **Checked on production (read-only, no test users):**
+  - All five database updates applied: member roles, assigned-only personas, attempt limits and the two account-deletion steps.
+  - The shared demo is set up right: 8 members, Jordan (the demo employee) has all 3 personas assigned, and no demo persona has an attempt limit.
+  - The new landing wording is live (step 02 and the demo's Employee card).
+  - The demo itself wasn't clicked through on production, because that would have signed the owner out of their own account there. The same screens were checked on preview.
+
 ### 2026-12-22: Checked on preview; clearer wording when attempts are used up
 - **What:** once an employee has used all their attempts, the Practice card no longer explains how to start a call or a chat above the "used all your attempts" message. If a text practice is still unfinished, it says to finish it instead.
 - **Preview check (Dec 22), with two throwaway accounts, deleted afterwards:** joined through an invite link; made the employee an admin and back; a limit of 1 refused the second attempt in the database, and the employee saw "1 of 1 attempt used" with no Start buttons; the employee deleted their account (their sign-in and practice gone, the company's persona kept); the admin deleted theirs, taking the test company, persona and invite link with it. The shared demo was untouched: 8 members, and Jordan has all 3 personas. The landing wording and the demo's Account page were checked too.
@@ -100,7 +109,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 - **Checked:**
   - The security check now also proves an employee can't rename their company: 131 of 131 checks pass on a laptop copy of the stack.
   - Renamed a test company in a real browser on the laptop copy.
-- **Status:** merged into `dev` on Dec 21, so it's on the preview site. It reaches production with the next `dev` → `main` pull request.
+- **Status:** merged into `dev` on Dec 21, and live on production the same evening (release PR #91).
 
 ### 2026-12-18: A late scorecard counts, and tidier test scripts (issue #82)
 - **What:**
