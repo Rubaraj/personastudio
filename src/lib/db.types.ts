@@ -706,6 +706,10 @@ export type Database = {
             }
             Returns: string
           }
+      set_member_role: {
+        Args: { p_role: string; p_user: string }
+        Returns: undefined
+      }
       start_voice_call: {
         Args: { p_limit: number; p_min_seconds: number; p_session: string }
         Returns: number
