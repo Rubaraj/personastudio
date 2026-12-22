@@ -287,6 +287,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The owner noticed a company's name couldn't be changed after sign-up. The fix turned out to be small: the database had allowed admins to rename their company since Phase 1, and refused everyone else; the page just never offered it.
 - Lesson: when security lives in the database, a new feature is often only a new button. The tests that prove "nobody else can do this" were already there; we added one more (an employee can't rename it either).
 
+**"It signed me out!" It hadn't (Dec 21).**
+- The owner clicked the logo after signing in and got a page offering "Sign in". The session was fine; the public home page simply never asked whether you were signed in, because it's a static page served from the CDN for speed.
+- The fix keeps it static: after the page loads, it asks a tiny endpoint "signed in, yes or no?" and swaps "Sign in" for "Dashboard". The logo on signed-in pages now goes to the dashboard, and the sign-in page sends signed-in visitors straight there.
+- Lesson: a bug report describes what the user *saw*. Here "signed out" really meant "the page looked signed out", and the fix was in the page, not in sign-in.
+
 ---
 
 ## Tips for other builders (collected as we go)

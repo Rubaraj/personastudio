@@ -8,6 +8,19 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-21: The logo no longer looks like it signs you out
+- **What:**
+  - **Logo:** on signed-in pages, the PersonaStudio logo now goes to your dashboard instead of the public home page.
+  - **Public pages:** the home and pricing pages (and the mobile menu) show **Dashboard** instead of **Sign in** when you're already signed in.
+  - **Sign-in and sign-up pages:** someone already signed in goes straight to their dashboard.
+  - **Demo:** if you're signed in to your own account, a note under the demo buttons says that trying the demo signs you out of it, with a link to your dashboard.
+- **Why:** the owner clicked the logo after signing in and landed on a page offering "Sign in", so it looked like being signed out. You weren't: the session was still there (the back button proved it), but the public pages never checked.
+- **How:** the home page stays a static page the CDN serves. After it loads, it asks a tiny new endpoint, `/api/auth/session`, whether this browser is signed in. The answer is only yes or no (plus whether it's the demo), never a name or email, and is never cached.
+- **Checked:**
+  - In Chrome on the laptop copy: signed in, opened the team report, clicked the logo and landed on the dashboard; the home page showed "Dashboard" in the header and footer; opening `/signin` went to the dashboard.
+  - The endpoint answers "not signed in" without a cookie and "signed in" with one; `/signin` and `/signup` redirect a signed-in visitor.
+  - The build still makes the home page fully static. `npm test` passes; the security suite passes 131 of 131.
+
 ### 2026-12-21: Admins can rename their company (PR #89)
 - **What:**
   - A pencil next to the company name on the dashboard opens a small field: type the new name, then **Save** (or **Cancel** / Esc).

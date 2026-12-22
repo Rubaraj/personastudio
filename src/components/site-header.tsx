@@ -2,11 +2,12 @@ import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-export function SiteHeader({ children }: { children?: React.ReactNode }) {
+/** `homeHref`: where the logo goes. Signed-in pages pass "/app", so it never looks like signing out. */
+export function SiteHeader({ children, homeHref = "/" }: { children?: React.ReactNode; homeHref?: string }) {
   return (
     <header className="border-b bg-background/95 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Link href="/" className="inline-flex shrink-0 items-center gap-2 font-semibold tracking-tight sm:gap-2.5">
+        <Link href={homeHref} className="inline-flex shrink-0 items-center gap-2 font-semibold tracking-tight sm:gap-2.5">
           <BrandMark className="size-7" />
           <span>PersonaStudio</span>
         </Link>

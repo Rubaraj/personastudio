@@ -4,6 +4,7 @@ import { SignInForm } from "@/components/auth-forms";
 import { GitHubButton } from "@/components/github-button";
 import { noticeFor } from "@/lib/notices";
 import { AuthShell } from "@/components/site-header";
+import { RedirectIfSignedIn } from "@/components/redirect-if-signed-in";
 
 export const metadata = { title: "Sign in · PersonaStudio" };
 
@@ -11,6 +12,7 @@ export default function SignInPage({ searchParams }: PageProps<"/signin">) {
   return (
     <AuthShell title="Sign in">
       <Suspense fallback={null}>
+        <RedirectIfSignedIn />
         <Notice searchParams={searchParams} />
       </Suspense>
       <div className="grid gap-6">

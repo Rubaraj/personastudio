@@ -36,7 +36,7 @@ export const metadata = { title: "Dashboard · PersonaStudio" };
 export default function AppPage({ searchParams }: PageProps<"/app">) {
   return (
     <>
-      <SiteHeader>
+      <SiteHeader homeHref="/app">
         <form action={signOut}>
           <PendingButton variant="ghost" size="sm" idle="Sign out" busy="Signing out…" />
         </form>
