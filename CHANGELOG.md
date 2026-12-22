@@ -8,6 +8,10 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-22: Checked on preview; clearer wording when attempts are used up
+- **What:** once an employee has used all their attempts, the Practice card no longer explains how to start a call or a chat above the "used all your attempts" message. If a text practice is still unfinished, it says to finish it instead.
+- **Preview check (Dec 22), with two throwaway accounts, deleted afterwards:** joined through an invite link; made the employee an admin and back; a limit of 1 refused the second attempt in the database, and the employee saw "1 of 1 attempt used" with no Start buttons; the employee deleted their account (their sign-in and practice gone, the company's persona kept); the admin deleted theirs, taking the test company, persona and invite link with it. The shared demo was untouched: 8 members, and Jordan has all 3 personas. The landing wording and the demo's Account page were checked too.
+
 ### 2026-12-21: You can delete your account (and, as the last admin, your company)
 - **What:**
   - **A new Account page:** an "Account" link sits next to "Sign out" on every signed-in page. Someone not in a company also finds a "Delete it" link on the "Create your company" screen.
