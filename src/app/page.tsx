@@ -14,6 +14,7 @@ import {
 import { BrandMark } from "@/components/brand-mark";
 import { DemoSubmitButton } from "@/components/landing/demo-button";
 import { DemoNotice } from "@/components/landing/demo-notice";
+import { AccountLink, DemoSwitchNote } from "@/components/landing/signed-in";
 import { MobileNav } from "@/components/landing/mobile-nav";
 import { ScenarioShowcase } from "@/components/landing/scenario-showcase";
 import { OAuthLanding } from "@/components/oauth-landing";
@@ -34,7 +35,7 @@ const STEPS = [
     number: "02",
     title: "Speak live — the AI persona talks right back.",
     description:
-      "Assign personas with due dates or publish them to your company library. Employees talk aloud into their mic while the AI listens, answers out loud in character, and yields mid-sentence if interrupted — just like a real call. Text mode is built in too.",
+      "Assign personas to the people who need them, with due dates and a set number of attempts. Employees talk aloud into their mic while the AI listens, answers out loud in character, and yields mid-sentence if interrupted — just like a real call. Text mode is built in too.",
     tag: "Live Voice-to-Voice + Text",
     icon: Mic,
   },
@@ -81,15 +82,12 @@ export default function Home() {
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle />
-            <Link
-              href="/signin"
+            <AccountLink
               className={cn(
                 buttonVariants({ variant: "ghost", size: "sm" }),
                 "hidden text-muted-foreground hover:text-foreground sm:inline-flex",
               )}
-            >
-              Sign in
-            </Link>
+            />
             <Link
               href="/signup"
               className={cn(
@@ -237,8 +235,8 @@ export default function Home() {
                     <div>
                       <p className="text-sm font-semibold text-foreground">Employee view</p>
                       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        See assigned scenarios, review public briefings &amp; rubrics, and browse
-                        the practice library.
+                        See your assigned scenarios, read the public briefings &amp; rubrics, and
+                        track your attempts and scores.
                       </p>
                     </div>
                     <DemoSubmitButton
@@ -255,6 +253,7 @@ export default function Home() {
               <Suspense fallback={null}>
                 <DemoNotice />
               </Suspense>
+              <DemoSwitchNote />
             </div>
           </div>
         </section>
@@ -471,9 +470,7 @@ export default function Home() {
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-medium text-muted-foreground">
-            <Link href="/signin" className="py-2 hover:text-foreground">
-              Sign in
-            </Link>
+            <AccountLink className="py-2 hover:text-foreground" />
             <Link href="/signup" className="py-2 hover:text-foreground">
               Get started
             </Link>

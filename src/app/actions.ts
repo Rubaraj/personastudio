@@ -6,6 +6,7 @@ import { refresh } from "next/cache";
 import {
   clearSessionCookie,
   clientAs,
+  deleteSignInAccount,
   readCurrentUser,
   requestPasswordResetOnServer,
   resetPasswordOnServer,
@@ -17,6 +18,7 @@ import {
   type CurrentUser,
 } from "@/lib/backend";
 import { getMembership } from "@/lib/data";
+import { DEMO_USERS } from "@/lib/demo";
 import { NOTICES, failedChange, type NoticeCode } from "@/lib/notices";
 
 /**
@@ -233,11 +235,68 @@ export async function revokeInvite(formData: FormData) {
   refresh();
 }
 
-/** Admins only: remove an employee from the company (never yourself). */
+/**
+ * Admins only: make someone an admin, or an admin an employee (yourself included). The database
+ * checks who may do it, and never lets a company end up without an admin.
+ */
+export async function setMemberRole(formData: FormData) {
+  const user = await readCurrentUser();
+  if (!user) redirect("/signin");
+  const role = text(formData, "role", 16);
+  const { error } = await clientAs(user).rpc("set_member_role", {
+    p_user: text(formData, "userId", 128),
+    p_role: role === "admin" ? "admin" : "employee",
+  });
+  if (error) redirect(`/app?notice=${failedChange(error)}`);
+  redirect("/app?notice=role_changed");
+}
+
+/** Admins only: remove someone else from the company (never yourself; never the last admin). */
 export async function removeMember(formData: FormData) {
   const user = await readCurrentUser();
   if (!user) redirect("/signin");
   const { error } = await clientAs(user).from("members").delete().eq("user_id", text(formData, "userId", 128));
   if (error) redirect(`/app?notice=${failedChange(error)}`);
   refresh();
+}
+
+/**
+ * Deletes the signed-in account for good: first their rows in our database (the whole company
+ * when they are its only admin, which they confirm by typing its name), then the sign-in itself.
+ */
+export async function deleteAccount(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await readCurrentUser();
+  if (!user) redirect("/signin");
+  if (Object.values(DEMO_USERS).some((d) => d.email === user.email)) {
+    return { error: "The shared demo accounts can't be deleted." };
+  }
+  const membership = await getMembership(user);
+  // What the page showed, and what they agreed to. The database decides what really happens,
+  // and refuses to delete a company unless they agreed to that.
+  const companyToo = formData.get("companyToo") === "true" && membership !== null;
+  const typed = text(formData, "confirm", 120);
+  if (companyToo ? typed !== membership.companyName.trim() : typed !== "DELETE") {
+    return { error: companyToo ? "Type the company's name exactly as shown to confirm." : "Type DELETE to confirm." };
+  }
+
+  const { error } = await clientAs(user).rpc("delete_my_account_data", { p_company_too: companyToo });
+  if (error) {
+    if (error.message?.includes("shared demo")) return { error: "This account is part of the shared demo, so it can't be deleted." };
+    if (error.message?.includes("only admin")) {
+      refresh();
+      return {
+        error: "You're now your company's only admin, so deleting your account would delete the company too. The page now shows what that removes.",
+      };
+    }
+    return { error: "We couldn't delete your account. Please try again." };
+  }
+
+  const gone = await deleteSignInAccount(user.id);
+  if ("error" in gone) {
+    console.error(`deleteAccount: sign-in not deleted: ${gone.error}`);
+    refresh();
+    return { error: "Your data is deleted, but your sign-in couldn't be removed. Please try again." };
+  }
+  await clearSessionCookie();
+  redirect("/signin?notice=account_deleted");
 }

@@ -287,6 +287,31 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The owner noticed a company's name couldn't be changed after sign-up. The fix turned out to be small: the database had allowed admins to rename their company since Phase 1, and refused everyone else; the page just never offered it.
 - Lesson: when security lives in the database, a new feature is often only a new button. The tests that prove "nobody else can do this" were already there; we added one more (an employee can't rename it either).
 
+**"It signed me out!" It hadn't (Dec 21).**
+- The owner clicked the logo after signing in and got a page offering "Sign in". The session was fine; the public home page simply never asked whether you were signed in, because it's a static page served from the CDN for speed.
+- The fix keeps it static: after the page loads, it asks a tiny endpoint "signed in, yes or no?" and swaps "Sign in" for "Dashboard". The logo on signed-in pages now goes to the dashboard, and the sign-in page sends signed-in visitors straight there.
+- Lesson: a bug report describes what the user *saw*. Here "signed out" really meant "the page looked signed out", and the fix was in the page, not in sign-in.
+
+**Two admins, and never zero (Dec 21).**
+- Adding "Make admin" was the easy part. The interesting rule was the opposite one: a company must never end up with *no* admin, or nobody could manage it again.
+- That can happen in more than one way (stepping down, being removed, later deleting your account), and two admins could each demote the other at the same moment. So the rule lives in one place, the database, and each change takes a lock on the company first, so two changes happen one after the other, never together.
+- As before, we proved the test really tests it: with the guard switched off, exactly the "last admin" checks failed.
+
+**Nothing until it's assigned (Dec 21).**
+- The owner decided employees should see only what an admin assigns. It could have been a one-line change on the dashboard (hide the library card), but then the personas would still be one link away.
+- Instead the rule went into the database, where every page reads through it: the dashboard, the persona page and "start practice" all follow it without being told.
+- A nice side effect: two older security checks failed straight away, because they read a persona as an employee without assigning it first. A failing old test was the proof that the new rule was really on.
+
+**"How many tries do they get?" (Dec 21).**
+- Early on we chose unlimited retakes. Using the app as a buyer would, the owner saw that a company running real training needs a say: some assessments are one shot, others are practice.
+- The count lives in the database, at the moment a conversation starts, not in the buttons. Hiding the Start button is only the friendly part: a page left open, two tabs, or a quick double-click all hit the same check, and two starts at the same moment queue up behind each other, so only one gets the last attempt. A security check fires two starts at once to prove it.
+- Small rule, big fairness: a call where the employee never said a word doesn't count, so a dropped connection doesn't cost anyone an attempt.
+
+**A delete button that can't surprise anyone (Dec 21).**
+- A real product needs a way out: delete your account, and if you're the last admin, the company too. The database work was the easy part, because every table was already linked to its company and goes with it.
+- The hard part was making sure nobody deletes more than they meant to. Deleting a company asks you to type its name, and the database itself checks that you did. Without that, the other admin leaving at the same second would have turned "leave the company" into "delete the company".
+- The security suite now checks its own set-up too. A test that says "the rows are gone" proves nothing if they were never there, and on the first run that's exactly what it caught.
+
 ---
 
 ## Tips for other builders (collected as we go)

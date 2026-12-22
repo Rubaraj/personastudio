@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { signOut } from "@/app/actions";
+import { SignedInNav } from "@/components/signed-in-nav";
 import { SiteHeader } from "@/components/site-header";
 import { BrandLoader } from "@/components/ui/loader";
-import { PendingButton } from "@/components/pending-button";
 
 /** The signed-in frame: header with sign-out, a back link, and the page's content. */
 export function AppShell({
@@ -18,10 +17,8 @@ export function AppShell({
 }) {
   return (
     <>
-      <SiteHeader>
-        <form action={signOut}>
-          <PendingButton variant="ghost" size="sm" idle="Sign out" busy="Signing out…" />
-        </form>
+      <SiteHeader homeHref="/app">
+        <SignedInNav />
       </SiteHeader>
       <main className={`mx-auto w-full ${wide ? "max-w-6xl" : "max-w-4xl"} flex-1 px-4 py-6 sm:px-6 sm:py-10`}>
         {back ? (

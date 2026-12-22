@@ -85,6 +85,8 @@ export type PersonaDraft = {
   callMinutes: number;
   /** The overall score (%) that passes: it completes an assignment, and the team report uses it. */
   passMark: number;
+  /** How many attempts each employee gets: null is unlimited. An assignment can override it. */
+  maxAttempts: number | null;
 };
 
 /** Call lengths an admin may choose: any whole number of minutes in this range. */
@@ -107,6 +109,31 @@ export function toPassMark(value: unknown): number {
   const n = typeof raw === "number" ? raw : typeof raw === "string" && raw !== "" ? Number(raw) : NaN;
   if (!Number.isFinite(n)) return PASS_MARK.default;
   return Math.min(PASS_MARK.max, Math.max(PASS_MARK.min, Math.round(n)));
+}
+
+/** Attempt limits an admin may set: 1 to 50, or none (unlimited). */
+export const ATTEMPTS = { min: 1, max: 50 } as const;
+
+/** An attempt limit from untrusted input: a whole number in range, or null (unlimited). */
+export function toMaxAttempts(value: unknown): number | null {
+  const raw = typeof value === "string" ? value.trim() : value;
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw !== "" ? Number(raw) : NaN;
+  if (!Number.isFinite(n) || n < ATTEMPTS.min) return null;
+  return Math.min(ATTEMPTS.max, Math.round(n));
+}
+
+/** The limit that applies to one person: their assignment's own number, else the persona's. */
+export function attemptLimit(
+  assignment: { maxAttempts: number | null } | null | undefined,
+  persona: { maxAttempts: number | null },
+): number | null {
+  return assignment?.maxAttempts ?? persona.maxAttempts;
+}
+
+/** "2 of 3 attempts used", or null when there's no limit. */
+export function attemptsText(used: number, limit: number | null): string | null {
+  if (limit === null) return null;
+  return `${Math.min(used, limit)} of ${limit} ${limit === 1 ? "attempt" : "attempts"} used`;
 }
 
 /**
@@ -141,6 +168,7 @@ export const EMPTY_DRAFT: PersonaDraft = {
   voice: "tiffany",
   callMinutes: CALL_MINUTES.default,
   passMark: PASS_MARK.default,
+  maxAttempts: null,
 };
 
 function clean(value: unknown, max: number) {
@@ -175,6 +203,7 @@ export function toDraft(input: unknown): PersonaDraft {
     voice: isVoice(o.voice) ? o.voice : "tiffany",
     callMinutes: toCallMinutes(o.callMinutes),
     passMark: toPassMark(o.passMark),
+    maxAttempts: toMaxAttempts(o.maxAttempts),
   };
 }
 

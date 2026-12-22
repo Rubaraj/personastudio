@@ -13,8 +13,17 @@ const initial: FormState = {};
 
 export type Assignable = { userId: string; label: string; role: "admin" | "employee"; assigned: boolean };
 
-/** Admins: pick people and an optional due date. */
-export function AssignForm({ personaId, people }: { personaId: string; people: Assignable[] }) {
+/** Admins: pick people, an optional due date, and optionally their own attempt limit. */
+export function AssignForm({
+  personaId,
+  people,
+  defaultAttempts,
+}: {
+  personaId: string;
+  people: Assignable[];
+  /** The persona's own limit (null is unlimited), shown as the field's placeholder. */
+  defaultAttempts: number | null;
+}) {
   const [state, action, pending] = useActionState(assignPersona, initial);
   if (people.length === 0) {
     return (
@@ -45,6 +54,27 @@ export function AssignForm({ personaId, people }: { personaId: string; people: A
           No due date (removes it for people already assigned)
         </label>
         <p className="text-xs text-muted-foreground">Left blank, people already assigned keep their due date.</p>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="assignAttempts">Attempts for these people (optional)</Label>
+        <Input
+          id="assignAttempts"
+          name="maxAttempts"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={50}
+          step={1}
+          placeholder={defaultAttempts === null ? "Default: unlimited" : `Default: ${defaultAttempts}`}
+          className="sm:max-w-48"
+        />
+        <label className="flex items-center gap-2.5 text-sm text-muted-foreground">
+          <input type="checkbox" name="resetAttempts" className="size-4 shrink-0 accent-primary" />
+          Use the persona&apos;s default (removes their own number)
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Give someone an extra try by raising their number. Left blank, people already assigned keep theirs.
+        </p>
       </div>
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">

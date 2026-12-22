@@ -52,6 +52,7 @@ export type Database = {
           due_on: string | null
           employee_id: string
           id: string
+          max_attempts: number | null
           persona_id: string
           protected: boolean
         }
@@ -63,6 +64,7 @@ export type Database = {
           due_on?: string | null
           employee_id: string
           id?: string
+          max_attempts?: number | null
           persona_id: string
           protected?: boolean
         }
@@ -74,6 +76,7 @@ export type Database = {
           due_on?: string | null
           employee_id?: string
           id?: string
+          max_attempts?: number | null
           persona_id?: string
           protected?: boolean
         }
@@ -321,6 +324,7 @@ export type Database = {
           demo_key: string | null
           difficulty: string
           id: string
+          max_attempts: number | null
           pass_mark: number
           persona_name: string
           persona_role: string
@@ -341,6 +345,7 @@ export type Database = {
           demo_key?: string | null
           difficulty?: string
           id?: string
+          max_attempts?: number | null
           pass_mark?: number
           persona_name: string
           persona_role: string
@@ -361,6 +366,7 @@ export type Database = {
           demo_key?: string | null
           difficulty?: string
           id?: string
+          max_attempts?: number | null
           pass_mark?: number
           persona_name?: string
           persona_role?: string
@@ -608,6 +614,10 @@ export type Database = {
     Functions: {
       accept_invite: { Args: { invite_token: string }; Returns: string }
       create_company: { Args: { company_name: string }; Returns: string }
+      delete_my_account_data: {
+        Args: { p_company_too: boolean }
+        Returns: string
+      }
       end_voice_leg: {
         Args: {
           p_leg: number
@@ -706,6 +716,28 @@ export type Database = {
             }
             Returns: string
           }
+        | {
+            Args: {
+              p_briefing: string
+              p_call_minutes: number
+              p_compliance: Json
+              p_difficulty: string
+              p_id: string
+              p_instructions: string
+              p_max_attempts: number
+              p_pass_mark: number
+              p_persona_name: string
+              p_persona_role: string
+              p_rubric: Json
+              p_title: string
+              p_voice: string
+            }
+            Returns: string
+          }
+      set_member_role: {
+        Args: { p_role: string; p_user: string }
+        Returns: undefined
+      }
       start_voice_call: {
         Args: { p_limit: number; p_min_seconds: number; p_session: string }
         Returns: number

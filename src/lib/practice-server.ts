@@ -73,7 +73,18 @@ export async function loadPersonaForPractice(
   };
 }
 
-/** Starts a session for an employee whose access to the persona was already checked. */
+/** The database refused a new session: the employee has used all their attempts. */
+export class NoAttemptsLeft extends Error {
+  constructor() {
+    super("no attempts left");
+    this.name = "NoAttemptsLeft";
+  }
+}
+
+/**
+ * Starts a session for an employee whose access to the persona was already checked. Throws
+ * NoAttemptsLeft when their attempt limit is reached (the database checks it).
+ */
 export async function createSession(
   companyId: string,
   personaId: string,
@@ -85,6 +96,7 @@ export async function createSession(
     .insert({ company_id: companyId, persona_id: personaId, employee_id: employeeId, mode })
     .select("id")
     .single();
+  if (error?.message?.includes("no attempts left")) throw new NoAttemptsLeft();
   if (error || !data) throw new Error(`Could not start the session: ${error?.code ?? ""}`);
   return data.id;
 }

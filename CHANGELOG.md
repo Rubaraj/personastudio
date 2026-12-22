@@ -8,6 +8,88 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-22: Checked on preview; clearer wording when attempts are used up
+- **What:** once an employee has used all their attempts, the Practice card no longer explains how to start a call or a chat above the "used all your attempts" message. If a text practice is still unfinished, it says to finish it instead.
+- **Preview check (Dec 22), with two throwaway accounts, deleted afterwards:** joined through an invite link; made the employee an admin and back; a limit of 1 refused the second attempt in the database, and the employee saw "1 of 1 attempt used" with no Start buttons; the employee deleted their account (their sign-in and practice gone, the company's persona kept); the admin deleted theirs, taking the test company, persona and invite link with it. The shared demo was untouched: 8 members, and Jordan has all 3 personas. The landing wording and the demo's Account page were checked too.
+
+### 2026-12-21: You can delete your account (and, as the last admin, your company)
+- **What:**
+  - **A new Account page:** an "Account" link sits next to "Sign out" on every signed-in page. Someone not in a company also finds a "Delete it" link on the "Create your company" screen.
+  - **Employees:** deleting their account removes them from the company, along with their practice history, scorecards and assignments, then deletes their sign-in. They type DELETE to confirm.
+  - **An admin with another admin beside them:** the same. The company stays with the other admins, and personas they made stay with it.
+  - **The company's only admin:** a red warning says exactly what goes, for example "1 person loses access, 1 persona, 1 practice session". It offers "Make someone else an admin" first. To go ahead, they type the company's name. The company and everything in it is deleted. Its other people keep their sign-in, and next time they see "Create your company".
+  - **Afterwards:** the sign-in page says "Your account has been deleted."
+  - **The shared demo** can't be deleted. Its Account page explains why.
+- **Why:** there was no way to delete an account. The owner asked that the last admin deleting theirs takes the company and its data with it, with a warning first.
+- **How:**
+  - One database step (`delete_my_account_data`) removes the person's rows, or the whole company. Everything a company owns is linked to it and goes in the same step.
+  - The server then deletes the sign-in account through the backend's admin API, which is never reachable from the browser.
+  - **Safeguards:** a company is only deleted if the person typed its name. If the other admin leaves at the same moment, the database refuses and the page shows the new warning instead. Two admins deleting at once wait for each other, so a company is never left with no admin.
+- **Checked:**
+  - **Security suite:** 12 new checks, 167 of 167 pass (run more than once). Signed-out visitors and the demo are refused. An admin with another admin leaves, and only their own membership, sessions, messages, assignments and usage go. The only admin's company goes with its members, personas and invite links, and nothing of another company is touched. The only admin must agree to the company going. Its employee keeps their sign-in. Two admins deleting at once leave no company behind with no admin. Set-up checks make sure the rows really existed before checking that they're gone.
+  - **Chrome, on the laptop copy:** the demo account shows "can't be deleted". A new test admin with one team member, one persona and one session saw the right counts, typed the company name and landed on "Your account has been deleted". In the database the user, company, persona and session were gone, the team member kept their sign-in with no company, and signing in with the deleted account was refused. Test users removed afterwards.
+- **Ready for the deployed app:** both the preview and production roles allow the signed connection the admin API needs (`amplifygen3:Connect`, limited to the app's own environment). Checked with AWS's policy simulator; nothing was changed.
+
+### 2026-12-21: Admins decide how many attempts employees get
+- **What:**
+  - **A limit per persona:** the persona editor has a new field, "Attempts per employee". Leave it blank for unlimited (as before), or choose 1 to 50.
+  - **A different number for one person:** the Assign form has "Attempts for these people (optional)". Raising it gives someone an extra try. "Use the persona's default" removes their own number again.
+  - **What employees see:** "2 of 3 attempts used" on the persona page and the dashboard. Once they're used up, the Start buttons are replaced by "You've used all your attempts… Ask your admin if you need another." An unfinished text conversation can still be continued.
+  - **What admins see:** each person in the persona's "Assigned" list shows how many attempts they've used, and "own limit" when they have their own number.
+  - **What counts:** every conversation that starts, except one where nothing was said. Lowering a limit never deletes attempts already made; it only stops new ones.
+  - **Admins trying a persona** that isn't assigned to them have no limit. The shared demo's personas stay unlimited.
+- **Why:** the owner wants admins to control how many tries employees get, from one to as many as they like. This replaces the earlier "unlimited retakes" decision.
+- **How:** the database checks the limit when a conversation starts, for text and voice alike (`check_attempt_limit`). Two clicks at the same moment wait for each other, so they can't both take the last attempt. If the page was open before the last attempt was used, clicking Start comes back with a clear message, not an error.
+- **Checked:**
+  - **Security suite:** 10 new checks, 155 of 155 pass (run twice). The 3rd attempt on a limit of 2 is refused; a silent conversation doesn't count; an employee can't raise their own limit; a person's own number beats the persona's; two starts at once can't both take the last attempt; an admin without an assignment is never limited; the older save step keeps the stored limit, and 0 means unlimited.
+  - **Unit tests:** 4 new checks for reading the field and the "2 of 3 attempts used" wording.
+  - **Chrome, on the laptop copy:** as the demo employee, saw "1 of 1 attempt used" and the "used all your attempts" message; clicked Start on a page opened before the last attempt was used and got the message. As the demo admin, saved a persona with a limit of 2, then cleared it back to unlimited; saw "1 of 1 attempt used · own limit" in the Assigned list. Test data removed afterwards.
+- **Note:** the team report already has an "Attempts" column (scored attempts in the chosen period), so it's unchanged.
+- **Landing page (owner's OK):** step 02 now says "Assign personas to the people who need them, with due dates and a set number of attempts", and the demo's Employee view card says "See your assigned scenarios, read the public briefings & rubrics, and track your attempts and scores." The old "company library" and "practice library" wording is gone.
+
+### 2026-12-21: Employees see only what's assigned to them
+- **What:**
+  - **No more open library:** an employee's dashboard shows only "Your assignments". The "Practice library" card, which listed every other persona in the company, is gone.
+  - **Enforced in the database:** an employee can't read, open or practise a persona that isn't assigned to them, even with its link (the page says "not found"). Admins still see all of their company's personas.
+  - **Past practice stays:** if an admin removes an assignment, the employee's earlier sessions and scorecards still open, and a conversation already in progress can still be finished and scored.
+  - **Empty state:** "Your admin hasn't assigned you anything yet. It will show up here when they do."
+  - **The shared demo:** Jordan (the demo employee) now has all three demo personas assigned, so visitors trying the employee view still see them all. The nightly demo repair keeps it that way.
+- **Why:** the owner wants employees to see nothing until an admin assigns it, so training follows the admin's plan.
+- **Checked:**
+  - **Security suite:** 4 new checks, 145 of 145 pass. An employee can't see an unassigned persona, sees it once assigned and not after it's unassigned; the admin sees all.
+  - Two older checks that read a persona as the employee without assigning it failed under the new rule, as they should; they now assign first.
+  - **Chrome, on the laptop copy:** the demo employee sees three assignments and no library; opening an unassigned persona's address shows "not found".
+- **Landing page:** the "library" wording was updated in the next entry, with the owner's OK.
+
+### 2026-12-21: A company can have more than one admin
+- **What:**
+  - **Make admin / Make employee:** on the dashboard's Team list, an admin can make an employee an admin, or an admin an employee. Each asks once more on the page.
+  - **Step down:** an admin can make themselves an employee, as long as another admin stays.
+  - **Remove:** admins can now also remove another admin (never themselves).
+  - **Always one admin:** a company can never be left without an admin. This is checked in the database for every way it could happen: a role change, removing someone, and (coming next) deleting an account. Two admins acting at the same moment can't get around it, because each change waits for the other.
+  - **Your assignments for admins:** someone made an admin keeps what was assigned to them before, in a "Your assignments" card on their dashboard.
+  - **The shared demo:** its people keep their roles; the buttons don't show there.
+  - Invite links still join people as employees.
+- **Why:** the owner pointed out that a company had exactly one admin, with no way to add another or hand over.
+- **How:** a new database step, `set_member_role()`, checks who is asking. A guard on the members table (`keep_an_admin`) refuses any change that would leave a company with no admin, except when the whole company is being deleted.
+- **Checked:**
+  - **Security suite:** 10 new checks, 141 of 141 pass. An employee can't make themselves an admin; another company's admin can't change roles; the only admin can't step down, and even the server can't remove a company's last admin; a new admin sees the invite links; roles can't be changed in the demo.
+  - With the guard switched off, the last-admin checks fail, so they really test it.
+  - **Chrome, on the laptop copy:** made a team member an admin ("Role updated", the badge changed), then an employee again. The confirmation wraps onto its own line on narrow cards.
+
+### 2026-12-21: The logo no longer looks like it signs you out
+- **What:**
+  - **Logo:** on signed-in pages, the PersonaStudio logo now goes to your dashboard instead of the public home page.
+  - **Public pages:** the home and pricing pages (and the mobile menu) show **Dashboard** instead of **Sign in** when you're already signed in.
+  - **Sign-in and sign-up pages:** someone already signed in goes straight to their dashboard.
+  - **Demo:** if you're signed in to your own account, a note under the demo buttons says that trying the demo signs you out of it, with a link to your dashboard.
+- **Why:** the owner clicked the logo after signing in and landed on a page offering "Sign in", so it looked like being signed out. You weren't: the session was still there (the back button proved it), but the public pages never checked.
+- **How:** the home page stays a static page the CDN serves. After it loads, it asks a tiny new endpoint, `/api/auth/session`, whether this browser is signed in. The answer is only yes or no (plus whether it's the demo), never a name or email, and is never cached.
+- **Checked:**
+  - In Chrome on the laptop copy: signed in, opened the team report, clicked the logo and landed on the dashboard; the home page showed "Dashboard" in the header and footer; opening `/signin` went to the dashboard.
+  - The endpoint answers "not signed in" without a cookie and "signed in" with one; `/signin` and `/signup` redirect a signed-in visitor.
+  - The build still makes the home page fully static. `npm test` passes; the security suite passes 131 of 131.
+
 ### 2026-12-21: Admins can rename their company (PR #89)
 - **What:**
   - A pencil next to the company name on the dashboard opens a small field: type the new name, then **Save** (or **Cancel** / Esc).
