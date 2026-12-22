@@ -24,7 +24,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 - **Checked:**
   - **Security suite:** 12 new checks, 167 of 167 pass (run more than once). Signed-out visitors and the demo are refused. An admin with another admin leaves, and only their own membership, sessions, messages, assignments and usage go. The only admin's company goes with its members, personas and invite links, and nothing of another company is touched. The only admin must agree to the company going. Its employee keeps their sign-in. Two admins deleting at once leave no company behind with no admin. Set-up checks make sure the rows really existed before checking that they're gone.
   - **Chrome, on the laptop copy:** the demo account shows "can't be deleted". A new test admin with one team member, one persona and one session saw the right counts, typed the company name and landed on "Your account has been deleted". In the database the user, company, persona and session were gone, the team member kept their sign-in with no company, and signing in with the deleted account was refused. Test users removed afterwards.
-- **Before production:** confirm on preview that the deployed app may call the admin API (it already uses the same signed access for its database work).
+- **Ready for the deployed app:** both the preview and production roles allow the signed connection the admin API needs (`amplifygen3:Connect`, limited to the app's own environment). Checked with AWS's policy simulator; nothing was changed.
 
 ### 2026-12-21: Admins decide how many attempts employees get
 - **What:**
