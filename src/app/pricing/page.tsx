@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { MobileNav } from "@/components/landing/mobile-nav";
+import { AccountLink } from "@/components/landing/signed-in";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { formatPrice, getPricingPlans, type PricingPlan } from "@/lib/pricing";
@@ -57,12 +58,9 @@ export default function PricingPage() {
           </nav>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle />
-            <Link
-              href="/signin"
+            <AccountLink
               className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-muted-foreground hover:text-foreground")}
-            >
-              Sign in
-            </Link>
+            />
             <MobileNav current="/pricing" />
           </div>
         </div>

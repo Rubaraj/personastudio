@@ -18,7 +18,7 @@ export function AppShell({
 }) {
   return (
     <>
-      <SiteHeader>
+      <SiteHeader homeHref="/app">
         <form action={signOut}>
           <PendingButton variant="ghost" size="sm" idle="Sign out" busy="Signing out…" />
         </form>

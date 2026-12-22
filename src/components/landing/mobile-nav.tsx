@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
+import { AccountLink } from "@/components/landing/signed-in";
 
 // Full paths, so the menu also works from /pricing (on the home page they just scroll).
 const NAV_LINKS = [
@@ -65,16 +66,13 @@ export function MobileNav({ current }: { current?: string }) {
           </nav>
 
           <div className="mx-auto mt-3 grid max-w-6xl gap-2 border-t border-border pt-3 sm:hidden">
-            <Link
-              href="/signin"
+            <AccountLink
               onClick={() => setOpen(false)}
               className={cn(
                 buttonVariants({ variant: "outline" }),
                 "h-10 w-full rounded-xl bg-canvas-elevated text-sm font-medium",
               )}
-            >
-              Sign in
-            </Link>
+            />
             <Link
               href="/signup"
               onClick={() => setOpen(false)}
