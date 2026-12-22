@@ -8,6 +8,24 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-21: You can delete your account (and, as the last admin, your company)
+- **What:**
+  - **A new Account page:** an "Account" link sits next to "Sign out" on every signed-in page. Someone not in a company also finds a "Delete it" link on the "Create your company" screen.
+  - **Employees:** deleting their account removes them from the company, along with their practice history, scorecards and assignments, then deletes their sign-in. They type DELETE to confirm.
+  - **An admin with another admin beside them:** the same. The company stays with the other admins, and personas they made stay with it.
+  - **The company's only admin:** a red warning says exactly what goes, for example "1 person loses access, 1 persona, 1 practice session". It offers "Make someone else an admin" first. To go ahead, they type the company's name. The company and everything in it is deleted. Its other people keep their sign-in, and next time they see "Create your company".
+  - **Afterwards:** the sign-in page says "Your account has been deleted."
+  - **The shared demo** can't be deleted. Its Account page explains why.
+- **Why:** there was no way to delete an account. The owner asked that the last admin deleting theirs takes the company and its data with it, with a warning first.
+- **How:**
+  - One database step (`delete_my_account_data`) removes the person's rows, or the whole company. Everything a company owns is linked to it and goes in the same step.
+  - The server then deletes the sign-in account through the backend's admin API, which is never reachable from the browser.
+  - **Safeguards:** a company is only deleted if the person typed its name. If the other admin leaves at the same moment, the database refuses and the page shows the new warning instead. Two admins deleting at once wait for each other, so a company is never left with no admin.
+- **Checked:**
+  - **Security suite:** 12 new checks, 167 of 167 pass (run more than once). Signed-out visitors and the demo are refused. An admin with another admin leaves, and only their own membership, sessions, messages, assignments and usage go. The only admin's company goes with its members, personas and invite links, and nothing of another company is touched. The only admin must agree to the company going. Its employee keeps their sign-in. Two admins deleting at once leave no company behind with no admin. Set-up checks make sure the rows really existed before checking that they're gone.
+  - **Chrome, on the laptop copy:** the demo account shows "can't be deleted". A new test admin with one team member, one persona and one session saw the right counts, typed the company name and landed on "Your account has been deleted". In the database the user, company, persona and session were gone, the team member kept their sign-in with no company, and signing in with the deleted account was refused. Test users removed afterwards.
+- **Before production:** confirm on preview that the deployed app may call the admin API (it already uses the same signed access for its database work).
+
 ### 2026-12-21: Admins decide how many attempts employees get
 - **What:**
   - **A limit per persona:** the persona editor has a new field, "Attempts per employee". Leave it blank for unlimited (as before), or choose 1 to 50.

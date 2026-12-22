@@ -614,6 +614,10 @@ export type Database = {
     Functions: {
       accept_invite: { Args: { invite_token: string }; Returns: string }
       create_company: { Args: { company_name: string }; Returns: string }
+      delete_my_account_data: {
+        Args: { p_company_too: boolean }
+        Returns: string
+      }
       end_voice_leg: {
         Args: {
           p_leg: number
