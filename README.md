@@ -110,7 +110,7 @@ The rules are practice feedback, not a legal compliance check. AI-suggested rule
 
 ## Security checks
 
-- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **130 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans, who may set a persona's call length or pass mark (and that changing the mark rechecks who has passed), who may rebuild the demo team, the demo company's name and invite links, and compliance: at most 6 rules, only the company's admins can correct a verdict (never the employee, even on their own session), corrections can't be back-dated or point at a rule the scorecard doesn't have, and corrections stay inside the company. Two voice calls starting at the same moment can't both use the last minutes, and a long call's move to a new connection can't end the call early or leave it unscored. **130 out of 130 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
+- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **200 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans, who may set a persona's call length or pass mark (and that changing the mark rechecks who has passed), who may rebuild the demo team, the demo company's name and invite links, and compliance: at most 6 rules, only the company's admins can correct a verdict (never the employee, even on their own session), corrections can't be back-dated or point at a rule the scorecard doesn't have, and corrections stay inside the company. Two voice calls starting at the same moment can't both use the last minutes, and a long call's move to a new connection can't end the call early or leave it unscored. **200 out of 200 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
 - Transcripts and scorecards are written only by the server. The browser sends just the employee's own words, and nobody, not even the employee, can write those tables through the database API.
 - A persona's hidden instructions live in their own table that only the company's admins can read, so employees can't find them by calling the API themselves.
 - Sign-in sessions live in an HTTP-only cookie, which page scripts can't read, for both email and GitHub sign-in.
@@ -118,27 +118,29 @@ The rules are practice feedback, not a legal compliance check. AI-suggested rule
 
 ## Tests
 
-Two commands run them:
+Three commands run them:
 
 - `npm test`: the quick rule tests (leak guard, scoring and compliance, team report, which requests count as cross-site). Seconds, no AWS, no AI.
-- `npm run test:security`: the 130 security checks. Start the local stack first (`aws amplifygen3 local run`), then set `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` and a throwaway `CHECK_PASSWORD` (see `.github/workflows/ci.yml`).
+- `npm run test:security`: the 200 security checks. Start the local stack first (`aws amplifygen3 local run`), then set `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` and a throwaway `CHECK_PASSWORD` (see `.github/workflows/ci.yml`).
+- `npm run test:e2e`: the browser tests (Playwright), against the same local stack with the demo seeded. Once: `npx playwright install chromium`.
 
 **Amplify features used for testing:**
 
 - **A test gate in Amplify's own build.** The build command in `amplify.jsonc` is `npm test && npx @aws-amplifygen3/adapter-nextjs`, so Amplify runs the rule tests before every preview and production build. If one fails, the build fails, nothing new goes live, and the current version keeps serving.
-- **Amplify's local stack inside GitHub.** The security checks run against `aws amplifygen3 local run` on GitHub's machine: a full throwaway copy of the database and sign-in, with the same migrations and row-level security as the real ones, no AWS access and no real data.
+- **Amplify's local stack inside GitHub.** The security checks and the browser tests run against `aws amplifygen3 local run` on GitHub's machine: a full throwaway copy of the database and sign-in, with the same migrations and row-level security as the real ones, no AWS access and no real data.
 
 **On every pull request**, GitHub runs (`.github/workflows/ci.yml`):
 
 | Test | What it proves |
 |---|---|
 | Lint, type check and a production build | The app builds and the code is consistent |
-| Security checks (`npm run test:security`, `scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **130** company-wall checks above. No AWS access and no real data |
+| Security checks (`npm run test:security`, `scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **200** company-wall checks above. No AWS access and no real data |
 | Leak-guard rules (`scripts/leak-guard-cases.mjs` in `npm test`, and the relay's Python copy) | The text chat's guard and the voice relay's guard block exactly the same 24 cases (four personas: a titled name, a name with accents, no name), so they can't drift apart. The Node script also streams a leaky reply to check at most one word of it reaches the page |
 | Scoring rules (`scripts/scorecard-rules.mjs` in `npm test`) | The caps the app applies after the AI scores: no real quote means at most 2 out of 5 (a quote must come from one reply, not two stitched together), and a very short practice can't score high. Compliance: a verdict that needs a quote only stands with words the employee really said (otherwise it needs review), and admin corrections decide Pass or Fail |
 | Team report rules (`scripts/report-rules.mjs` in `npm test`) | Assignment statuses and the pass mark, the report's filters, the skills grid, compliance pass rates and most-missed rules, and CSV files that are safe to open in a spreadsheet |
+| Browser tests (`npm run test:e2e`, `e2e/pr/`), 29 tests in a real Chromium against the same throwaway stack | The public pages at **320, 390 and 1280 px** and in dark mode; the demo as admin and as employee; a new company signing up, inviting and an employee joining. On every page: nothing wider than the screen, the key heading and button visible, and an **accessibility scan (axe)** that fails on any serious problem. Screenshots of every page are kept with each run |
 
-None of these call the AI, so they're free and give the same answer every time.
+None of these call the AI, so they're free and give the same answer every time. The browser tests also run behind a **tripwire** (`e2e/support/fixtures.ts`): any request to the AI or voice routes is blocked and fails the test, and GitHub's copy has no AWS credentials, so a mistake can't reach the AI or cost anything.
 
 **Before each release, by hand**, the tests that use real AI: the persona attack tests (text and voice), score consistency, and the dropped-call test. Their results are below.
 

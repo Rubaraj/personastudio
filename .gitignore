@@ -44,6 +44,10 @@ next-env.d.ts
 .secrets/
 /amplify.local.json
 
+# browser tests (Playwright)
+/test-results/
+/playwright-report/
+
 # voice relay (Python)
 /relay/.venv/
 __pycache__/
