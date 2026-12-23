@@ -32,12 +32,13 @@ jobs:
           python -m pip install --quiet pytest -r relay/requirements.txt
           python -m pytest -q relay/tests
 
-  # The company-wall security checks, against a throwaway local stack started on this
-  # machine (Docker). No AWS sign-in and no real data: the stack and its test users are
-  # thrown away with the machine.
+  # The company-wall security checks, then the browser tests, against one throwaway local
+  # stack started on this machine (Docker). No AWS sign-in and no real data: the stack and
+  # its test users are thrown away with the machine. With no AWS credentials, nothing here
+  # can reach the AI either.
   security:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       AWS_AMPLIFY_TELEMETRY: "0"
     steps:
@@ -53,6 +54,12 @@ jobs:
           curl -sSfo awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
           unzip -q awscliv2.zip && sudo ./aws/install --update
           aws --version && aws amplifygen3 help > /dev/null
+      - name: A random demo password for this run (the stack reads .env.local)
+        run: |
+          pw="$(node -e "console.log(require('crypto').randomBytes(18).toString('base64url'))")"
+          echo "::add-mask::$pw"
+          echo "DEMO_PASSWORD=$pw" > .env.local
+          echo "DEMO_PASSWORD=$pw" >> "$GITHUB_ENV"
       - name: Start a throwaway local stack (database, sign-in, migrations, website)
         run: |
           nohup aws amplifygen3 local run > "$RUNNER_TEMP/local-run.log" 2>&1 &
@@ -70,6 +77,26 @@ jobs:
           # are not real AWS keys and reach nothing outside this machine.
           export AWS_ACCESS_KEY_ID=local-placeholder AWS_SECRET_ACCESS_KEY=local-placeholder AWS_REGION=us-east-2
           npm run test:security
+      - name: Seed the demo company (for the browser tests)
+        run: |
+          export AMPLIFY_BACKEND_URL="$(jq -r '.local.endpoint' amplify.local.json)"
+          export AMPLIFY_BACKEND_PUBLISHABLE_KEY=hpk_v1.local
+          export AWS_ACCESS_KEY_ID=local-placeholder AWS_SECRET_ACCESS_KEY=local-placeholder AWS_REGION=us-east-2
+          node scripts/seed-demo.mjs
+      - name: Install the test browser (Chromium)
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests (pages at 320, 390 and 1280 px, accessibility scans, the tripwire)
+        run: npm run test:e2e
+      - name: Keep the screenshots and the browser test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Local stack log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/local-run.log" || true

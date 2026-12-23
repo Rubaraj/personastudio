@@ -288,7 +288,7 @@ export default function Home() {
                         <span className="inline-flex size-10 items-center justify-center rounded-xl bg-canvas text-brand ring-1 ring-border">
                           <Icon className="size-5" />
                         </span>
-                        <span className="font-mono text-xs font-semibold text-muted-foreground/70">
+                        <span className="font-mono text-xs font-semibold text-muted-foreground">
                           {step.number}
                         </span>
                       </div>
