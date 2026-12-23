@@ -327,6 +327,13 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - Employees get a heads-up a few minutes before they run out, and once they have, the page offers text practice instead of a button that would only refuse.
 - An admin can ask for a bigger plan in one click. The request waits in the database, the owner's script shows it with the exact command to switch it, and switching answers it. That's an upgrade flow without payments, ready for a real checkout later.
 
+**One call explains the product better than a feature list (Dec 23).**
+- We had a README full of features and no reason to care. So we picked one buyer, insurance and banking support, and one moment: a new agent who tells an upset customer "I promise you'll get the rest of the money" when nobody has approved it.
+- Then we played the call in the app instead of inventing the numbers. From one sentence the AI wrote the caller, and added the rule "never promise a refund or payment before it is approved" on its own.
+- The careless try scored **20%, compliance Fail**, quoting the promise back. The careful one, with the same caller, scored **95%, compliance Pass**. We typed both ourselves, so it's a demonstration, not a customer result.
+- *Aha:* the kindest sentence on the call was the one that broke the rule. That is why the score and the compliance result are separate.
+- For a bank customer reading out their PIN, the AI added "Never ask for or accept a PIN over the phone" without being asked.
+
 **Proof for the UI, not just the database (Dec 23).**
 - Comparing ourselves with another entry showed the gap: 200 security checks, but the "clean, responsive UI" the judges ask about was only ever checked by hand. So every pull request now opens the app in a real browser at a small phone, a phone and a desktop width, and in dark mode, and runs an accessibility scan on every page.
 - The first run earned its keep: the scan found faint text on the landing and pricing pages (step numbers, two tab labels and the "Most popular" badge) that failed the contrast standard. Three colour changes fixed all of them, with wording and layout untouched.
