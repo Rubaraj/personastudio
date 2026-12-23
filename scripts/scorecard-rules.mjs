@@ -16,7 +16,7 @@ import {
   toMaxAttempts,
   withoutRepeats,
 } from "../src/lib/personas.ts";
-import { isFull, limitText } from "../src/lib/plans.ts";
+import { isFull, limitText, lowMinutesText, minutesText, resetText } from "../src/lib/plans.ts";
 
 const rubric = [
   { name: "Empathy", description: "Acknowledges feelings" },
@@ -183,6 +183,12 @@ expect("attempts: the words", [attemptsText(2, 3), attemptsText(1, 1), attemptsT
 expect("plans: the words", [limitText(4, 5, "person", "people"), limitText(1, 1, "persona", "personas"), limitText(7, null, "person", "people"), limitText(1, null, "person", "people")],
   ["4 of 5 people", "1 of 1 persona", "7 people", "1 person"]);
 expect("plans: full at or over the limit, never when unlimited", [isFull(4, 5), isFull(5, 5), isFull(6, 5), isFull(99, null)], [false, true, true, false]);
+expect("usage: minutes used", [minutesText(240, 10), minutesText(29, 10), minutesText(60, 1), minutesText(3590, null), minutesText(60, null)],
+  ["4 of 10 minutes", "0 of 10 minutes", "1 of 1 minute", "60 minutes", "1 minute"]);
+expect("usage: monthly minutes start again on the 1st (UTC)", [resetText(new Date("2026-12-23T12:00:00Z")), resetText(new Date("2027-01-31T23:59:00Z"))], ["Jan 1", "Feb 1"]);
+expect("usage: a heads-up only when minutes are short but not gone", [
+  lowMinutesText(200, 10, "month"), lowMinutesText(61, 3, "day"), lowMinutesText(30, 10, "month"), lowMinutesText(600, 10, "month"), lowMinutesText(400, 3, "day"),
+], ["3 voice minutes left this month.", "1 voice minute left today.", null, null, null]);
 const cleaned = withoutRepeats({ ...draft, rubric: [crit("Tone"), crit("TONE"), crit("Pace")], compliance: [rul("A"), rul("a")] });
 expect("AI draft: later repeats dropped", [cleaned.rubric.map((c) => c.name), cleaned.compliance.map((r) => r.text)], [["Tone", "Pace"], ["A"]]);
 

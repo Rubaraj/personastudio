@@ -8,6 +8,29 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-23: Usage you can see, warnings before minutes run out, and "Request upgrade"
+- **What:**
+  - **Everyone: a "Your usage" card on the Account page**, for example "Voice this month: 7 of 10 minutes · Voice today: 0 of 60 minutes · Text practice today: 3 of 150 replies · 1 of 15 scorecards". It says when minutes start again ("Jan 1", and midnight UTC for the daily limits).
+  - **Admins: a new Usage & plan page** (`/app/usage`), linked from the Team card, the plan notes and the Account page:
+    - **The plan:** people, personas and voice minutes per person, against the plan's limits.
+    - **Voice minutes this month for each person**, with "Almost out" and "Out of minutes" badges, and each person's scorecards this month.
+    - **Today, across the company:** voice minutes, text replies, scorecards and AI drafts against the daily safety limits.
+    - **"Request upgrade":** pick Team or Business and send. The page then says "You asked for Team on Dec 23…"; the choice can be changed until the plan is switched. No payment is taken.
+  - **Warnings before the stop:**
+    - **Employees:** the persona page says "3 voice minutes left this month. A call ends when they run out, and you still get your scorecard." once fewer than 5 minutes, or less than one full call, are left. Once they're gone, the voice button gives way to text practice, with a line saying why.
+    - **Admins:** a banner on the dashboard when someone has used all of this month's voice minutes, linking to the Usage page.
+  - **The owner's script** (`scripts/plans.mjs list`) now lists waiting upgrade requests, with the exact `set` command to switch each one. Switching a plan marks the company's request as handled.
+  - **The shared demo:** its Usage page shows its shared daily budget and each demo person's minutes, with no plan and no upgrade button.
+- **Pricing page:** the "Can we pay today?" answer now says every company starts on Starter and an admin can ask for Team or Business from their Usage page.
+- **How:**
+  - Three database views (`my_usage`, `company_usage`, and the owner's `plan_overview`) count voice minutes the same way as the limits do.
+  - Requests go through one database step (`request_upgrade`) that only a company's admins can use; nobody can write the requests table directly.
+  - The daily limit numbers now live in one place (`daily_cap`), shared by the limits and the usage views.
+- **Checked:**
+  - **Security suite:** 15 new checks, 200 of 200 pass. An employee sees only their own numbers, a signed-out visitor sees none, and only admins see the company's; another company's admin doesn't see these people; an employee, the demo, an unknown plan and the current plan can't be requested; asking twice leaves one open request, for the newer choice; asking doesn't change the plan; nobody can write requests directly, and employees and other companies can't read them.
+  - **Unit tests:** 3 new checks for "4 of 10 minutes", "Jan 1" and the heads-up wording.
+  - **Chrome, on the laptop copy:** a test admin sent a Team request and saw it on the page; the owner script listed it. A test employee who joined through an invite saw "3 voice minutes left this month", then "7 of 10 minutes" on their Account page. With all 10 used, the voice button gave way to text and the card no longer offered a call. The admin saw the dashboard banner and "Out of minutes" on the Usage page. `plans.mjs set … team` switched the plan, marked the request handled, and the page showed "10 of 60 minutes" with Business offered next. The demo's Usage page showed its shared budget. Test accounts removed afterwards.
+
 ### 2026-12-23: Every company is on a plan, and the plan's limits are enforced
 - **What:**
   - **Plans are real now:** every company is on a plan from the pricing page. New and existing companies start on **Starter**; there's still no payment.
@@ -31,7 +54,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
   - **Security suite:** 18 new checks, 185 of 185 pass. A new company starts on Starter; an admin can't change their plan; the 6th person is refused, and two joining at once can't both get in; Team lets more in; a company over the limit keeps everyone but can't add more; the 4th persona is refused while editing still works; the admin sees their plan, an employee can't; only the owner's script lists every company; the demo has no limits; 10 minutes a month on Starter, 60 on Team, last month's calls don't count, and the daily cap still applies on a bigger plan. Existing checks run their test companies on Business, so they test what they always did.
   - **Unit tests:** 2 new checks for the "4 of 5 people" wording.
   - **Chrome, on the laptop copy:** a new test company showed "1 of 5 people · Starter plan" and "Personas (0 of 3)". Filled to 5 people and 3 personas: a 6th was refused by the database, both notes showed, and "New persona" was replaced. With 590 seconds used this month, "Try it by voice" came back with the month message, and the call screen said "No voice minutes left this month". After `plans.mjs set … team`, the limits lifted. The demo dashboard was unchanged. Test data removed afterwards.
-- **Still to come (next PR):** a usage card on the Account page, an admin Usage page, warnings before minutes run out, and "Request upgrade".
+- **Followed by:** usage you can see, warnings before minutes run out, and "Request upgrade" (the entry above).
 
 ### 2026-12-22: Live on production (PR #99)
 - **Shipped:** the owner merged #98 (the attempts wording) into `dev`, then the release #99 into `main`. The production deploy succeeded and is live at personastudio.amplify.app.

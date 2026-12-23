@@ -51,6 +51,7 @@ async function list() {
   if (error) throw new Error(error.message);
   console.log(`${data.length} companies (voice minutes are this calendar month, UTC)\n`);
   console.log(`${"company".padEnd(32)} ${"plan".padEnd(10)} ${"people".padStart(7)} ${"personas".padStart(9)} ${"voice min".padStart(10)}  out of minutes   id`);
+  const waiting = data.filter((c) => c.requested_plan);
   for (const c of data) {
     const name = `${c.company_name}${c.is_demo && !/demo/i.test(c.company_name) ? " (demo)" : ""}`.slice(0, 32);
     const minutes = Math.round(c.voice_seconds_this_month / 60);
@@ -58,6 +59,10 @@ async function list() {
     console.log(
       `${name.padEnd(32)} ${c.plan_id.padEnd(10)} ${of(c.people, c.max_people).padStart(7)} ${of(c.personas, c.max_personas).padStart(9)} ${String(minutes).padStart(10)}${allowance.padEnd(14)} ${String(c.people_out_of_minutes).padStart(3)}   ${c.company_id}`,
     );
+  }
+  console.log(waiting.length ? `\nUpgrade requests waiting (${waiting.length}):` : "\nNo upgrade requests waiting.");
+  for (const c of waiting) {
+    console.log(`  ${c.company_name}: ${c.plan_id} -> ${c.requested_plan} (asked ${c.requested_at.slice(0, 10)})   set ${c.company_id} ${c.requested_plan}`);
   }
 }
 
@@ -69,6 +74,11 @@ async function setPlan() {
   const result = await db.from("companies").update({ plan_id: planId }).eq("id", companyId).select("name, plan_id");
   if (result.error) throw new Error(result.error.message);
   if (result.data.length === 0) throw new Error(`No company with id "${companyId}". Run "list" to see them.`);
+  // A plan switch answers the company's open upgrade request, whichever plan it named.
+  const handled = await db.from("upgrade_requests").update({ handled_at: new Date().toISOString() })
+    .eq("company_id", companyId).is("handled_at", null).select("plan_id");
+  if (handled.error) throw new Error(handled.error.message);
+  if (handled.data.length) console.log(`Marked their request for ${handled.data[0].plan_id} as handled.`);
   console.log(`${result.data[0].name} is now on ${plan.data.name}.\n`);
   await list();
 }

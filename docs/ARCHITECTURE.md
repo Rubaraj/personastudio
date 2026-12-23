@@ -231,6 +231,7 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 | compliance_reviews | An admin's correction of one compliance verdict: the session, which rule, the right verdict, the reason, who and when | The employee whose session it is, and company admins | Company admins only, signing as themselves |
 | usage | User, day, sessions started, voice minutes used | Nobody through the API | Server only |
 | pricing_plans | The pricing page's plans: name, price, features, button, order, shown or hidden | Everyone, active plans only | Server only, through `scripts/pricing.mjs` |
+| upgrade_requests | An admin's request for another plan: company, plan, who asked, when, when handled | The company's admins | Admins through `request_upgrade()`; the owner's `scripts/plans.mjs` marks it handled |
 
 ## Security
 

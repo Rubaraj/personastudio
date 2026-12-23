@@ -123,6 +123,87 @@ export async function getPlanStatus(user: CurrentUser): Promise<PlanStatus | nul
   };
 }
 
+export type MyUsage = {
+  voiceMonthSeconds: number;
+  voiceTodaySeconds: number;
+  voiceMinutesPerMonth: number | null; // null: no monthly limit
+  voiceDayCapSeconds: number;
+  voiceDayLeft: number;
+  voiceMonthLeft: number | null;
+  turnsToday: number;
+  turnsCap: number;
+  scoresToday: number;
+  scoresCap: number;
+  demo: boolean;
+};
+
+const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0) || 0);
+const numOrNull = (v: unknown) => (v === null || v === undefined ? null : num(v));
+
+/** The signed-in person's own usage. Null when they're not in a company. */
+export async function getMyUsage(user: CurrentUser): Promise<MyUsage | null> {
+  const { data, error } = await clientAs(user).rpc("my_usage");
+  if (error || !data || typeof data !== "object") {
+    if (error) console.error("usage unavailable:", error.code ?? "");
+    return null;
+  }
+  const u = data as Record<string, unknown>;
+  return {
+    voiceMonthSeconds: num(u.voice_month_seconds),
+    voiceTodaySeconds: num(u.voice_today_seconds),
+    voiceMinutesPerMonth: numOrNull(u.voice_minutes_per_month),
+    voiceDayCapSeconds: num(u.voice_day_cap_seconds),
+    voiceDayLeft: num(u.voice_day_left),
+    voiceMonthLeft: numOrNull(u.voice_month_left),
+    turnsToday: num(u.turns_today),
+    turnsCap: num(u.turns_cap),
+    scoresToday: num(u.scores_today),
+    scoresCap: num(u.scores_cap),
+    demo: u.demo === true,
+  };
+}
+
+export type CompanyUsage = {
+  people: { userId: string; name: string; email: string; role: Role; voiceMonthSeconds: number; scoresMonth: number }[];
+  today: {
+    voiceSeconds: number; voiceCapSeconds: number;
+    turns: number; turnsCap: number;
+    scores: number; scoresCap: number;
+    drafts: number; draftsCap: number;
+  };
+  request: { planId: string; planName: string; createdAt: string } | null;
+};
+
+/** The company's usage, for its admins (the database checks). */
+export async function getCompanyUsage(user: CurrentUser): Promise<CompanyUsage | null> {
+  const { data, error } = await clientAs(user).rpc("company_usage");
+  if (error || !data || typeof data !== "object") {
+    if (error) console.error("company usage unavailable:", error.code ?? "");
+    return null;
+  }
+  const u = data as { people?: unknown; today?: Record<string, unknown>; request?: Record<string, unknown> | null };
+  const t = u.today ?? {};
+  return {
+    people: (Array.isArray(u.people) ? u.people : []).map((p: Record<string, unknown>) => ({
+      userId: String(p.user_id ?? ""),
+      name: String(p.name ?? ""),
+      email: String(p.email ?? ""),
+      role: p.role === "admin" ? "admin" : "employee",
+      voiceMonthSeconds: num(p.voice_month_seconds),
+      scoresMonth: num(p.scores_month),
+    })),
+    today: {
+      voiceSeconds: num(t.voice_seconds), voiceCapSeconds: num(t.voice_cap_seconds),
+      turns: num(t.turns), turnsCap: num(t.turns_cap),
+      scores: num(t.scores), scoresCap: num(t.scores_cap),
+      drafts: num(t.drafts), draftsCap: num(t.drafts_cap),
+    },
+    request: u.request
+      ? { planId: String(u.request.plan_id), planName: String(u.request.plan_name), createdAt: String(u.request.created_at) }
+      : null,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Personas and assignments (Phase 2). Row level security decides what each user sees:
 // employees get active personas and their own assignments; only admins get the
