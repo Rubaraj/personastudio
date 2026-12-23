@@ -16,7 +16,7 @@ export const WIDTHS = { phoneSmall: 320, phone: 390, desktop: 1280 } as const;
 const DEMO_SIGN_IN = /^\/api\/demo\/(admin|employee)$/;
 const AI_AND_VOICE = /^\/api\/(practice|relay)\//;
 
-type Guarded = { blocked: string[] };
+type Guarded = { blocked: string[]; requests: number; pages: number };
 
 async function guard(context: BrowserContext, live: boolean, sink: Guarded) {
   await context.route("**/*", (route) => {
@@ -24,6 +24,8 @@ async function guard(context: BrowserContext, live: boolean, sink: Guarded) {
     const url = new URL(request.url());
     const method = request.method();
     const readOnly = method === "GET" || method === "HEAD";
+    sink.requests += 1;
+    if (request.resourceType() === "document") sink.pages += 1;
     const allowed = !AI_AND_VOICE.test(url.pathname) && (!live || readOnly || DEMO_SIGN_IN.test(url.pathname));
     if (allowed) return route.continue();
     sink.blocked.push(`${method} ${url.pathname}`);
@@ -34,10 +36,11 @@ async function guard(context: BrowserContext, live: boolean, sink: Guarded) {
 const isLive = (testInfo: TestInfo) => testInfo.project.name === "live";
 
 export const test = base.extend<{ guarded: Guarded; context: BrowserContext }>({
-  // Every test ends by checking the tripwire never fired.
-  guarded: async ({}, provide) => {
-    const sink: Guarded = { blocked: [] };
+  // Every test ends by checking the tripwire never fired, and reports how many requests it made.
+  guarded: async ({}, provide, testInfo) => {
+    const sink: Guarded = { blocked: [], requests: 0, pages: 0 };
     await provide(sink);
+    console.log(`[requests] ${testInfo.title}: ${sink.pages} page loads, ${sink.requests} requests in all`);
     expect(sink.blocked, "requests the tripwire blocked").toEqual([]);
   },
   context: async ({ context, guarded }, provide, testInfo) => {

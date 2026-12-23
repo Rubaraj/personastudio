@@ -8,6 +8,27 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-23: A live check of preview and production, as light as one visitor
+- **What:**
+  - **A new GitHub workflow, "Live check"**, opens the real site:
+    - **preview:** after every push to dev (once the new version is live), and nightly;
+    - **production:** nightly, and by hand ("Run workflow") after a release.
+  - **What it visits:** the landing, pricing and sign-in pages (each loaded once, then checked at 320, 390 and 1280 px with an accessibility scan); then the demo admin's dashboard, Usage page and team report; then the demo employee's assignments, a persona and the Account page.
+  - **A new address, `/api/health`**, says which version of the site is serving. The check waits until preview switches to the new version before testing it. It uses no database and no sign-in.
+  - Nightly runs are at 13:30 UTC, after the 11:00 UTC demo repair.
+- **Guardrails (the owner's condition: no strain on Amplify, no AI spend):**
+  - **About 10 page loads per run**, one browser, one page at a time, done in about 30 seconds. The test step is cut off at 5 minutes.
+  - **Runs never overlap or pile up:** a new run waits for the last one, and the two sites are never checked at the same time.
+  - At most one retry, never a loop.
+  - **The tripwire in live mode** lets through only page loads and the demo sign-in. Any save, AI call, voice start or sign-out is blocked and fails the run.
+  - **No test accounts, no data changes, no secrets and no AWS keys:** it only opens public addresses, like a visitor.
+  - Each run reports its page loads and requests in the log.
+- **Checked:**
+  - The laptop copy passed 5 of 5.
+  - **Preview from the laptop** passed 5 of 5 in 27 seconds: 10 page loads and about 210 requests in all, most of them scripts, styles and fonts that Amplify's CDN cache serves.
+  - **Amplify's own numbers for that run** (read-only, from Amplify's metrics): 212 web requests, 53 server function runs, about 7 seconds of server CPU and 0 errors. For comparison, preview's whole day on Dec 22 (a testing day) was 802 requests, 321 function runs and about 42 seconds of CPU. One run costs about a quarter of a normal testing day, in a single 30-second burst.
+  - Unit tests, typecheck, lint and build pass.
+
 ### 2026-12-23: The README now opens with a story, for insurance and banking support
 - **What:** the README starts with one call instead of a feature list: an insurance customer whose burst-pipe claim was only partly paid, and a new agent who promises money nobody has approved. Then come four pictures of the app and a "For judges: three minutes" walkthrough.
 - **Why:** judges read the README first. Insurance and banking support is where a wrong sentence can cost real money, so it shows best what the compliance rules are for.
