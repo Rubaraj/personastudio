@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-23: The README now opens with a story, for insurance and banking support
+- **What:** the README starts with one call instead of a feature list: an insurance customer whose burst-pipe claim was only partly paid, and a new agent who promises money nobody has approved. Then come four pictures of the app and a "For judges: three minutes" walkthrough.
+- **Why:** judges read the README first. Insurance and banking support is where a wrong sentence can cost real money, so it shows best what the compliance rules are for.
+- **Checked on preview, by doing it:**
+  - One sentence was drafted into a caller (Emma Reynolds). The AI added two rules itself: say the call is recorded, and never promise a payment before it's approved.
+  - Two typed practices with her: the careless one scored 20% with compliance Fail, the careful one 95% with compliance Pass. An earlier careless try, where we typed the wrong customer name, also scored 20%.
+  - The banking sentence was drafted but not saved. The AI added "Never ask for or accept a PIN over the phone".
+  - Emma, her assignment and her practices were deleted afterwards. The demo is back to its 3 personas.
+- **Good to know:** the ready-made demo personas are still a laptop refund, a sales call and a locked-out new hire. Judges create the insurance or banking caller themselves, in step 1. The voice route wasn't tested with this caller.
+- **Where:** `README.md`, `docs/screens/`. No app code changed.
+
 ### 2026-12-23: Plans, usage pages and upgrade requests are live on production
 - **What:** the release PR (#104) took #100–#103 to production: every company on a plan, the Usage & plan page, the usage card, the low-minutes warnings and "Request upgrade".
 - **A hiccup on the way:** one GitHub check failed because Amazon's public image registry turned away the download of the throwaway test stack ("too many requests"). Nothing was wrong with the code; rerunning the job passed in under a minute.
