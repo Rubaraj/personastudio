@@ -28,7 +28,7 @@ async function NewPersona() {
         <p className="max-w-xl rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
           Your {plan.planName} plan allows {plan.maxPersonas} personas, and they&apos;re all in use.
           Delete one to make room, or move to a{" "}
-          <Link href="/pricing" className="underline underline-offset-4">bigger plan</Link>.{" "}
+          <Link href="/app/usage" className="underline underline-offset-4">bigger plan</Link>.{" "}
           <Link href="/app" className="underline underline-offset-4">Back to the dashboard</Link>
         </p>
       </>

@@ -720,6 +720,49 @@ try {
   const employeeWhy = await joined.client.rpc("voice_limit_reason", { p_user: joined.id });
   expect("Users can't call the limit-reason function", Boolean(employeeWhy.error));
 
+  // --- Usage views and upgrade requests (P is on Business here, and `joined` used 3590 seconds today).
+  const myUse = (await joined.client.rpc("my_usage")).data;
+  expect("An employee sees their own voice minutes and what's left",
+    myUse?.voice_month_seconds === 3590 && myUse.voice_today_seconds === 3590 && myUse.voice_minutes_per_month === 200 && myUse.voice_day_left === 10,
+    JSON.stringify(myUse));
+  const adminUse = (await p.client.rpc("my_usage")).data;
+  expect("my_usage shows only the caller's own numbers", adminUse?.voice_month_seconds === 0, JSON.stringify(adminUse));
+  const anonUse = await anon.rpc("my_usage");
+  expect("A signed-out visitor gets no usage", Boolean(anonUse.error) || anonUse.data === null);
+  const employeeCompany = await joined.client.rpc("company_usage");
+  expect("An employee can't read the company's usage", Boolean(employeeCompany.error));
+  const companyUse = (await p.client.rpc("company_usage")).data;
+  const joinedRow = companyUse?.people?.find((x) => x.user_id === joined.id);
+  expect("The admin sees each person's voice minutes this month", joinedRow?.voice_month_seconds === 3590 && companyUse.people.length === (await peopleIn()),
+    JSON.stringify(companyUse?.people?.length));
+  const bUse = (await b.client.rpc("company_usage")).data;
+  expect("Another company's admin doesn't see these people", !(bUse?.people ?? []).some((x) => x.user_id === joined.id));
+  const sameUpgrade = await p.client.rpc("request_upgrade", { p_plan: "business" });
+  expect("An admin can't ask for the plan they're on", Boolean(sameUpgrade.error));
+  await service.from("companies").update({ plan_id: "starter" }).eq("id", companyP);
+  const employeeAsk = await joined.client.rpc("request_upgrade", { p_plan: "team" });
+  expect("An employee can't ask for an upgrade", Boolean(employeeAsk.error));
+  const unknownAsk = await p.client.rpc("request_upgrade", { p_plan: "platinum" });
+  expect("An unknown plan can't be requested", Boolean(unknownAsk.error));
+  const asked = await p.client.rpc("request_upgrade", { p_plan: "team" });
+  const askedAgain = await p.client.rpc("request_upgrade", { p_plan: "business" });
+  const openRequests = (await service.from("upgrade_requests").select("plan_id").eq("company_id", companyP).is("handled_at", null)).data ?? [];
+  expect("An admin asks for Team, then Business: one open request, for Business",
+    asked.data === "requested" && askedAgain.data === "updated" && openRequests.length === 1 && openRequests[0].plan_id === "business",
+    asked.error?.message ?? askedAgain.error?.message);
+  expect("Asking doesn't change the plan", (await planOf()) === "starter");
+  const seenRequest = (await p.client.rpc("company_usage")).data?.request;
+  expect("The admin sees their open request", seenRequest?.plan_id === "business", JSON.stringify(seenRequest));
+  const directAsk = await p.client.from("upgrade_requests").insert({ company_id: companyP, plan_id: "team", requested_by: p.id });
+  expect("Nobody writes upgrade requests directly", Boolean(directAsk.error));
+  const employeeSees = (await joined.client.from("upgrade_requests").select("id")).data ?? [];
+  const otherSees = (await b.client.from("upgrade_requests").select("id").eq("company_id", companyP)).data ?? [];
+  expect("Employees and other companies can't see a company's requests", employeeSees.length === 0 && otherSees.length === 0);
+  await service.from("companies").update({ is_demo: true }).eq("id", companyP);
+  const demoAsk = await p.client.rpc("request_upgrade", { p_plan: "team" });
+  await service.from("companies").update({ is_demo: false }).eq("id", companyP);
+  expect("The shared demo can't ask for a plan", Boolean(demoAsk.error));
+
   // --- Deleting your account. Runs last: it removes people and companies.
   // Now: company A has admin A and employee D; company B has admin B; C has no company.
   const anonDelete = await anon.rpc("delete_my_account_data", { p_company_too: false });

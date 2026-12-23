@@ -29,7 +29,7 @@ const QUESTIONS = [
   },
   {
     q: "Can we pay today?",
-    a: "Not yet: PersonaStudio is in early access, so no payment is taken. These are the plans we intend to launch with.",
+    a: "Not yet: PersonaStudio is in early access, so no payment is taken. Every company starts on Starter, and an admin can ask for Team or Business from their Usage page.",
   },
 ];
 

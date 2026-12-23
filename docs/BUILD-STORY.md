@@ -322,6 +322,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - One honest change to the pricing page came out of it: the free plan had no voice at all, so anyone signing up, judges included, couldn't try the product's main feature. Starter now gets a 10-minute voice trial each month.
 - Plans are switched by the owner with a script, not by admins with a button, so nobody can upgrade themselves for free. Real payments can slot in later without changing the limits.
 
+**Show the meter before the stop (Dec 23).**
+- A limit nobody can see feels like a bug when it hits. So everyone now sees their own minutes on the Account page, and admins get a Usage page with each person's minutes this month and the company's use today.
+- Employees get a heads-up a few minutes before they run out, and once they have, the page offers text practice instead of a button that would only refuse.
+- An admin can ask for a bigger plan in one click. The request waits in the database, the owner's script shows it with the exact command to switch it, and switching answers it. That's an upgrade flow without payments, ready for a real checkout later.
+
 ---
 
 ## Tips for other builders (collected as we go)

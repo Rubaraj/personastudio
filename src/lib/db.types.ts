@@ -586,6 +586,48 @@ export type Database = {
           },
         ]
       }
+      upgrade_requests: {
+        Row: {
+          company_id: string
+          created_at: string
+          handled_at: string | null
+          id: string
+          plan_id: string
+          requested_by: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          handled_at?: string | null
+          id?: string
+          plan_id: string
+          requested_by: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          handled_at?: string | null
+          id?: string
+          plan_id?: string
+          requested_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "upgrade_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "upgrade_requests_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "pricing_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       voice_tickets: {
         Row: {
           continuation: boolean
@@ -624,6 +666,7 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { invite_token: string }; Returns: string }
+      company_usage: { Args: never; Returns: Json }
       create_company: { Args: { company_name: string }; Returns: string }
       delete_my_account_data: {
         Args: { p_company_too: boolean }
@@ -657,6 +700,7 @@ export type Database = {
           voice_minutes: number
         }[]
       }
+      my_usage: { Args: never; Returns: Json }
       plan_overview: {
         Args: never
         Returns: {
@@ -670,6 +714,8 @@ export type Database = {
           people_out_of_minutes: number
           personas: number
           plan_id: string
+          requested_at: string
+          requested_plan: string
           voice_minutes_per_person: number
           voice_seconds_this_month: number
         }[]
@@ -680,6 +726,7 @@ export type Database = {
         Returns: Json
       }
       repair_demo: { Args: never; Returns: Json }
+      request_upgrade: { Args: { p_plan: string }; Returns: string }
       save_persona:
         | {
             Args: {

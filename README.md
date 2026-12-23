@@ -47,6 +47,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | AI cost limits | Daily limits per user and per company, counted in the database, so a busy demo can't run up the bill |
 | Pricing page | `/pricing` reads its plans from the database, so prices and wording change without a deploy (`scripts/pricing.mjs`) |
 | Plans enforced | Every company is on a plan; the database enforces its people, persona and monthly voice-minute limits. The owner switches plans with `scripts/plans.mjs` |
+| Usage and upgrades | Everyone sees their own minutes on the Account page; admins get a Usage page (each person's minutes this month, the company's use today) and can request a bigger plan, which the owner's script shows and switches |
 | Shared demo | The demo's own personas and people are locked in the database; an Amazon EventBridge schedule calls a protected endpoint every night to repair anything missing. What visitors create is never deleted |
 
 ## Security checks

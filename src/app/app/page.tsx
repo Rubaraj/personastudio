@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DashboardSkeleton } from "@/components/ui/loader";
 import {
+  getCompanyUsage,
   getMembership,
   getPlanStatus,
   listActiveInvites,
@@ -118,7 +119,7 @@ function NoCompany({ user }: { user: CurrentUser }) {
 }
 
 async function AdminHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
-  const [members, invites, personas, assignments, recent, reportData, plan] = await Promise.all([
+  const [members, invites, personas, assignments, recent, reportData, plan, usage] = await Promise.all([
     listMembers(user),
     listActiveInvites(user),
     listPersonas(user),
@@ -126,7 +127,10 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
     listSessions(user, { limit: 10 }),
     loadReportData(user),
     membership.isDemo ? Promise.resolve(null) : getPlanStatus(user),
+    membership.isDemo ? Promise.resolve(null) : getCompanyUsage(user),
   ]);
+  const monthly = plan?.voiceMinutes ?? null;
+  const outOfMinutes = usage && monthly !== null ? usage.people.filter((p) => p.voiceMonthSeconds >= monthly * 60).length : 0;
   const peopleFull = plan ? isFull(plan.people, plan.maxPeople) : false;
   const personasFull = plan ? isFull(plan.personas, plan.maxPersonas) : false;
   const month = buildReport(reportData, parseFilters({}), new Date()).tiles;
@@ -137,6 +141,13 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
   return (
     <>
       <Greeting user={user} membership={membership} />
+      {outOfMinutes ? (
+        <p role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          {outOfMinutes === 1 ? "1 person has" : `${outOfMinutes} people have`} used all of this month&apos;s voice
+          minutes on your {plan?.planName} plan. They can still practise by text.{" "}
+          <Link href="/app/usage" className="underline underline-offset-4">See usage</Link>
+        </p>
+      ) : null}
       {/* Someone made an admin keeps what was assigned to them before. */}
       <MyAssignments user={user} hideWhenEmpty />
       <Card>
@@ -172,7 +183,13 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
             <CardTitle>Team ({members.length})</CardTitle>
             <CardDescription>
               Everyone who can practice in {membership.companyName}.
-              {plan ? ` ${limitText(plan.people, plan.maxPeople, "person", "people")} · ${plan.planName} plan.` : ""}
+              {plan ? (
+                <>
+                  {" "}
+                  {limitText(plan.people, plan.maxPeople, "person", "people")} · {plan.planName} plan ·{" "}
+                  <Link href="/app/usage" className="underline underline-offset-4">Usage &amp; plan</Link>
+                </>
+              ) : null}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -228,7 +245,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
               <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                 Your {plan.planName} plan has room for {plan.maxPeople} people, and they&apos;re all taken. New
                 people can&apos;t join until someone leaves or the company moves to a{" "}
-                <Link href="/pricing" className="underline underline-offset-4">bigger plan</Link>.
+                <Link href="/app/usage" className="underline underline-offset-4">bigger plan</Link>.
               </p>
             ) : null}
             {membership.isDemo ? null : <NewInviteButton />}
@@ -281,7 +298,7 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
             <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
               Your {plan.planName} plan allows {plan.maxPersonas} personas, and they&apos;re all in use.
               Delete one to make room, or move to a{" "}
-              <Link href="/pricing" className="underline underline-offset-4">bigger plan</Link>.
+              <Link href="/app/usage" className="underline underline-offset-4">bigger plan</Link>.
             </p>
           ) : null}
           {personas.length === 0 ? (
