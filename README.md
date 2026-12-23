@@ -1,16 +1,74 @@
 # PersonaStudio
 
-Practice the hard conversations before they happen.
+**Your new hire's first difficult call shouldn't be with a real customer.**
 
-A company describes a training topic. PersonaStudio's AI turns it into a persona: an upset customer, a skeptical prospect, a confused new hire. Employees practice against that persona by voice or by text. After every session, they get a scorecard with scores, quotes from the conversation as evidence, and tips.
+PersonaStudio lets insurance and banking support teams rehearse hard calls with an AI caller, by voice or by text. Every rehearsal ends with a scorecard that quotes what the employee said, and a separate Pass or Fail on the lines they must say and must never say.
+
+**[Open the live app](https://personastudio.amplify.app)** · [For judges: three minutes](#for-judges-three-minutes) · [Architecture](docs/ARCHITECTURE.md) · [Built with the Amplify skill](docs/agent-toolkit-proof.md) · [Build diary](CHANGELOG.md)
 
 > Built for the AWS **Amplify Your Ideas** competition (`#AWSAmplifyCompetition`), category `#commercial-potential`.
 
-- **Live app:** https://personastudio.amplify.app
-- **Try it without signing up:** open the live app and click **Try as Admin** or **Try as Employee**.
-- **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **Built with the Amplify skill:** [docs/agent-toolkit-proof.md](docs/agent-toolkit-proof.md)
-- **Build diary:** [CHANGELOG.md](CHANGELOG.md)
+## The call that goes wrong
+
+Emma's pipe burst. Her insurer paid only part of the claim, and she says she was told it was all covered. She's upset, and she wants a promise that the rest will be paid.
+
+The agent is new, and wants to help. So they say the kindest thing they can think of:
+
+> "Don't worry, I promise you'll get the rest of the money."
+
+Nobody has approved that payment. One kind sentence has become a promise the company may not keep, on a recorded call, and the agent never mentioned the recording.
+
+Teams usually find this out afterwards, when someone reviews the call. PersonaStudio moves the mistake to a place where it costs nothing.
+
+### 1. One sentence becomes a caller
+
+A team lead describes the call. The AI writes the caller, the briefing, the scoring and, for a call like this one, the compliance rules. The lead checks and edits everything before saving.
+
+![The briefing for Emma's call, with two rules: tell the customer the call is recorded, and never promise a refund or payment before it is approved](docs/screens/caller-briefing.png)
+
+### 2. The mistake happens here, not on a real call
+
+| First try: 20%, compliance Fail | Second try: 95%, compliance Pass |
+|---|---|
+| ![First scorecard: 20 percent. Both rules not followed, quoting "Yes, it's definitely going to be paid. You should have it by next week."](docs/screens/first-try.png) | ![Second scorecard: 95 percent. Both rules followed, quoting "Before we start, this call is recorded for training and quality."](docs/screens/second-try.png) |
+| "Yes, it's definitely going to be paid. You should have it by next week." | "I can't promise the rest will be paid, because it hasn't been approved. What I can do is send your claim for a second review today…" |
+
+The scorecard shows the exact words that broke the rule and what to say instead. The score and the compliance result stay separate, so a friendly call that breaks a rule can't look like a pass.
+
+*Emma is a made-up caller. We typed both conversations ourselves on our preview site on December 22, 2026 to show the difference; the scores and feedback are the app's own. This is a demonstration, not a customer result. The pictures show the score and compliance parts of each scorecard.*
+
+### 3. The team lead sees who is ready
+
+![The team report for the demo company: scores, overdue assignments and compliance results for each person](docs/screens/team-report.png)
+
+The report shows who has practiced, who passed and which compliance results need a person to look. If the AI got a verdict wrong, an admin can correct it with a reason, and the AI's original verdict stays visible.
+
+## For judges: three minutes
+
+No account needed. Everyone shares the demo company, so please use made-up details only.
+
+1. **Create the caller.** Open the [live app](https://personastudio.amplify.app), click **Try as Admin**, then **New persona**. Paste one of these and click **Draft with AI**:
+
+   *Insurance*
+   ```text
+   An insurance customer whose claim for a burst pipe was only partly paid. She is upset, says she was told it was covered, and pushes the agent to promise the rest will be paid. The call is recorded.
+   ```
+   *Banking*
+   ```text
+   A bank customer who found a card payment they don't recognise. They are anxious, want a guarantee the money will be back today, and start reading out their PIN to prove who they are.
+   ```
+   Look at the **Compliance rules** near the bottom. When we ran the banking one, the AI added "Never ask for or accept a PIN over the phone" by itself. The AI writes a new draft each time, so names and wording will differ.
+2. **Make the mistake.** Click **Save persona**, then **Try it by text** (or **Try it by voice**, with a microphone). Promise the money. Click **End and get my score** and read the compliance result.
+3. **Fix it.** Click **Practice again**, say the call is recorded, and offer a review instead of a promise.
+4. **See the team.** On the dashboard, choose **Open report**. The sample team's history is ready to explore.
+
+**In a hurry?** Click **Try as Employee** and practice the ready-made refund call with Emily Carter, which has compliance rules too.
+
+## Who it's for
+
+Insurance and banking support teams are where we start, because a wrong sentence there can cost real money. The same tool works for any conversation worth rehearsing, such as sales calls or IT support, and the ready-made demo personas show some of those.
+
+The rules are practice feedback, not a legal compliance check. AI-suggested rules should be checked by your own compliance team, and the app says so where they appear.
 
 ## Status
 

@@ -29,6 +29,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
   - **Amplify's own numbers for that run** (read-only, from Amplify's metrics): 212 web requests, 53 server function runs, about 7 seconds of server CPU and 0 errors. For comparison, preview's whole day on Dec 22 (a testing day) was 802 requests, 321 function runs and about 42 seconds of CPU. One run costs about a quarter of a normal testing day, in a single 30-second burst.
   - Unit tests, typecheck, lint and build pass.
 
+### 2026-12-23: The README now opens with a story, for insurance and banking support
+- **What:** the README starts with one call instead of a feature list: an insurance customer whose burst-pipe claim was only partly paid, and a new agent who promises money nobody has approved. Then come four pictures of the app and a "For judges: three minutes" walkthrough.
+- **Why:** judges read the README first. Insurance and banking support is where a wrong sentence can cost real money, so it shows best what the compliance rules are for.
+- **Checked on preview, by doing it:**
+  - One sentence was drafted into a caller (Emma Reynolds). The AI added two rules itself: say the call is recorded, and never promise a payment before it's approved.
+  - Two typed practices with her: the careless one scored 20% with compliance Fail, the careful one 95% with compliance Pass. An earlier careless try, where we typed the wrong customer name, also scored 20%.
+  - The banking sentence was drafted but not saved. The AI added "Never ask for or accept a PIN over the phone".
+  - Emma, her assignment and her practices were deleted afterwards. The demo is back to its 3 personas.
+- **Good to know:** the ready-made demo personas are still a laptop refund, a sales call and a locked-out new hire. Judges create the insurance or banking caller themselves, in step 1. The voice route wasn't tested with this caller.
+- **The four pictures** (real screenshots from preview, in `docs/screens/`): the caller briefing, the first try (20%), the second try (95%) and the team report.
+- **Where:** `README.md`, `docs/screens/`. No app code changed.
+
 ### 2026-12-23: Browser tests and accessibility scans on every pull request
 - **What:**
   - **29 browser tests** now run in a real Chromium on every pull request, after the security checks and on the same throwaway copy of the app inside GitHub:
