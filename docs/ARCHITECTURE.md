@@ -218,7 +218,7 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 
 | Table | Holds | Who can read | Who writes |
 |---|---|---|---|
-| companies | Name, created by, created at | Members of that company | Admin, at sign-up |
+| companies | Name, plan (Starter by default), created by, created at | Members of that company | Admin, at sign-up; the plan only by the server (`scripts/plans.mjs`) |
 | members | User id, company, role (admin or employee), display name | Admins: whole company. Employees: themselves. | Server, on sign-up or accepted invite |
 | invites | Email, company, status, expiry | Admins of that company | Admins, through the server |
 | personas | Name, role, scenario, public brief, voice, difficulty, longest voice call (minutes), pass mark (50–100%, default 70), compliance rules (up to 6: text, must say or must not say, a tip) | Admins, and employees for assigned personas only | Admins |
@@ -231,6 +231,7 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 | compliance_reviews | An admin's correction of one compliance verdict: the session, which rule, the right verdict, the reason, who and when | The employee whose session it is, and company admins | Company admins only, signing as themselves |
 | usage | User, day, sessions started, voice minutes used | Nobody through the API | Server only |
 | pricing_plans | The pricing page's plans: name, price, features, button, order, shown or hidden | Everyone, active plans only | Server only, through `scripts/pricing.mjs` |
+| upgrade_requests | An admin's request for another plan: company, plan, who asked, when, when handled | The company's admins | Admins through `request_upgrade()`; the owner's `scripts/plans.mjs` marks it handled |
 
 ## Security
 

@@ -53,6 +53,7 @@ function joinProblem(error: { message?: string } | null): NoticeCode {
   const message = error?.message ?? "";
   if (message.includes("already a member")) return "already_member";
   if (message.includes("invite not valid")) return "invite_invalid";
+  if (message.includes("plan limit: people")) return "plan_people_full";
   return "join_failed";
 }
 
@@ -258,6 +259,24 @@ export async function removeMember(formData: FormData) {
   const { error } = await clientAs(user).from("members").delete().eq("user_id", text(formData, "userId", 128));
   if (error) redirect(`/app?notice=${failedChange(error)}`);
   refresh();
+}
+
+/** Admins only: ask for a bigger plan. The owner switches it (scripts/plans.mjs). */
+export async function requestUpgrade(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await readCurrentUser();
+  if (!user) redirect("/signin");
+  const plan = text(formData, "plan", 40);
+  if (!/^[a-z0-9-]{2,40}$/.test(plan)) return { error: "Choose a plan." };
+  const { error } = await clientAs(user).rpc("request_upgrade", { p_plan: plan });
+  if (error) {
+    const message = error.message ?? "";
+    if (message.includes("shared demo")) return { error: "The shared demo can't change plans. Create your own company to try this." };
+    if (message.includes("already on this plan")) return { error: "Your company is already on that plan." };
+    if (message.includes("admins only")) return { error: "Only an admin can ask for a bigger plan." };
+    return { error: "That request didn't go through. Please try again." };
+  }
+  refresh();
+  return { ok: "Request sent. Your new plan shows here as soon as it's switched." };
 }
 
 /**

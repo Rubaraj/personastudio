@@ -312,6 +312,21 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The hard part was making sure nobody deletes more than they meant to. Deleting a company asks you to type its name, and the database itself checks that you did. Without that, the other admin leaving at the same second would have turned "leave the company" into "delete the company".
 - The security suite now checks its own set-up too. A test that says "the rows are gone" proves nothing if they were never there, and on the first run that's exactly what it caught.
 
+**Five fixes, one release (Dec 22).**
+- All five changes from one evening of using the app reached production in a single release, after a full run on preview with throwaway accounts that were deleted afterwards.
+- One process lesson: the five pull requests were stacked, each on top of the one before. Merging them into each other meant none of them reached `dev`, and a catch-up PR had to bring them in. From now on every PR goes straight to `dev`.
+
+**A pricing page that means it (Dec 23).**
+- The pricing page promised "5 employees, 3 personas, 60 voice minutes a month", and the app enforced none of it. A handwritten list of notes from the owner made it the next job: pricing, minutes used, a usage page, and a clear stop.
+- The numbers were already in the database, stored "for later". Later arrived: every company now has a plan, and the database checks it whenever someone joins, a persona is added or a call starts. The page can't be talked around, because the page isn't where the rule lives.
+- One honest change to the pricing page came out of it: the free plan had no voice at all, so anyone signing up, judges included, couldn't try the product's main feature. Starter now gets a 10-minute voice trial each month.
+- Plans are switched by the owner with a script, not by admins with a button, so nobody can upgrade themselves for free. Real payments can slot in later without changing the limits.
+
+**Show the meter before the stop (Dec 23).**
+- A limit nobody can see feels like a bug when it hits. So everyone now sees their own minutes on the Account page, and admins get a Usage page with each person's minutes this month and the company's use today.
+- Employees get a heads-up a few minutes before they run out, and once they have, the page offers text practice instead of a button that would only refuse.
+- An admin can ask for a bigger plan in one click. The request waits in the database, the owner's script shows it with the exact command to switch it, and switching answers it. That's an upgrade flow without payments, ready for a real checkout later.
+
 ---
 
 ## Tips for other builders (collected as we go)

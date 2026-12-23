@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CurrentUser } from "@/lib/backend";
 import {
+  getMyUsage,
   getMembership,
   getPersona,
   getPersonaInstructions,
@@ -31,7 +32,8 @@ import {
   formatDue,
   roleInSentence,
 } from "@/lib/personas";
-import { formatWhen } from "@/lib/practice";
+import { MIN_CALL_SECONDS, formatWhen } from "@/lib/practice";
+import { lowMinutesText } from "@/lib/plans";
 import { callMinutesText, voiceConfigured } from "@/lib/voice";
 import { PendingButton } from "@/components/pending-button";
 import { SessionBadge } from "@/components/session-badge";
@@ -163,6 +165,13 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
   // Continuing an unfinished text practice is never a new attempt.
   const outOfAttempts = limit !== null && used >= limit;
   const usedText = attemptsText(used, limit);
+  // Voice minutes left (today's caps or the plan's month, whichever is tighter): a heads-up
+  // before they run out, and text practice instead once they have.
+  const usage = voice && !outOfAttempts ? await getMyUsage(user) : null;
+  const minutesLeft = usage ? Math.min(usage.voiceDayLeft, usage.voiceMonthLeft ?? usage.voiceDayLeft) : null;
+  const scope = usage && usage.voiceMonthLeft !== null && usage.voiceMonthLeft <= usage.voiceDayLeft ? "month" : "day";
+  const noMinutes = minutesLeft !== null && minutesLeft < MIN_CALL_SECONDS;
+  const lowMinutes = minutesLeft !== null ? lowMinutesText(minutesLeft, persona.callMinutes, scope) : null;
   return (
     <Card>
       <CardHeader>
@@ -181,7 +190,7 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
             : outOfAttempts
               ? "Finish your unfinished text practice to get your scorecard."
               : `${persona.personaName} speaks first. ${
-                  voice
+                  voice && !noMinutes
                     ? `Talk it through on a live voice call (up to ${callMinutesText(persona.callMinutes)}; hanging up gets your scorecard), or reply by typing and end the conversation when you're done.`
                     : "Reply by typing, then end the conversation to get your scorecard."
                 }`}
@@ -195,16 +204,27 @@ async function EmployeeSide({ user, persona }: { user: CurrentUser; persona: Per
           </p>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {voice && !outOfAttempts ? (
+            {voice && !outOfAttempts && !noMinutes ? (
               <StartVoicePracticeButton personaId={persona.id} />
             ) : null}
             <StartPracticeButton
               personaId={persona.id}
               label={unfinishedText ? "Continue text practice" : voice ? "Practise by text" : "Start practice"}
-              variant={voice && !outOfAttempts ? "outline" : "default"}
+              variant={voice && !outOfAttempts && !noMinutes ? "outline" : "default"}
             />
           </div>
         )}
+        {noMinutes && !outOfAttempts ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {scope === "month"
+              ? "Your plan's voice minutes for this month are used up, so this one is by text. Your admin can ask for more."
+              : "Today's voice minutes are used up, so this one is by text. Voice is back tomorrow."}
+          </p>
+        ) : lowMinutes ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {lowMinutes} A call ends when they run out, and you still get your scorecard.
+          </p>
+        ) : null}
         {attempts.length > 0 ? (
           <div className="grid gap-2">
             <h2 className="text-sm font-medium">Your attempts</h2>

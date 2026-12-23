@@ -17,7 +17,7 @@ export const metadata = {
 const QUESTIONS = [
   {
     q: "Can I try it before choosing a plan?",
-    a: "Yes. The live demo opens a shared sample company with one click, no account needed. Starter is free for up to 5 employees.",
+    a: "Yes. The live demo opens a shared sample company with one click, no account needed. Starter is free for up to 5 people, with 10 voice minutes each a month to try live calls.",
   },
   {
     q: "What counts as a voice minute?",
@@ -29,7 +29,7 @@ const QUESTIONS = [
   },
   {
     q: "Can we pay today?",
-    a: "Not yet: PersonaStudio is in early access, so no payment is taken. These are the plans we intend to launch with.",
+    a: "Not yet: PersonaStudio is in early access, so no payment is taken. Every company starts on Starter, and an admin can ask for Team or Business from their Usage page.",
   },
 ];
 
@@ -74,8 +74,8 @@ export default function PricingPage() {
               Practice that pays for itself after one better conversation.
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty">
-              Per employee, per month. Start free with text practice; add live voice when your team is ready to
-              rehearse out loud.
+              Per employee, per month. Start free with text practice and a short voice trial; add more live voice
+              when your team is ready to rehearse out loud.
             </p>
           </div>
 

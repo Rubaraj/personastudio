@@ -6,6 +6,7 @@ import {
   secondsUsed,
   voiceConfigured,
   voiceLink,
+  voiceLimitReason,
   voiceSecondsLeftToday,
 } from "@/lib/voice";
 
@@ -40,7 +41,13 @@ export async function POST(request: Request, ctx: RouteContext<"/api/practice/[i
     // 410: trying again won't help today (the page offers text practice instead). The relay's
     // claim checks again, in case another call takes the last minutes meanwhile.
     if ((await voiceSecondsLeftToday(user.id)) < MIN_CALL_SECONDS) {
-      return refuse(410, "Today's voice minutes are used up. Practise by text, or call again tomorrow.");
+      const month = (await voiceLimitReason(user.id)) === "month";
+      return refuse(
+        410,
+        month
+          ? "Your plan's voice minutes for this month are used up. Practise by text, or ask your admin for more."
+          : "Today's voice minutes are used up. Practise by text, or call again tomorrow.",
+      );
     }
   } else {
     // Only a call in progress, within its limit. (The claim checks the rest: how many

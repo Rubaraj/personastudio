@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { DeleteAccountForm } from "@/components/delete-account";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { clientAs, type CurrentUser } from "@/lib/backend";
-import { getMembership, listMembers, requireUser, type Membership } from "@/lib/data";
+import { getMembership, getMyUsage, listMembers, requireUser, type Membership } from "@/lib/data";
+import { minutesText, resetText } from "@/lib/plans";
 import { DEMO_USERS } from "@/lib/demo";
 
 export const metadata = { title: "Account · PersonaStudio" };
@@ -34,6 +36,8 @@ async function AccountView() {
         </p>
       </div>
 
+      {membership ? <UsageCard user={user} isAdmin={membership.role === "admin"} /> : null}
+
       <Card className="border-destructive/40">
         <CardHeader>
           <CardTitle>Delete my account</CardTitle>
@@ -51,6 +55,54 @@ async function AccountView() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** The person's own usage: voice minutes this month and today, and today's text practice. */
+async function UsageCard({ user, isAdmin }: { user: CurrentUser; isAdmin: boolean }) {
+  const usage = await getMyUsage(user);
+  if (!usage) return null;
+  const monthly = usage.voiceMinutesPerMonth;
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
+        <div className="grid gap-1.5">
+          <CardTitle>Your usage</CardTitle>
+          <CardDescription>
+            {usage.demo
+              ? "The shared demo has one daily budget for every visitor."
+              : monthly === null
+                ? "Your plan has no monthly voice limit. Daily limits start again at midnight UTC."
+                : `Voice minutes start again on ${resetText(new Date())}. Daily limits start again at midnight UTC.`}
+          </CardDescription>
+        </div>
+        {isAdmin ? (
+          <Button nativeButton={false} variant="outline" render={<Link href="/app/usage" />}>
+            Company usage &amp; plan
+          </Button>
+        ) : null}
+      </CardHeader>
+      <CardContent>
+        <dl className="grid gap-4 sm:grid-cols-3">
+          {usage.demo ? null : (
+            <div>
+              <dt className="text-sm text-muted-foreground">Voice this month</dt>
+              <dd className="font-semibold tabular-nums">{minutesText(usage.voiceMonthSeconds, monthly)}</dd>
+            </div>
+          )}
+          <div>
+            <dt className="text-sm text-muted-foreground">Voice today</dt>
+            <dd className="font-semibold tabular-nums">{minutesText(usage.voiceTodaySeconds, usage.voiceDayCapSeconds / 60)}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">Text practice today</dt>
+            <dd className="font-semibold tabular-nums">
+              {usage.turnsToday} of {usage.turnsCap} replies · {usage.scoresToday} of {usage.scoresCap} scorecards
+            </dd>
+          </div>
+        </dl>
+      </CardContent>
+    </Card>
   );
 }
 

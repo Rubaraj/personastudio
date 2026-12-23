@@ -8,6 +8,73 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-23: Plans and usage checked on preview
+- **What:** both parts (plans enforced, PR #101; usage, warnings and upgrade requests, PR #102) were checked on the preview site with two throwaway accounts, deleted afterwards through the app's own delete flow.
+- **Checked:**
+  - All four database updates applied; the pricing page shows Starter's new lines; the owner's script lists every company on preview.
+  - A new company showed "1 of 5 people · Starter plan" and "Personas (0 of 3)". With 5 people, a 6th was refused by the database, and the admin saw the "all taken" note.
+  - The admin sent a Team request and saw "You asked for Team…"; the owner's script listed it with its `set` command.
+  - An employee who joined through the invite saw "3 voice minutes left this month" with 7 of 10 used, and "7 of 10 minutes" on their Account page. With all 10 used, the voice button gave way to text, with the month message.
+  - The admin saw the dashboard banner ("1 person has used all of this month's voice minutes…"). `plans.mjs --env preview set … team` switched the plan and marked the request handled; the Usage page then showed Team, "10 of 60 minutes" and Business as the next option.
+  - Cleanup: the admin deleted their account with the company's name (company, placeholder members, persona, call and request gone), then the employee deleted theirs. The database shows nothing left behind; the shared demo still has 8 members and Jordan's 3 assignments. Another company already on preview was left alone.
+
+### 2026-12-23: Usage you can see, warnings before minutes run out, and "Request upgrade"
+- **What:**
+  - **Everyone: a "Your usage" card on the Account page**, for example "Voice this month: 7 of 10 minutes · Voice today: 0 of 60 minutes · Text practice today: 3 of 150 replies · 1 of 15 scorecards". It says when minutes start again ("Jan 1", and midnight UTC for the daily limits).
+  - **Admins: a new Usage & plan page** (`/app/usage`), linked from the Team card, the plan notes and the Account page:
+    - **The plan:** people, personas and voice minutes per person, against the plan's limits.
+    - **Voice minutes this month for each person**, with "Almost out" and "Out of minutes" badges, and each person's scorecards this month.
+    - **Today, across the company:** voice minutes, text replies, scorecards and AI drafts against the daily safety limits.
+    - **"Request upgrade":** pick Team or Business and send. The page then says "You asked for Team on Dec 23…"; the choice can be changed until the plan is switched. No payment is taken.
+  - **Warnings before the stop:**
+    - **Employees:** the persona page says "3 voice minutes left this month. A call ends when they run out, and you still get your scorecard." once fewer than 5 minutes, or less than one full call, are left. Once they're gone, the voice button gives way to text practice, with a line saying why.
+    - **Admins:** a banner on the dashboard when someone has used all of this month's voice minutes, linking to the Usage page.
+  - **The owner's script** (`scripts/plans.mjs list`) now lists waiting upgrade requests, with the exact `set` command to switch each one. Switching a plan marks the company's request as handled.
+  - **The shared demo:** its Usage page shows its shared daily budget and each demo person's minutes, with no plan and no upgrade button.
+- **Pricing page:** the "Can we pay today?" answer now says every company starts on Starter and an admin can ask for Team or Business from their Usage page.
+- **How:**
+  - Three database views (`my_usage`, `company_usage`, and the owner's `plan_overview`) count voice minutes the same way as the limits do.
+  - Requests go through one database step (`request_upgrade`) that only a company's admins can use; nobody can write the requests table directly.
+  - The daily limit numbers now live in one place (`daily_cap`), shared by the limits and the usage views.
+- **Checked:**
+  - **Security suite:** 15 new checks, 200 of 200 pass. An employee sees only their own numbers, a signed-out visitor sees none, and only admins see the company's; another company's admin doesn't see these people; an employee, the demo, an unknown plan and the current plan can't be requested; asking twice leaves one open request, for the newer choice; asking doesn't change the plan; nobody can write requests directly, and employees and other companies can't read them.
+  - **Unit tests:** 3 new checks for "4 of 10 minutes", "Jan 1" and the heads-up wording.
+  - **Chrome, on the laptop copy:** a test admin sent a Team request and saw it on the page; the owner script listed it. A test employee who joined through an invite saw "3 voice minutes left this month", then "7 of 10 minutes" on their Account page. With all 10 used, the voice button gave way to text and the card no longer offered a call. The admin saw the dashboard banner and "Out of minutes" on the Usage page. `plans.mjs set … team` switched the plan, marked the request handled, and the page showed "10 of 60 minutes" with Business offered next. The demo's Usage page showed its shared budget. Test accounts removed afterwards.
+
+### 2026-12-23: Every company is on a plan, and the plan's limits are enforced
+- **What:**
+  - **Plans are real now:** every company is on a plan from the pricing page. New and existing companies start on **Starter**; there's still no payment.
+  - **Starter:** up to 5 people (admins included), 3 personas, and a new **10-minute voice trial** per person each month.
+  - **Team and Business:** unlimited people and personas, with 60 or 200 voice minutes per person each month.
+  - **Voice minutes are counted per calendar month (UTC).** The daily safety caps stay on top (60 minutes per person, 600 per company per day), so a month's minutes can't all go in one day by accident.
+  - **When a limit is reached:**
+    - A 6th person opening an invite link sees "This company is full on its current plan. Ask your admin."
+    - The admin's Team card says "5 of 5 people · Starter plan", with a note under the invite links.
+    - The Personas card says "3 of 3", "New persona" is replaced by a note, and the AI won't draft a persona that couldn't be saved.
+    - When the plan's voice minutes run out, the page says "Your plan's voice minutes for this month are used up…" instead of the daily message, and offers text practice.
+  - **Companies already over Starter's limits** keep everyone and every persona; they just can't add more.
+  - **The shared demo** has no plan limits and keeps its own daily budget.
+  - **Admins can't change their own plan.** The owner switches plans with a new script, `scripts/plans.mjs`, which also lists every company's plan, people, personas and voice minutes this month. Production changes need `--confirm`.
+- **Pricing page:** Starter now lists "Up to 5 people, admins included" and "10 voice minutes per person each month to try live calls". The intro and one FAQ answer mention the voice trial.
+- **Why:** the owner's notes asked for real pricing, a way to know how many minutes people use, and a clear stop when usage runs out. The plans' numbers were already stored "for the app to enforce later"; now it does.
+- **How:**
+  - The database enforces every limit: people and personas when they're added, voice minutes when a call starts. Two people joining at the same moment wait for each other, so they can't both take the last place.
+  - Voice minutes are counted one way everywhere (`call_seconds_used`), so the limit, the owner's script and the usage pages coming next all agree.
+- **Checked:**
+  - **Security suite:** 18 new checks, 185 of 185 pass. A new company starts on Starter; an admin can't change their plan; the 6th person is refused, and two joining at once can't both get in; Team lets more in; a company over the limit keeps everyone but can't add more; the 4th persona is refused while editing still works; the admin sees their plan, an employee can't; only the owner's script lists every company; the demo has no limits; 10 minutes a month on Starter, 60 on Team, last month's calls don't count, and the daily cap still applies on a bigger plan. Existing checks run their test companies on Business, so they test what they always did.
+  - **Unit tests:** 2 new checks for the "4 of 5 people" wording.
+  - **Chrome, on the laptop copy:** a new test company showed "1 of 5 people · Starter plan" and "Personas (0 of 3)". Filled to 5 people and 3 personas: a 6th was refused by the database, both notes showed, and "New persona" was replaced. With 590 seconds used this month, "Try it by voice" came back with the month message, and the call screen said "No voice minutes left this month". After `plans.mjs set … team`, the limits lifted. The demo dashboard was unchanged. Test data removed afterwards.
+- **Followed by:** usage you can see, warnings before minutes run out, and "Request upgrade" (the entry above).
+
+### 2026-12-22: Live on production (PR #99)
+- **Shipped:** the owner merged #98 (the attempts wording) into `dev`, then the release #99 into `main`. The production deploy succeeded and is live at personastudio.amplify.app.
+- **What production gained:** the logo goes to the dashboard when signed in; several admins per company (make admin / make employee); employees see only what's assigned to them; attempt limits per persona or per person; account deletion, with the company going too when the last admin deletes theirs; and the clearer "attempts used up" wording.
+- **Checked on production (read-only, no test users):**
+  - All five database updates applied: member roles, assigned-only personas, attempt limits and the two account-deletion steps.
+  - The shared demo is set up right: 8 members, Jordan (the demo employee) has all 3 personas assigned, and no demo persona has an attempt limit.
+  - The new landing wording is live (step 02 and the demo's Employee card).
+  - The demo itself wasn't clicked through on production, because that would have signed the owner out of their own account there. The same screens were checked on preview.
+
 ### 2026-12-22: Checked on preview; clearer wording when attempts are used up
 - **What:** once an employee has used all their attempts, the Practice card no longer explains how to start a call or a chat above the "used all your attempts" message. If a text practice is still unfinished, it says to finish it instead.
 - **Preview check (Dec 22), with two throwaway accounts, deleted afterwards:** joined through an invite link; made the employee an admin and back; a limit of 1 refused the second attempt in the database, and the employee saw "1 of 1 attempt used" with no Start buttons; the employee deleted their account (their sign-in and practice gone, the company's persona kept); the admin deleted theirs, taking the test company, persona and invite link with it. The shared demo was untouched: 8 members, and Jordan has all 3 personas. The landing wording and the demo's Account page were checked too.
@@ -100,7 +167,7 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 - **Checked:**
   - The security check now also proves an employee can't rename their company: 131 of 131 checks pass on a laptop copy of the stack.
   - Renamed a test company in a real browser on the laptop copy.
-- **Status:** merged into `dev` on Dec 21, so it's on the preview site. It reaches production with the next `dev` → `main` pull request.
+- **Status:** merged into `dev` on Dec 21, and live on production the same evening (release PR #91).
 
 ### 2026-12-18: A late scorecard counts, and tidier test scripts (issue #82)
 - **What:**
