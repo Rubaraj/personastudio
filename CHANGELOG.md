@@ -8,6 +8,16 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-23: Plans, usage pages and upgrade requests are live on production
+- **What:** the release PR (#104) took #100–#103 to production: every company on a plan, the Usage & plan page, the usage card, the low-minutes warnings and "Request upgrade".
+- **A hiccup on the way:** one GitHub check failed because Amazon's public image registry turned away the download of the throwaway test stack ("too many requests"). Nothing was wrong with the code; rerunning the job passed in under a minute.
+- **Checked (read-only, no test users on production):**
+  - The deploy succeeded and all four database updates were applied.
+  - Every company is on Starter, and both real companies are within its limits (at most 2 people and 1 persona), so nobody is blocked. The demo still has 8 people, 3 personas and Jordan's 3 assignments.
+  - Starter shows 5 people, 3 personas and 10 voice minutes; Team 60 and Business 200. No upgrade requests yet.
+  - The live pricing page shows the trial line, the new intro and the new "Can we pay today?" answer.
+  - Signed-out visits to the Usage and dashboard pages are sent to sign-in and show no data.
+
 ### 2026-12-23: Plans and usage checked on preview
 - **What:** both parts (plans enforced, PR #101; usage, warnings and upgrade requests, PR #102) were checked on the preview site with two throwaway accounts, deleted afterwards through the app's own delete flow.
 - **Checked:**
