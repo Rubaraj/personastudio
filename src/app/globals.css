@@ -15,6 +15,7 @@
   --color-canvas-subtle: var(--canvas-subtle);
   --color-brand: var(--brand);
   --color-brand-text: var(--brand-text);
+  --color-brand-strong: var(--brand-strong);
   --color-brand-surface: var(--brand-surface);
   --color-teal: var(--teal);
   --color-teal-surface: var(--teal-surface);
@@ -65,6 +66,8 @@
   --canvas-subtle: #f4f2ec;
   --brand: #d95d39;
   --brand-text: #b44625;
+  /* A deeper orange for small white text on orange (passes 4.5:1 contrast in both themes). */
+  --brand-strong: #b44625;
   --brand-surface: #fff8f5;
   --teal: #0f766e;
   --teal-surface: #f2faf8;
@@ -109,6 +112,7 @@
   --canvas-subtle: #222228;
   --brand: #e26a46;
   --brand-text: #f39476;
+  --brand-strong: #b44625;
   --brand-surface: oklch(0.24 0.04 35 / 45%);
   --teal: #2dd4bf;
   --teal-surface: oklch(0.24 0.04 175 / 45%);

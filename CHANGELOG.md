@@ -8,6 +8,53 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-23: The README now opens with a story, for insurance and banking support
+- **What:** the README starts with one call instead of a feature list: an insurance customer whose burst-pipe claim was only partly paid, and a new agent who promises money nobody has approved. Then come four pictures of the app and a "For judges: three minutes" walkthrough.
+- **Why:** judges read the README first. Insurance and banking support is where a wrong sentence can cost real money, so it shows best what the compliance rules are for.
+- **Checked on preview, by doing it:**
+  - One sentence was drafted into a caller (Emma Reynolds). The AI added two rules itself: say the call is recorded, and never promise a payment before it's approved.
+  - Two typed practices with her: the careless one scored 20% with compliance Fail, the careful one 95% with compliance Pass. An earlier careless try, where we typed the wrong customer name, also scored 20%.
+  - The banking sentence was drafted but not saved. The AI added "Never ask for or accept a PIN over the phone".
+  - Emma, her assignment and her practices were deleted afterwards. The demo is back to its 3 personas.
+- **Good to know:** the ready-made demo personas are still a laptop refund, a sales call and a locked-out new hire. Judges create the insurance or banking caller themselves, in step 1. The voice route wasn't tested with this caller.
+- **The four pictures** (real screenshots from preview, in `docs/screens/`): the caller briefing, the first try (20%), the second try (95%) and the team report.
+- **Where:** `README.md`, `docs/screens/`. No app code changed.
+
+### 2026-12-23: Browser tests and accessibility scans on every pull request
+- **What:**
+  - **29 browser tests** now run in a real Chromium on every pull request, after the security checks and on the same throwaway copy of the app inside GitHub:
+    - **Public pages** (landing, pricing, sign in, sign up, forgot password) at a **small phone (320 px), a phone (390 px) and a desktop (1280 px)**, and in dark mode.
+    - **The demo as the admin** (dashboard, team report, Usage page, a persona, the New persona form) and **as the employee** (dashboard with assignments, a persona with its practice buttons, the Account usage card).
+    - **A new company:** sign up, create an invite, an employee joins in a second browser, then the admin's Usage page lists both people.
+  - **On every page:** nothing wider than the screen, the key heading and button visible, and an **accessibility scan (axe)** that fails the pull request on any serious or critical problem.
+  - **Screenshots** of every page are kept with each run (the "browser-tests" download on the GitHub run), ready for the README.
+- **Fixed, found by the first scan (approved by the owner):** three spots of text too faint to read comfortably. Only colours changed, not wording or layout:
+  - the landing page's "01 / 02 / 03" step numbers (now the same grey as the text under them);
+  - the landing page's unselected showcase tabs (a slightly darker grey);
+  - the pricing page's "Most popular" badge (white on a deeper orange, `--brand-strong`).
+- **Guardrails (the owner's condition: no strain on Amplify and no AI spend):**
+  - The tests run only on GitHub's own machine, against its throwaway copy of the app. Nothing reaches preview or production.
+  - GitHub's copy has no AWS credentials, so nothing can reach the AI.
+  - A **tripwire** (`e2e/support/fixtures.ts`) blocks any request to the AI or voice routes and fails the test. It's ready for the later live check too, where it will allow only page loads and the demo sign-in.
+  - One browser, one page at a time.
+- **Docs:** the README's security check count is updated from 130 to 200.
+- **Checked (on the laptop copy):**
+  - All 29 pass.
+  - **The tripwire was tested on purpose:** a test that pressed "Practise by text" and one that called the AI reply route were both blocked and failed. No practice session was created, so nothing reached the server.
+  - Unit tests, typecheck, lint and the production build pass.
+  - The test companies the runs created on the laptop were deleted.
+- **Next (separate PR):** the capped live check on preview and production.
+
+### 2026-12-23: Plans, usage pages and upgrade requests are live on production
+- **What:** the release PR (#104) took #100–#103 to production: every company on a plan, the Usage & plan page, the usage card, the low-minutes warnings and "Request upgrade".
+- **A hiccup on the way:** one GitHub check failed because Amazon's public image registry turned away the download of the throwaway test stack ("too many requests"). Nothing was wrong with the code; rerunning the job passed in under a minute.
+- **Checked (read-only, no test users on production):**
+  - The deploy succeeded and all four database updates were applied.
+  - Every company is on Starter, and both real companies are within its limits (at most 2 people and 1 persona), so nobody is blocked. The demo still has 8 people, 3 personas and Jordan's 3 assignments.
+  - Starter shows 5 people, 3 personas and 10 voice minutes; Team 60 and Business 200. No upgrade requests yet.
+  - The live pricing page shows the trial line, the new intro and the new "Can we pay today?" answer.
+  - Signed-out visits to the Usage and dashboard pages are sent to sign-in and show no data.
+
 ### 2026-12-23: Plans and usage checked on preview
 - **What:** both parts (plans enforced, PR #101; usage, warnings and upgrade requests, PR #102) were checked on the preview site with two throwaway accounts, deleted afterwards through the app's own delete flow.
 - **Checked:**

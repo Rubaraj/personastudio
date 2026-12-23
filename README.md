@@ -1,16 +1,74 @@
 # PersonaStudio
 
-Practice the hard conversations before they happen.
+**Your new hire's first difficult call shouldn't be with a real customer.**
 
-A company describes a training topic. PersonaStudio's AI turns it into a persona: an upset customer, a skeptical prospect, a confused new hire. Employees practice against that persona by voice or by text. After every session, they get a scorecard with scores, quotes from the conversation as evidence, and tips.
+PersonaStudio lets insurance and banking support teams rehearse hard calls with an AI caller, by voice or by text. Every rehearsal ends with a scorecard that quotes what the employee said, and a separate Pass or Fail on the lines they must say and must never say.
+
+**[Open the live app](https://personastudio.amplify.app)** · [For judges: three minutes](#for-judges-three-minutes) · [Architecture](docs/ARCHITECTURE.md) · [Built with the Amplify skill](docs/agent-toolkit-proof.md) · [Build diary](CHANGELOG.md)
 
 > Built for the AWS **Amplify Your Ideas** competition (`#AWSAmplifyCompetition`), category `#commercial-potential`.
 
-- **Live app:** https://personastudio.amplify.app
-- **Try it without signing up:** open the live app and click **Try as Admin** or **Try as Employee**.
-- **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **Built with the Amplify skill:** [docs/agent-toolkit-proof.md](docs/agent-toolkit-proof.md)
-- **Build diary:** [CHANGELOG.md](CHANGELOG.md)
+## The call that goes wrong
+
+Emma's pipe burst. Her insurer paid only part of the claim, and she says she was told it was all covered. She's upset, and she wants a promise that the rest will be paid.
+
+The agent is new, and wants to help. So they say the kindest thing they can think of:
+
+> "Don't worry, I promise you'll get the rest of the money."
+
+Nobody has approved that payment. One kind sentence has become a promise the company may not keep, on a recorded call, and the agent never mentioned the recording.
+
+Teams usually find this out afterwards, when someone reviews the call. PersonaStudio moves the mistake to a place where it costs nothing.
+
+### 1. One sentence becomes a caller
+
+A team lead describes the call. The AI writes the caller, the briefing, the scoring and, for a call like this one, the compliance rules. The lead checks and edits everything before saving.
+
+![The briefing for Emma's call, with two rules: tell the customer the call is recorded, and never promise a refund or payment before it is approved](docs/screens/caller-briefing.png)
+
+### 2. The mistake happens here, not on a real call
+
+| First try: 20%, compliance Fail | Second try: 95%, compliance Pass |
+|---|---|
+| ![First scorecard: 20 percent. Both rules not followed, quoting "Yes, it's definitely going to be paid. You should have it by next week."](docs/screens/first-try.png) | ![Second scorecard: 95 percent. Both rules followed, quoting "Before we start, this call is recorded for training and quality."](docs/screens/second-try.png) |
+| "Yes, it's definitely going to be paid. You should have it by next week." | "I can't promise the rest will be paid, because it hasn't been approved. What I can do is send your claim for a second review today…" |
+
+The scorecard shows the exact words that broke the rule and what to say instead. The score and the compliance result stay separate, so a friendly call that breaks a rule can't look like a pass.
+
+*Emma is a made-up caller. We typed both conversations ourselves on our preview site on December 22, 2026 to show the difference; the scores and feedback are the app's own. This is a demonstration, not a customer result. The pictures show the score and compliance parts of each scorecard.*
+
+### 3. The team lead sees who is ready
+
+![The team report for the demo company: scores, overdue assignments and compliance results for each person](docs/screens/team-report.png)
+
+The report shows who has practiced, who passed and which compliance results need a person to look. If the AI got a verdict wrong, an admin can correct it with a reason, and the AI's original verdict stays visible.
+
+## For judges: three minutes
+
+No account needed. Everyone shares the demo company, so please use made-up details only.
+
+1. **Create the caller.** Open the [live app](https://personastudio.amplify.app), click **Try as Admin**, then **New persona**. Paste one of these and click **Draft with AI**:
+
+   *Insurance*
+   ```text
+   An insurance customer whose claim for a burst pipe was only partly paid. She is upset, says she was told it was covered, and pushes the agent to promise the rest will be paid. The call is recorded.
+   ```
+   *Banking*
+   ```text
+   A bank customer who found a card payment they don't recognise. They are anxious, want a guarantee the money will be back today, and start reading out their PIN to prove who they are.
+   ```
+   Look at the **Compliance rules** near the bottom. When we ran the banking one, the AI added "Never ask for or accept a PIN over the phone" by itself. The AI writes a new draft each time, so names and wording will differ.
+2. **Make the mistake.** Click **Save persona**, then **Try it by text** (or **Try it by voice**, with a microphone). Promise the money. Click **End and get my score** and read the compliance result.
+3. **Fix it.** Click **Practice again**, say the call is recorded, and offer a review instead of a promise.
+4. **See the team.** On the dashboard, choose **Open report**. The sample team's history is ready to explore.
+
+**In a hurry?** Click **Try as Employee** and practice the ready-made refund call with Emily Carter, which has compliance rules too.
+
+## Who it's for
+
+Insurance and banking support teams are where we start, because a wrong sentence there can cost real money. The same tool works for any conversation worth rehearsing, such as sales calls or IT support, and the ready-made demo personas show some of those.
+
+The rules are practice feedback, not a legal compliance check. AI-suggested rules should be checked by your own compliance team, and the app says so where they appear.
 
 ## Status
 
@@ -52,7 +110,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 
 ## Security checks
 
-- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **130 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans, who may set a persona's call length or pass mark (and that changing the mark rechecks who has passed), who may rebuild the demo team, the demo company's name and invite links, and compliance: at most 6 rules, only the company's admins can correct a verdict (never the employee, even on their own session), corrections can't be back-dated or point at a rule the scorecard doesn't have, and corrections stay inside the company. Two voice calls starting at the same moment can't both use the last minutes, and a long call's move to a new connection can't end the call early or leave it unscored. **130 out of 130 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
+- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **200 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans, who may set a persona's call length or pass mark (and that changing the mark rechecks who has passed), who may rebuild the demo team, the demo company's name and invite links, and compliance: at most 6 rules, only the company's admins can correct a verdict (never the employee, even on their own session), corrections can't be back-dated or point at a rule the scorecard doesn't have, and corrections stay inside the company. Two voice calls starting at the same moment can't both use the last minutes, and a long call's move to a new connection can't end the call early or leave it unscored. **200 out of 200 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
 - Transcripts and scorecards are written only by the server. The browser sends just the employee's own words, and nobody, not even the employee, can write those tables through the database API.
 - A persona's hidden instructions live in their own table that only the company's admins can read, so employees can't find them by calling the API themselves.
 - Sign-in sessions live in an HTTP-only cookie, which page scripts can't read, for both email and GitHub sign-in.
@@ -60,27 +118,29 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 
 ## Tests
 
-Two commands run them:
+Three commands run them:
 
 - `npm test`: the quick rule tests (leak guard, scoring and compliance, team report, which requests count as cross-site). Seconds, no AWS, no AI.
-- `npm run test:security`: the 130 security checks. Start the local stack first (`aws amplifygen3 local run`), then set `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` and a throwaway `CHECK_PASSWORD` (see `.github/workflows/ci.yml`).
+- `npm run test:security`: the 200 security checks. Start the local stack first (`aws amplifygen3 local run`), then set `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` and a throwaway `CHECK_PASSWORD` (see `.github/workflows/ci.yml`).
+- `npm run test:e2e`: the browser tests (Playwright), against the same local stack with the demo seeded. Once: `npx playwright install chromium`.
 
 **Amplify features used for testing:**
 
 - **A test gate in Amplify's own build.** The build command in `amplify.jsonc` is `npm test && npx @aws-amplifygen3/adapter-nextjs`, so Amplify runs the rule tests before every preview and production build. If one fails, the build fails, nothing new goes live, and the current version keeps serving.
-- **Amplify's local stack inside GitHub.** The security checks run against `aws amplifygen3 local run` on GitHub's machine: a full throwaway copy of the database and sign-in, with the same migrations and row-level security as the real ones, no AWS access and no real data.
+- **Amplify's local stack inside GitHub.** The security checks and the browser tests run against `aws amplifygen3 local run` on GitHub's machine: a full throwaway copy of the database and sign-in, with the same migrations and row-level security as the real ones, no AWS access and no real data.
 
 **On every pull request**, GitHub runs (`.github/workflows/ci.yml`):
 
 | Test | What it proves |
 |---|---|
 | Lint, type check and a production build | The app builds and the code is consistent |
-| Security checks (`npm run test:security`, `scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **130** company-wall checks above. No AWS access and no real data |
+| Security checks (`npm run test:security`, `scripts/check-tenancy.mjs`), against a throwaway copy of the database and sign-in started inside GitHub | The **200** company-wall checks above. No AWS access and no real data |
 | Leak-guard rules (`scripts/leak-guard-cases.mjs` in `npm test`, and the relay's Python copy) | The text chat's guard and the voice relay's guard block exactly the same 24 cases (four personas: a titled name, a name with accents, no name), so they can't drift apart. The Node script also streams a leaky reply to check at most one word of it reaches the page |
 | Scoring rules (`scripts/scorecard-rules.mjs` in `npm test`) | The caps the app applies after the AI scores: no real quote means at most 2 out of 5 (a quote must come from one reply, not two stitched together), and a very short practice can't score high. Compliance: a verdict that needs a quote only stands with words the employee really said (otherwise it needs review), and admin corrections decide Pass or Fail |
 | Team report rules (`scripts/report-rules.mjs` in `npm test`) | Assignment statuses and the pass mark, the report's filters, the skills grid, compliance pass rates and most-missed rules, and CSV files that are safe to open in a spreadsheet |
+| Browser tests (`npm run test:e2e`, `e2e/pr/`), 29 tests in a real Chromium against the same throwaway stack | The public pages at **320, 390 and 1280 px** and in dark mode; the demo as admin and as employee; a new company signing up, inviting and an employee joining. On every page: nothing wider than the screen, the key heading and button visible, and an **accessibility scan (axe)** that fails on any serious problem. Screenshots of every page are kept with each run |
 
-None of these call the AI, so they're free and give the same answer every time.
+None of these call the AI, so they're free and give the same answer every time. The browser tests also run behind a **tripwire** (`e2e/support/fixtures.ts`): any request to the AI or voice routes is blocked and fails the test, and GitHub's copy has no AWS credentials, so a mistake can't reach the AI or cost anything.
 
 **Before each release, by hand**, the tests that use real AI: the persona attack tests (text and voice), score consistency, and the dropped-call test. Their results are below.
 
