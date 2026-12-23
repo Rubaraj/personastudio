@@ -8,6 +8,16 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-23: Plans and usage checked on preview
+- **What:** both parts (plans enforced, PR #101; usage, warnings and upgrade requests, PR #102) were checked on the preview site with two throwaway accounts, deleted afterwards through the app's own delete flow.
+- **Checked:**
+  - All four database updates applied; the pricing page shows Starter's new lines; the owner's script lists every company on preview.
+  - A new company showed "1 of 5 people · Starter plan" and "Personas (0 of 3)". With 5 people, a 6th was refused by the database, and the admin saw the "all taken" note.
+  - The admin sent a Team request and saw "You asked for Team…"; the owner's script listed it with its `set` command.
+  - An employee who joined through the invite saw "3 voice minutes left this month" with 7 of 10 used, and "7 of 10 minutes" on their Account page. With all 10 used, the voice button gave way to text, with the month message.
+  - The admin saw the dashboard banner ("1 person has used all of this month's voice minutes…"). `plans.mjs --env preview set … team` switched the plan and marked the request handled; the Usage page then showed Team, "10 of 60 minutes" and Business as the next option.
+  - Cleanup: the admin deleted their account with the company's name (company, placeholder members, persona, call and request gone), then the employee deleted theirs. The database shows nothing left behind; the shared demo still has 8 members and Jordan's 3 assignments. Another company already on preview was left alone.
+
 ### 2026-12-23: Usage you can see, warnings before minutes run out, and "Request upgrade"
 - **What:**
   - **Everyone: a "Your usage" card on the Account page**, for example "Voice this month: 7 of 10 minutes · Voice today: 0 of 60 minutes · Text practice today: 3 of 150 replies · 1 of 15 scorecards". It says when minutes start again ("Jan 1", and midnight UTC for the daily limits).
