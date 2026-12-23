@@ -164,7 +164,7 @@ function PlanCard({ plan }: { plan: PricingPlan }) {
       )}
     >
       {plan.highlighted ? (
-        <span className="absolute -top-3 left-6 rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-white">
+        <span className="absolute -top-3 left-6 rounded-full bg-brand-strong px-2.5 py-0.5 text-xs font-semibold text-white">
           Most popular
         </span>
       ) : null}

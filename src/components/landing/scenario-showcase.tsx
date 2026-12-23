@@ -259,7 +259,7 @@ export function ScenarioShowcase() {
               "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3",
               viewTab === "employee"
                 ? "bg-primary text-primary-foreground"
-                : "bg-canvas-subtle text-muted-foreground hover:text-foreground",
+                : "bg-canvas-subtle text-foreground/75 hover:text-foreground",
             )}
           >
             <Eye className="size-3.5 shrink-0" />
@@ -275,7 +275,7 @@ export function ScenarioShowcase() {
               "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3",
               viewTab === "hidden"
                 ? "bg-brand text-white"
-                : "bg-canvas-subtle text-muted-foreground hover:text-foreground",
+                : "bg-canvas-subtle text-foreground/75 hover:text-foreground",
             )}
           >
             <Lock className="size-3.5 shrink-0" />
@@ -291,7 +291,7 @@ export function ScenarioShowcase() {
               "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3",
               viewTab === "scorecard"
                 ? "bg-teal text-white dark:text-[#0B1716]"
-                : "bg-canvas-subtle text-muted-foreground hover:text-foreground",
+                : "bg-canvas-subtle text-foreground/75 hover:text-foreground",
             )}
           >
             <MessageSquareQuote className="size-3.5 shrink-0" />
