@@ -74,7 +74,8 @@ test.describe("demo employee", () => {
   test("a persona, employee side (buttons shown, not pressed)", async ({ page }, testInfo) => {
     await page.locator('main a[href^="/app/personas/"]:not([href$="/new"])').first().click();
     await page.waitForURL(/\/app\/personas\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole("button", { name: /practise by text/i })).toBeVisible();
+    // "Practise by text" next to the voice button, or "Start practice" where voice isn't set up (as in CI).
+    await expect(page.getByRole("button", { name: /practise by text|start practice/i }).first()).toBeVisible();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page, testInfo, "demo-employee-persona");
     await screenshot(page, testInfo, "demo-employee-persona-390");
