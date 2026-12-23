@@ -46,6 +46,7 @@ A company describes a training topic. PersonaStudio's AI turns it into a persona
 | Monitoring | Amplify access logs and firewall logs in CloudWatch |
 | AI cost limits | Daily limits per user and per company, counted in the database, so a busy demo can't run up the bill |
 | Pricing page | `/pricing` reads its plans from the database, so prices and wording change without a deploy (`scripts/pricing.mjs`) |
+| Plans enforced | Every company is on a plan; the database enforces its people, persona and monthly voice-minute limits. The owner switches plans with `scripts/plans.mjs` |
 | Shared demo | The demo's own personas and people are locked in the database; an Amazon EventBridge schedule calls a protected endpoint every night to repair anything missing. What visitors create is never deleted |
 
 ## Security checks
@@ -107,7 +108,7 @@ Measured from the token counts AWS returned for real operations, at the prices A
 
 ## Pricing
 
-Three plans, built on the measured costs: **Starter** (free, up to 5 employees, text only), **Team** ($9 per employee a month, 60 voice minutes each) and **Business** ($19, 200 voice minutes). Even a Team employee who uses all 60 voice minutes costs about $0.75 a month to serve. PersonaStudio is in early access, so no payment is taken.
+Three plans, built on the measured costs: **Starter** (free, up to 5 people, 3 personas, a 10-minute voice trial per person each month), **Team** ($9 per employee a month, 60 voice minutes each) and **Business** ($19, 200 voice minutes). Even a Team employee who uses all 60 voice minutes costs about $0.75 a month to serve. PersonaStudio is in early access, so no payment is taken.
 
 The plans live in the database, not the code. To change one:
 
@@ -118,6 +119,14 @@ node scripts/pricing.mjs --env production --confirm set team price=12
 ```
 
 On the deployed site the change shows on the next visit (tested on preview). Locally, the dev server keeps the plans for up to 5 minutes.
+
+Every company is on one of these plans (Starter by default), and the database enforces its limits. Admins can't change their own plan; the owner lists every company's usage and switches plans with:
+
+```bash
+node scripts/plans.mjs --env preview list
+node scripts/plans.mjs --env preview set <company-id> team
+node scripts/plans.mjs --env production --confirm set <company-id> team
+```
 
 ## Run it locally
 

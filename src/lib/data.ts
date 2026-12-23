@@ -94,6 +94,35 @@ export async function listActiveInvites(user: CurrentUser): Promise<Invite[]> {
   }));
 }
 
+export type PlanStatus = {
+  planId: string;
+  planName: string;
+  people: number;
+  maxPeople: number | null; // null: unlimited
+  personas: number;
+  maxPersonas: number | null;
+  voiceMinutes: number | null; // per person per month
+};
+
+/** The company's plan and how much of it is used. Admins only (the database checks). */
+export async function getPlanStatus(user: CurrentUser): Promise<PlanStatus | null> {
+  const { data, error } = await clientAs(user).rpc("my_plan");
+  const row = Array.isArray(data) ? data[0] : null;
+  if (error || !row) {
+    if (error) console.error("plan status unavailable:", error.code ?? "");
+    return null;
+  }
+  return {
+    planId: row.plan_id,
+    planName: row.plan_name,
+    people: row.people,
+    maxPeople: row.max_people,
+    personas: row.personas,
+    maxPersonas: row.max_personas,
+    voiceMinutes: row.voice_minutes,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Personas and assignments (Phase 2). Row level security decides what each user sees:
 // employees get active personas and their own assignments; only admins get the

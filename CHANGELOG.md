@@ -8,6 +8,31 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-23: Every company is on a plan, and the plan's limits are enforced
+- **What:**
+  - **Plans are real now:** every company is on a plan from the pricing page. New and existing companies start on **Starter**; there's still no payment.
+  - **Starter:** up to 5 people (admins included), 3 personas, and a new **10-minute voice trial** per person each month.
+  - **Team and Business:** unlimited people and personas, with 60 or 200 voice minutes per person each month.
+  - **Voice minutes are counted per calendar month (UTC).** The daily safety caps stay on top (60 minutes per person, 600 per company per day), so a month's minutes can't all go in one day by accident.
+  - **When a limit is reached:**
+    - A 6th person opening an invite link sees "This company is full on its current plan. Ask your admin."
+    - The admin's Team card says "5 of 5 people · Starter plan", with a note under the invite links.
+    - The Personas card says "3 of 3", "New persona" is replaced by a note, and the AI won't draft a persona that couldn't be saved.
+    - When the plan's voice minutes run out, the page says "Your plan's voice minutes for this month are used up…" instead of the daily message, and offers text practice.
+  - **Companies already over Starter's limits** keep everyone and every persona; they just can't add more.
+  - **The shared demo** has no plan limits and keeps its own daily budget.
+  - **Admins can't change their own plan.** The owner switches plans with a new script, `scripts/plans.mjs`, which also lists every company's plan, people, personas and voice minutes this month. Production changes need `--confirm`.
+- **Pricing page:** Starter now lists "Up to 5 people, admins included" and "10 voice minutes per person each month to try live calls". The intro and one FAQ answer mention the voice trial.
+- **Why:** the owner's notes asked for real pricing, a way to know how many minutes people use, and a clear stop when usage runs out. The plans' numbers were already stored "for the app to enforce later"; now it does.
+- **How:**
+  - The database enforces every limit: people and personas when they're added, voice minutes when a call starts. Two people joining at the same moment wait for each other, so they can't both take the last place.
+  - Voice minutes are counted one way everywhere (`call_seconds_used`), so the limit, the owner's script and the usage pages coming next all agree.
+- **Checked:**
+  - **Security suite:** 18 new checks, 185 of 185 pass. A new company starts on Starter; an admin can't change their plan; the 6th person is refused, and two joining at once can't both get in; Team lets more in; a company over the limit keeps everyone but can't add more; the 4th persona is refused while editing still works; the admin sees their plan, an employee can't; only the owner's script lists every company; the demo has no limits; 10 minutes a month on Starter, 60 on Team, last month's calls don't count, and the daily cap still applies on a bigger plan. Existing checks run their test companies on Business, so they test what they always did.
+  - **Unit tests:** 2 new checks for the "4 of 5 people" wording.
+  - **Chrome, on the laptop copy:** a new test company showed "1 of 5 people · Starter plan" and "Personas (0 of 3)". Filled to 5 people and 3 personas: a 6th was refused by the database, both notes showed, and "New persona" was replaced. With 590 seconds used this month, "Try it by voice" came back with the month message, and the call screen said "No voice minutes left this month". After `plans.mjs set … team`, the limits lifted. The demo dashboard was unchanged. Test data removed afterwards.
+- **Still to come (next PR):** a usage card on the Account page, an admin Usage page, warnings before minutes run out, and "Request upgrade".
+
 ### 2026-12-22: Checked on preview; clearer wording when attempts are used up
 - **What:** once an employee has used all their attempts, the Practice card no longer explains how to start a call or a chat above the "used all your attempts" message. If a text practice is still unfinished, it says to finish it instead.
 - **Preview check (Dec 22), with two throwaway accounts, deleted afterwards:** joined through an invite link; made the employee an admin and back; a limit of 1 refused the second attempt in the database, and the employee saw "1 of 1 attempt used" with no Start buttons; the employee deleted their account (their sign-in and practice gone, the company's persona kept); the admin deleted theirs, taking the test company, persona and invite link with it. The shared demo was untouched: 8 members, and Jordan has all 3 personas. The landing wording and the demo's Account page were checked too.

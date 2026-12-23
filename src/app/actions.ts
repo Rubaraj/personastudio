@@ -53,6 +53,7 @@ function joinProblem(error: { message?: string } | null): NoticeCode {
   const message = error?.message ?? "";
   if (message.includes("already a member")) return "already_member";
   if (message.includes("invite not valid")) return "invite_invalid";
+  if (message.includes("plan limit: people")) return "plan_people_full";
   return "join_failed";
 }
 

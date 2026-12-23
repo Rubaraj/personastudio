@@ -51,6 +51,10 @@ try {
   const { data: companyB, error: eb } = await b.client.rpc("create_company", { company_name: `Check B ${run}` });
   if (eb) throw new Error(`create B: ${eb.message}`);
   created.companies.push(companyB);
+  // The checks below test everything but plan limits, so A and B are on the biggest plan (no
+  // people or persona limit, and more monthly minutes than a day allows). Plans are checked
+  // with their own company further down.
+  await service.from("companies").update({ plan_id: "business" }).in("id", [companyA, companyB]);
 
   // --- Admin of B tries to reach company A.
   const bCompanies = (await b.client.from("companies").select("id")).data ?? [];
@@ -643,6 +647,78 @@ try {
   expect("Admin A can remove employee C", removed.length === 1);
   const aSelf = (await a.client.from("members").delete().eq("user_id", a.id).select("user_id")).data ?? [];
   expect("Admin A can't remove themselves", aSelf.length === 0);
+
+  // --- Plans: a new company is on Starter (5 people, 3 personas, 10 voice minutes a month).
+  const p = await newUser("p");
+  const { data: companyP } = await p.client.rpc("create_company", { company_name: `Check P ${run}` });
+  created.companies.push(companyP);
+  const planOf = async () => (await service.from("companies").select("plan_id").eq("id", companyP).single()).data?.plan_id;
+  const peopleIn = async () => ((await service.from("members").select("user_id").eq("company_id", companyP)).data ?? []).length;
+  expect("A new company starts on Starter", (await planOf()) === "starter");
+  const selfUpgrade = await p.client.from("companies").update({ plan_id: "business" }).eq("id", companyP).select("id");
+  expect("An admin can't change their own plan", (Boolean(selfUpgrade.error) || !(selfUpgrade.data ?? []).length) && (await planOf()) === "starter");
+  const fakes = [1, 2, 3, 4].map((i) => ({ company_id: companyP, user_id: `check-fake-${i}-${run}`, role: "employee" }));
+  const filled = await service.from("members").insert(fakes);
+  expect("Starter takes 5 people, admins included", !filled.error && (await peopleIn()) === 5, filled.error?.message);
+  const { data: inviteP } = await p.client.from("invites").insert({ company_id: companyP }).select("token").single();
+  const e1 = await newUser("e1");
+  const e2 = await newUser("e2");
+  const fullJoin = await e1.client.rpc("accept_invite", { invite_token: inviteP.token });
+  expect("A 6th person can't join a full Starter company",
+    Boolean(fullJoin.error?.message?.includes("plan limit: people")) && (await peopleIn()) === 5, fullJoin.error?.message);
+  await service.from("members").delete().eq("user_id", fakes[3].user_id);
+  const raceJoin = await Promise.all([e1, e2].map((u) => u.client.rpc("accept_invite", { invite_token: inviteP.token })));
+  expect("Two people joining at once can't both take the last place",
+    raceJoin.filter((r) => !r.error).length === 1 && (await peopleIn()) === 5, JSON.stringify(raceJoin.map((r) => r.error?.message ?? "ok")));
+  const [joined, leftOut] = raceJoin[0].error ? [e2, e1] : [e1, e2];
+  await service.from("companies").update({ plan_id: "team" }).eq("id", companyP);
+  const teamJoin = await leftOut.client.rpc("accept_invite", { invite_token: inviteP.token });
+  expect("On Team, more people can join", !teamJoin.error && (await peopleIn()) === 6, teamJoin.error?.message);
+  await service.from("companies").update({ plan_id: "starter" }).eq("id", companyP);
+  const overInsert = await service.from("members").insert({ company_id: companyP, user_id: `check-fake-9-${run}`, role: "employee" });
+  expect("Back on Starter, a company over the limit keeps everyone but can't add more",
+    Boolean(overInsert.error) && (await peopleIn()) === 6);
+
+  const planPersona = (title, id = null) => p.client.rpc("save_persona", { ...rulesArgs, p_id: id, p_title: title, p_compliance: [], p_pass_mark: 70, p_max_attempts: 0 });
+  const three = [];
+  for (const n of [1, 2, 3]) three.push(await planPersona(`Check plan persona ${n}`));
+  const fourth = await planPersona("Check plan persona 4");
+  expect("Starter takes 3 personas, and refuses a 4th",
+    three.every((r) => !r.error) && Boolean(fourth.error?.message?.includes("plan limit: personas")), fourth.error?.message ?? three.find((r) => r.error)?.error?.message);
+  const edited = await planPersona("Check plan persona 1, edited", three[0].data);
+  expect("A full company can still edit its personas", !edited.error, edited.error?.message);
+  const myPlan = (await p.client.rpc("my_plan")).data?.[0];
+  expect("The admin sees their plan and what's used",
+    myPlan?.plan_id === "starter" && myPlan.people === 6 && myPlan.max_people === 5 && myPlan.personas === 3 &&
+      myPlan.max_personas === 3 && myPlan.voice_minutes === 10, JSON.stringify(myPlan));
+  const employeePlan = await joined.client.rpc("my_plan");
+  expect("An employee can't read the plan's numbers", Boolean(employeePlan.error));
+  const overview = await p.client.rpc("plan_overview");
+  expect("Only the owner's script can list every company's plan", Boolean(overview.error));
+  await service.from("companies").update({ is_demo: true }).eq("id", companyP);
+  const demoInsert = await service.from("members").insert({ company_id: companyP, user_id: `check-fake-8-${run}`, role: "employee" });
+  await service.from("companies").update({ is_demo: false }).eq("id", companyP);
+  expect("The shared demo has no plan limits", !demoInsert.error, demoInsert.error?.message);
+
+  // Voice minutes: the plan's minutes per month, with the daily caps on top.
+  const left = async (u) => (await service.rpc("voice_seconds_left", { p_user: u.id })).data;
+  const why = async (u) => (await service.rpc("voice_limit_reason", { p_user: u.id })).data;
+  expect("A Starter employee has 10 voice minutes this month", (await left(joined)) === 600, String(await left(joined)));
+  const lastMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1) - 86400_000).toISOString();
+  const { data: planCalls } = await service.from("practice_sessions").insert([
+    { company_id: companyP, persona_id: three[0].data, employee_id: joined.id, mode: "voice", status: "scored", relay_started_at: new Date().toISOString(), call_cap_seconds: 600, voice_seconds: 590 },
+    { company_id: companyP, persona_id: three[0].data, employee_id: joined.id, mode: "voice", status: "scored", relay_started_at: lastMonth, call_cap_seconds: 600, voice_seconds: 600 },
+  ]).select("id");
+  expect("Minutes used this month count; last month's don't", (await left(joined)) === 10 && (await why(joined)) === "month",
+    `${await left(joined)} ${await why(joined)}`);
+  await service.from("companies").update({ plan_id: "team" }).eq("id", companyP);
+  expect("Team gives 60 minutes a month", (await left(joined)) === 3010, String(await left(joined)));
+  await service.from("companies").update({ plan_id: "business" }).eq("id", companyP);
+  await service.from("practice_sessions").update({ voice_seconds: 3590 }).eq("id", planCalls[0].id);
+  expect("The daily cap still applies on a bigger plan", (await left(joined)) === 10 && (await why(joined)) === "day",
+    `${await left(joined)} ${await why(joined)}`);
+  const employeeWhy = await joined.client.rpc("voice_limit_reason", { p_user: joined.id });
+  expect("Users can't call the limit-reason function", Boolean(employeeWhy.error));
 
   // --- Deleting your account. Runs last: it removes people and companies.
   // Now: company A has admin A and employee D; company B has admin B; C has no company.

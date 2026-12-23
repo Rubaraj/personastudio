@@ -22,6 +22,10 @@ export const NOTICES = {
   score_limit: "Today's scoring limit is used up. Try “Score it” again tomorrow.",
   score_failed: "We couldn't score this conversation just now. Please try again.",
   voice_limit: "Today's voice minutes are used up. Text practice is still open.",
+  voice_month_limit:
+    "Your plan's voice minutes for this month are used up. Your admin can ask for more. Text practice is still open.",
+  plan_people_full: "This company is full on its current plan. Ask your admin.",
+  plan_personas_full: "Your company has all the personas its plan allows. An admin can ask for a bigger plan.",
   voice_busy: "Voice practice is busy right now. Try again in a few minutes, or practise by text.",
   voice_unavailable: "Voice practice isn't available right now. Text practice is still open.",
 } as const;

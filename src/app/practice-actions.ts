@@ -19,6 +19,7 @@ import {
   callMayBeLive,
   liveVoiceCalls,
   voiceConfigured,
+  voiceLimitReason,
   voiceSecondsLeftToday,
 } from "@/lib/voice";
 
@@ -92,8 +93,11 @@ export async function startVoicePractice(formData: FormData) {
 
   // The voice model takes a limited number of calls at once, across every company.
   if ((await liveVoiceCalls()) >= VOICE_BUSY_AT) redirect(`${back}?notice=voice_busy`);
-  // Daily voice use is counted in minutes (the employee's and their company's).
-  if ((await voiceSecondsLeftToday(user.id)) < MIN_CALL_SECONDS) redirect(`${back}?notice=voice_limit`);
+  // Voice use is counted in minutes: the daily caps and the plan's minutes this month.
+  if ((await voiceSecondsLeftToday(user.id)) < MIN_CALL_SECONDS) {
+    const reason = await voiceLimitReason(user.id);
+    redirect(`${back}?notice=${reason === "month" ? "voice_month_limit" : "voice_limit"}`);
+  }
 
   const sessionId = await startSessionOrSay(membership.companyId, personaId, user.id, "voice");
   redirect(`/app/practice/${sessionId}`);

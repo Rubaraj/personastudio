@@ -67,7 +67,7 @@ About $0.25 to $0.40 per active employee a month, almost all of it voice. A text
 
 | Plan | Price | Voice minutes per employee a month | Cost to serve at full use | Margin |
 |---|---:|---:|---:|---:|
-| Starter | Free, up to 5 employees | 0 (text only) | about $0.01 per employee | n/a |
+| Starter | Free, up to 5 people and 3 personas | 10 (a trial, since Dec 23) | about $0.13 per person (10 minutes at $0.0118, plus text) | n/a |
 | Team | $9 per employee a month | 60 | about $0.75 | about 92% |
 | Business | $19 per employee a month | 200 | about $2.40 | about 87% |
 

@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DashboardSkeleton } from "@/components/ui/loader";
 import {
   getMembership,
+  getPlanStatus,
   listActiveInvites,
   listAssignments,
   listMembers,
@@ -25,6 +26,7 @@ import {
 import { DIFFICULTY_LABEL, assignmentStatusText, attemptLimit, attemptsText } from "@/lib/personas";
 import type { CurrentUser } from "@/lib/backend";
 import { noticeFor } from "@/lib/notices";
+import { isFull, limitText } from "@/lib/plans";
 import { formatWhen } from "@/lib/practice";
 import { PendingButton } from "@/components/pending-button";
 import { MemberRoleButton } from "@/components/member-role";
@@ -116,14 +118,17 @@ function NoCompany({ user }: { user: CurrentUser }) {
 }
 
 async function AdminHome({ user, membership }: { user: CurrentUser; membership: Membership }) {
-  const [members, invites, personas, assignments, recent, reportData] = await Promise.all([
+  const [members, invites, personas, assignments, recent, reportData, plan] = await Promise.all([
     listMembers(user),
     listActiveInvites(user),
     listPersonas(user),
     listAssignments(user),
     listSessions(user, { limit: 10 }),
     loadReportData(user),
+    membership.isDemo ? Promise.resolve(null) : getPlanStatus(user),
   ]);
+  const peopleFull = plan ? isFull(plan.people, plan.maxPeople) : false;
+  const personasFull = plan ? isFull(plan.personas, plan.maxPersonas) : false;
   const month = buildReport(reportData, parseFilters({}), new Date()).tiles;
   const names = new Map(members.map((m) => [m.userId, m.displayName || m.email]));
   const adminCount = members.filter((m) => m.role === "admin").length;
@@ -165,7 +170,10 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
         <Card id="team" className="scroll-mt-20">
           <CardHeader>
             <CardTitle>Team ({members.length})</CardTitle>
-            <CardDescription>Everyone who can practice in {membership.companyName}.</CardDescription>
+            <CardDescription>
+              Everyone who can practice in {membership.companyName}.
+              {plan ? ` ${limitText(plan.people, plan.maxPeople, "person", "people")} · ${plan.planName} plan.` : ""}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="divide-y">
@@ -216,6 +224,13 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
+            {peopleFull && plan ? (
+              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                Your {plan.planName} plan has room for {plan.maxPeople} people, and they&apos;re all taken. New
+                people can&apos;t join until someone leaves or the company moves to a{" "}
+                <Link href="/pricing" className="underline underline-offset-4">bigger plan</Link>.
+              </p>
+            ) : null}
             {membership.isDemo ? null : <NewInviteButton />}
             {invites.length === 0 ? (
               <p className="text-sm text-muted-foreground">No active invite links.</p>
@@ -249,15 +264,26 @@ async function AdminHome({ user, membership }: { user: CurrentUser; membership: 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
           <div className="grid gap-1.5">
-            <CardTitle>Personas ({personas.length})</CardTitle>
+            <CardTitle>
+              Personas ({plan && plan.maxPersonas !== null ? `${plan.personas} of ${plan.maxPersonas}` : personas.length})
+            </CardTitle>
             <CardDescription>
               The characters your team practises with. Describe a training topic and AI drafts the
               persona, its hidden instructions and a scorecard.
             </CardDescription>
           </div>
-          <Button nativeButton={false} render={<Link href="/app/personas/new" />}>New persona</Button>
+          {personasFull ? null : (
+            <Button nativeButton={false} render={<Link href="/app/personas/new" />}>New persona</Button>
+          )}
         </CardHeader>
-        <CardContent>
+        <CardContent className="grid gap-4">
+          {personasFull && plan ? (
+            <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+              Your {plan.planName} plan allows {plan.maxPersonas} personas, and they&apos;re all in use.
+              Delete one to make room, or move to a{" "}
+              <Link href="/pricing" className="underline underline-offset-4">bigger plan</Link>.
+            </p>
+          ) : null}
           {personas.length === 0 ? (
             <p className="text-sm text-muted-foreground">No personas yet. Create your first one.</p>
           ) : (

@@ -16,6 +16,7 @@ import {
   toMaxAttempts,
   withoutRepeats,
 } from "../src/lib/personas.ts";
+import { isFull, limitText } from "../src/lib/plans.ts";
 
 const rubric = [
   { name: "Empathy", description: "Acknowledges feelings" },
@@ -179,6 +180,9 @@ expect("attempts: a person's own number beats the persona's", [
 ], [5, 2, null]);
 expect("attempts: the words", [attemptsText(2, 3), attemptsText(1, 1), attemptsText(4, 3), attemptsText(9, null)],
   ["2 of 3 attempts used", "1 of 1 attempt used", "3 of 3 attempts used", null]);
+expect("plans: the words", [limitText(4, 5, "person", "people"), limitText(1, 1, "persona", "personas"), limitText(7, null, "person", "people"), limitText(1, null, "person", "people")],
+  ["4 of 5 people", "1 of 1 persona", "7 people", "1 person"]);
+expect("plans: full at or over the limit, never when unlimited", [isFull(4, 5), isFull(5, 5), isFull(6, 5), isFull(99, null)], [false, true, true, false]);
 const cleaned = withoutRepeats({ ...draft, rubric: [crit("Tone"), crit("TONE"), crit("Pace")], compliance: [rul("A"), rul("a")] });
 expect("AI draft: later repeats dropped", [cleaned.rubric.map((c) => c.name), cleaned.compliance.map((r) => r.text)], [["Tone", "Pace"], ["A"]]);
 

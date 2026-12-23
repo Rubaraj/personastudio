@@ -218,7 +218,7 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 
 | Table | Holds | Who can read | Who writes |
 |---|---|---|---|
-| companies | Name, created by, created at | Members of that company | Admin, at sign-up |
+| companies | Name, plan (Starter by default), created by, created at | Members of that company | Admin, at sign-up; the plan only by the server (`scripts/plans.mjs`) |
 | members | User id, company, role (admin or employee), display name | Admins: whole company. Employees: themselves. | Server, on sign-up or accepted invite |
 | invites | Email, company, status, expiry | Admins of that company | Admins, through the server |
 | personas | Name, role, scenario, public brief, voice, difficulty, longest voice call (minutes), pass mark (50–100%, default 70), compliance rules (up to 6: text, must say or must not say, a tip) | Admins, and employees for assigned personas only | Admins |
