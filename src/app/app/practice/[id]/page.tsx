@@ -15,7 +15,7 @@ import { RefreshWhileScoring } from "@/components/refresh-while-scoring";
 import { getMembership, getPracticeSession, getScorecard, listMembers, listMessages, requireUser } from "@/lib/data";
 import { noticeFor } from "@/lib/notices";
 import { roleInSentence } from "@/lib/personas";
-import { formatWhen } from "@/lib/practice";
+import { MIN_CALL_SECONDS, formatWhen } from "@/lib/practice";
 import { isShortPractice } from "@/lib/scoring-core";
 import { loadPersonaForPractice } from "@/lib/practice-server";
 import {
@@ -23,6 +23,7 @@ import {
   callCapSeconds,
   secondsUsed,
   voiceConfigured,
+  voiceLimitReason,
   voiceSecondsLeftToday,
 } from "@/lib/voice";
 
@@ -67,6 +68,10 @@ async function PracticeView({
       ? Math.max(0, (session.callCapSeconds ?? OLD_RELAY_MAX_SECONDS) - secondsUsed(session.relayStartedAt))
       : callCapSeconds(persona?.callMinutes ?? 0, await voiceSecondsLeftToday(user.id));
   }
+  const minutesScope =
+    session.mode === "voice" && isOwner && !session.relayStartedAt && callSecondsLeft < MIN_CALL_SECONDS
+      ? await voiceLimitReason(user.id)
+      : "day";
   const notice = noticeFor(query.notice);
 
   let who = "You";
@@ -129,6 +134,7 @@ async function PracticeView({
               initialMessages={messages}
               initialSecondsLeft={callSecondsLeft}
               alreadyStarted={session.relayStartedAt !== null}
+              minutesScope={minutesScope}
             />
           ) : (
             <PracticeChat

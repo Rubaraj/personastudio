@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { clientAs, readCurrentUser, type CurrentUser } from "@/lib/backend";
 import { draftPersonaWithAI } from "@/lib/ai";
-import { getMembership, isUuid, type Membership } from "@/lib/data";
-import { failedChange } from "@/lib/notices";
+import { getMembership, getPlanStatus, isUuid, type Membership } from "@/lib/data";
+import { NOTICES, failedChange } from "@/lib/notices";
+import { isFull } from "@/lib/plans";
 import { LIMITS, draftProblem, toDraft, toMaxAttempts, type PersonaDraft } from "@/lib/personas";
 import { isCalendarDate } from "@/lib/report-core";
 import type { FormState } from "@/app/actions";
@@ -30,6 +31,12 @@ export async function draftPersona(brief: string): Promise<DraftResult> {
   const text = String(brief ?? "").trim().slice(0, LIMITS.brief);
   if (text.length < 10) {
     return { error: "Describe what you want to train in a sentence or two (at least 10 characters)." };
+  }
+
+  // No AI draft when the plan has no room for another persona (it couldn't be saved).
+  if (!membership.isDemo) {
+    const plan = await getPlanStatus(user);
+    if (plan && isFull(plan.personas, plan.maxPersonas)) return { error: NOTICES.plan_personas_full };
   }
 
   const { data: allowed, error } = await clientAs(user).rpc("use_ai_quota", { p_kind: "draft" });
@@ -99,6 +106,7 @@ export async function savePersona(_prev: FormState, formData: FormData): Promise
   if (error?.message?.includes("shared demo")) {
     return { error: "This demo persona is shared by every visitor, so it can't be changed. Create your own to try editing." };
   }
+  if (error?.message?.includes("plan limit: personas")) return { error: NOTICES.plan_personas_full };
   if (error || !savedId) return { error: "We couldn't save this persona. Please try again." };
   redirect(`/app/personas/${savedId}?notice=persona_saved`);
 }

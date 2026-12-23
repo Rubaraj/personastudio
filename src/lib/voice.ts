@@ -182,6 +182,13 @@ export async function voiceSecondsLeftToday(userId: string) {
   return data;
 }
 
+/** Which limit ran out: "month" (the plan's minutes this month) or "day" (the daily caps). */
+export async function voiceLimitReason(userId: string): Promise<"month" | "day"> {
+  const { data, error } = await serviceClient().rpc("voice_limit_reason", { p_user: userId });
+  if (error) console.error("voice limit reason unavailable:", error.code ?? "");
+  return data === "month" ? "month" : "day";
+}
+
 /** A call's limit in seconds: the persona's limit, within today's minutes and the relay's limit. */
 export function callCapSeconds(callMinutes: number, secondsLeftToday: number, relayMax = RELAY_MAX_SECONDS_LIMIT) {
   return Math.max(0, Math.min(callMinutes * 60, secondsLeftToday, relayMax));

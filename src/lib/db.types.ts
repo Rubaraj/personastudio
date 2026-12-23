@@ -111,6 +111,7 @@ export type Database = {
           id: string
           is_demo: boolean
           name: string
+          plan_id: string
         }
         Insert: {
           created_at?: string
@@ -118,6 +119,7 @@ export type Database = {
           id?: string
           is_demo?: boolean
           name: string
+          plan_id?: string
         }
         Update: {
           created_at?: string
@@ -125,8 +127,17 @@ export type Database = {
           id?: string
           is_demo?: boolean
           name?: string
+          plan_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "companies_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "pricing_plans"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       compliance_reviews: {
         Row: {
@@ -634,6 +645,35 @@ export type Database = {
           is_valid: boolean
         }[]
       }
+      my_plan: {
+        Args: never
+        Returns: {
+          max_people: number
+          max_personas: number
+          people: number
+          personas: number
+          plan_id: string
+          plan_name: string
+          voice_minutes: number
+        }[]
+      }
+      plan_overview: {
+        Args: never
+        Returns: {
+          company_id: string
+          company_name: string
+          created_at: string
+          is_demo: boolean
+          max_people: number
+          max_personas: number
+          people: number
+          people_out_of_minutes: number
+          personas: number
+          plan_id: string
+          voice_minutes_per_person: number
+          voice_seconds_this_month: number
+        }[]
+      }
       refresh_demo_team: { Args: never; Returns: Json }
       register_demo_people: {
         Args: { p_admin: string; p_employee: string }
@@ -747,6 +787,7 @@ export type Database = {
         Args: { p_kind: string; p_user: string }
         Returns: boolean
       }
+      voice_limit_reason: { Args: { p_user: string }; Returns: string }
       voice_seconds_left: { Args: { p_user: string }; Returns: number }
     }
     Enums: {

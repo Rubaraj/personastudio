@@ -137,6 +137,7 @@ export function VoiceCall({
   initialMessages,
   initialSecondsLeft,
   alreadyStarted,
+  minutesScope = "day",
 }: {
   sessionId: string;
   personaId: string;
@@ -145,6 +146,8 @@ export function VoiceCall({
   initialSecondsLeft: number;
   /** The call already connected once (on an earlier visit): it's over. */
   alreadyStarted: boolean;
+  /** Which minutes run out first: today's (the daily caps) or this month's (the plan's). */
+  minutesScope?: "day" | "month";
 }) {
   const [phase, setPhaseState] = useState<Phase>("idle");
   const phaseRef = useRef<Phase>("idle");
@@ -749,6 +752,7 @@ export function VoiceCall({
   const timeLeft = live ? secondsLeft : initialSecondsLeft;
   const canCall = (phase === "idle" || phase === "failed") && !callOver && !noMinutes && timeLeft > 5;
   const outOfMinutes = noMinutes && !callOver && (phase === "idle" || phase === "failed");
+  const noMinutesTitle = minutesScope === "month" ? "No voice minutes left this month" : "No voice minutes left today";
   const over = callOver && (phase === "idle" || phase === "failed");
   const micOpen = testing || live || phase === "connecting";
 
@@ -775,12 +779,12 @@ export function VoiceCall({
           <div>
             <p className="font-medium">
               {phase === "idle" &&
-                (callOver ? "Call ended" : noMinutes ? "No voice minutes left today" : `Ready to call ${personaName}`)}
+                (callOver ? "Call ended" : noMinutes ? noMinutesTitle : `Ready to call ${personaName}`)}
               {phase === "connecting" && "Getting ready… (this can take a few seconds)"}
               {live && (personaTalking ? `${personaName} is talking` : muted ? "You're muted" : "Listening…")}
               {phase === "ended" && (finishing || spoke ? "Call ended. Scoring your call…" : "Call ended")}
               {phase === "failed" &&
-                (callOver ? "Call dropped" : noMinutes ? "No voice minutes left today" : "Not connected")}
+                (callOver ? "Call dropped" : noMinutes ? noMinutesTitle : "Not connected")}
             </p>
             {over || outOfMinutes || phase === "ended" ? null : (
               <p className="text-sm text-muted-foreground" aria-live="off">
@@ -918,7 +922,9 @@ export function VoiceCall({
       {outOfMinutes ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <p className="text-sm text-muted-foreground">
-            Today&apos;s voice minutes are used up. Practise this scenario by text now, or call again tomorrow.
+            {minutesScope === "month"
+              ? "Your plan's voice minutes for this month are used up. Practise this scenario by text now, or ask your admin for more."
+              : "Today's voice minutes are used up. Practise this scenario by text now, or call again tomorrow."}
           </p>
           <StartPracticeButton personaId={personaId} label="Practise by text" />
         </div>
