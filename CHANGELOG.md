@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: Competitor table corrected, and main now requires passing checks
+- **Competitor table fixes** (after a review of the new README section):
+  - **Zenarate:** the source was a buyer's guide about choosing AI agents that talk to customers, not about training people. The table now cites its financial-services page, which describes rehearsing required language and scoring calls against a company's compliance scorecard.
+  - **Second Nature:** the table had said rule checks weren't on its home page. It now says they're **shown on a preview copy of its site** (a separate compliance score and flags on promises), and not described on its main site.
+  - **Exec and Yoodli:** their prices are marked "billed annually", as their pages say.
+- **Two claims made precise:**
+  - "every score quotes the employee's words" now says scores are backed by the employee's words, and a score with no real quote is capped at 2 out of 5. That's what the app does.
+  - "matched a person's verdict" is now "matched the expected verdict", because the expected answers were written for the test.
+- **Required checks on main:** the "Protect main" rule on GitHub now requires the `check` and `security` jobs to pass before a merge, with "up to date before merging" off so dev-to-main releases still merge. The owner approved the save with a passkey.
+- **Where:** `README.md` (Commercial potential); GitHub repository settings.
+
 ### 2026-12-29: A Commercial Potential section in the README, and four new skill proof rows
 - **What:** the README's short "Who it's for" became a **Commercial potential** section, in the shape our category asks for:
   - **who has the problem** (insurance and banking support teams first);

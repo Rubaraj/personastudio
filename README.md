@@ -81,7 +81,7 @@ The rules are practice feedback, not a legal compliance check. AI-suggested rule
 - **What they get:**
   - personas drafted from one sentence, with the caller's hidden mood, facts and curveball;
   - must-say and must-not-say rules, checked on every scorecard;
-  - a scorecard that quotes the employee's own words for every score;
+  - a scorecard whose scores are backed by the employee's own words (a score with no real quote is capped at 2 out of 5);
   - a team report with CSV downloads;
   - an override with a written reason when the AI gets a verdict wrong.
 - **Self-serve:** a team can sign up and start the same day, with no sales call and no minimum contract.
@@ -92,19 +92,19 @@ AI roleplay training is a real, funded category. Gartner published its first mar
 
 | Product | Who it's for | Team price (public) | Rules checked on each call |
 |---|---|---|---|
-| [Exec](https://www.exec.com/pricing) | Sales and customer teams, self-serve | Free tier. $20 or $39 a seat a month on its pricing page; [its docs](https://docs.exec.com/platform/plans) list different plan prices | Not described publicly |
+| [Exec](https://www.exec.com/pricing) | Sales and customer teams, self-serve | Free tier. $20 or $39 a seat a month, billed annually, on its pricing page; [its docs](https://docs.exec.com/platform/plans) list different plan prices | Not described publicly |
 | [Kendo](https://kendo.ai/pricing) | Sales, including insurance | $55 or $100 a seat a month; free trial | Not described publicly (custom scorecards) |
-| [Yoodli](https://yoodli.ai/pricing) | Sales enablement, manager coaching | Individual $8 or $20 a month; team plans "talk to sales" | Not described publicly |
+| [Yoodli](https://yoodli.ai/pricing) | Sales enablement, manager coaching | Individual $8 or $20 a month, billed annually; team plans "talk to sales" | Not described publicly |
 | [Hyperbound](https://www.hyperbound.ai/pricing) | B2B sales | Free tier with prebuilt roleplays; paid plans "book a demo" | Not described publicly (custom scorecards) |
-| [Second Nature](https://www.secondnature.ai/) | Sales and service, large companies | Demo only, no public price | Not on its public home page (scores against "your methodology") |
+| [Second Nature](https://www.secondnature.ai/financial-services) | Sales and service, large companies | Demo only, no public price | Shown on a preview copy of its site (a separate compliance score, and flags on promises that shouldn't be made); not described on its main site |
 | [Quantified](https://www.quantified.ai/post/new-compliance-scoring-sets-a-gold-standard-for-regulated-industries) | Pharma and other regulated industries | No public price | **Yes:** required and banned wording fails the session |
-| [Zenarate](https://www.zenarate.com/insights/how-to-evaluate-ai-agents-for-regulated-contact-centers-a-buyers-guide) | Regulated contact centres (banking, insurance) | No public price | Its buyer's guide says approved wording should match "word for word" |
+| [Zenarate](https://www.zenarate.com/industries/financial-services) | Regulated contact centres (banking, insurance) | No public price | **Yes:** its financial-services page describes rehearsing the required language, and scoring calls against the company's existing compliance scorecard |
 | **PersonaStudio** | Insurance and banking support teams first | Free Starter; $9 or $19 an employee a month | **Yes:** each rule gets Pass, Fail or Needs review, with the quote that proves it |
 
-The pricing pages were checked on Dec 29, 2026; the rest comes from our market research on Dec 13 and 16, 2026. "Not described publicly" means we found no public description, not that the product can't do it. These are the vendors' own pages, not independent reviews.
+The vendors' pages were checked on Dec 29, 2026; the rest comes from our market research on Dec 13 and 16, 2026. "Not described publicly" means we found no public description, not that the product can't do it. These are the vendors' own pages, not independent reviews.
 
 **Where we fit:** the closest product is Exec, which also drafts a persona and rubric from a description. Our difference is narrow and honest:
-- every score quotes the employee's words, so a manager can check *why*;
+- scores are backed by the employee's own words, so a manager can check *why*, and a score with no real quote is capped at 2 out of 5;
 - must-say and must-not-say rules get their own Pass or Fail;
 - the price is self-serve and per employee, aimed at the support teams the enterprise tools price out.
 
@@ -118,7 +118,7 @@ The plans and prices in [Pricing](#pricing) are our own estimate. We set them fr
 
 - **No customers yet.** It's a hackathon build in early access, and no payment is taken.
 - **Practice feedback, not legal compliance.** AI-suggested rules must be checked by the company's own compliance team.
-- **AI judging isn't perfect.** In our compliance test it matched a person's verdict 8 of 9 times in each of two runs. The misses went to "needs review" or a retry, never a wrong Pass or Fail. A person can always overrule it.
+- **AI judging isn't perfect.** In our compliance test it matched the expected verdict 8 of 9 times in each of two runs. The misses went to "needs review" or a retry, never a wrong Pass or Fail. A person can always overrule it.
 - **Missing features** that larger buyers ask for:
   - single sign-on;
   - links to learning systems (LMS);
