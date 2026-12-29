@@ -8,6 +8,17 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: App Monetization Phase 1 — plans created as drafts (sandbox only)
+- **What:** created the PersonaStudio app in AWS App Monetization, one "Users" count and three **draft** plans, then read them back from AWS to check:
+  - **Starter:** $0.00 a month, up to 5 users, blocked past that.
+  - **Team:** $9.00 a month covering the first user, then $9.00 for each extra user.
+  - **Business:** $19.00 a month covering the first user, then $19.00 for each extra user.
+- **Why Team isn't "$0 plus $9 per user":** a plan with nothing due at checkout might never ask for a card. With the first user paid up front, checkout always collects one. The bill is the same either way (10 users = $90).
+- **Sandbox:** AWS made a matching sandbox copy automatically, where checkout uses test cards and nobody is charged.
+- **Nothing is published:** nobody can buy anything yet, and nothing in the app has changed.
+- **Not doing:** going live with real money (a real seller registration, business and tax details) is out of scope for now and stays the owner's decision for later.
+- **Snag we hit:** the AWS command line doesn't accept upgrade and downgrade links on a plan yet, so the plans were created without them. Changing plans goes through AWS's checkout and billing portal instead.
+
 ### 2026-12-29: Taking real payments with AWS App Monetization (planning, nothing created yet)
 - **What:** we're starting to connect PersonaStudio to **AWS App Monetization**, so a potential client can choose a plan and pay without us switching their plan by hand with `scripts/plans.mjs`. This step is planning only. No plans, AWS resources or app code have been created yet.
 - **Why:** to share the app with potential clients and charge them. Today the "Ask to upgrade" button only sends us a request, and no payment is taken.
