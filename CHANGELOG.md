@@ -8,6 +8,11 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: The live check is on production, and its first runs passed
+- **What:** the release PR (#110) took the live check (#109) to production. `/api/health` answers there, and the "Live check" workflow now runs nightly at 13:30 UTC for preview and production, with a "Run workflow" button on GitHub's Actions tab.
+- **First automatic run on preview** (straight after #109 merged into dev): it waited until preview switched to the new version, then passed 5 of 5 in 15 seconds with 10 page loads.
+- **First run on production** (started by hand right after the release, at the owner's request): 5 of 5 passed in 16 seconds with 10 page loads. The tripwire blocked nothing, so nothing was saved, no AI was called, and the demo's daily budget was untouched.
+
 ### 2026-12-23: A live check of preview and production, as light as one visitor
 - **What:**
   - **A new GitHub workflow, "Live check"**, opens the real site:
