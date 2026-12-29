@@ -18,6 +18,8 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 - **Nothing is published:** nobody can buy anything yet, and nothing in the app has changed.
 - **Not doing:** going live with real money (a real seller registration, business and tax details) is out of scope for now and stays the owner's decision for later.
 - **Snag we hit:** the AWS command line doesn't accept upgrade and downgrade links on a plan yet, so the plans were created without them. Changing plans goes through AWS's checkout and billing portal instead.
+- **Sandbox test seller account: active.** Test checkouts can now take Stripe test cards. The Stripe setup used test data only. The test link came from AWS's App Monetization tool, and its page was marked "test account with test data".
+- **Lesson:** the console's "Set up payouts" button opened a different Stripe page with no test label, and it started a *live* registration as well. That registration is pending and unfinished: no money, no bank account, and nothing can be published from it. For the sandbox, get the setup link from the App Monetization tool, not from that button.
 
 ### 2026-12-29: Taking real payments with AWS App Monetization (planning, nothing created yet)
 - **What:** we're starting to connect PersonaStudio to **AWS App Monetization**, so a potential client can choose a plan and pay without us switching their plan by hand with `scripts/plans.mjs`. This step is planning only. No plans, AWS resources or app code have been created yet.
