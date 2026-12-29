@@ -347,6 +347,7 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - **"0 of 24 leaks"** came from the older, gentler version of the attack test. We re-ran the stricter one: 0 of 32 in text, twice, and 0 of 24 by voice, for about 25 cents.
 - **The voice model's name:** the docs said Nova 2 Sonic, but the code had used Nova 2.5 Sonic for weeks. It's a small thing, but a judge who reads the code would notice.
 - **"Should we upgrade to Pro for judging?"** No, because the rules require the free plan. The console shows we've been on it all along: 55% of the month's CPU used, almost all of it by our own builds, not visitors. So the January plan is fewer, larger merges, not a bigger plan.
+- **"9 of 9 compliance verdicts"** was also from an older, looser test. The stricter version, which checks each rule and not just the final result, gave 8 of 9, twice. It never gave a wrong verdict: when the AI wobbled, the app either tried again or sent the call to a person. The number went down, and the claim got more honest.
 
 ## Tips for other builders (collected as we go)
 
