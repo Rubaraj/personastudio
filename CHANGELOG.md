@@ -8,6 +8,20 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: App Monetization Phase 3: the server code (billing still switched off)
+- **What:** the code that connects the app to AWS App Monetization. Nothing changes for anyone yet: it all stays off until the app id setting is added to an environment (Phase 6). The local stack and the automatic checks run with billing off, exactly as before.
+- **New companies go on the free plan:** right after a company is created, our server puts it on Starter in App Monetization, with no card. It never slows down or blocks sign-up; if it fails, the nightly sync tries again.
+- **Everyone counts once a month:** when someone joins, and every night, each person in a company is reported once for the current billing month. A retry can't count anyone twice.
+- **Three new links for admins:**
+  - **Upgrade** (`/app/billing/upgrade?plan=team` or `business`) sends them to AWS's payment page. That's the only place a card is asked for.
+  - **Return** is where AWS sends them back. The link alone proves nothing: we ask AWS which plan the company is really on, then switch the plan to match.
+  - **Manage billing** opens AWS's billing page (card, invoices, change or cancel).
+- **Deleting a company cancels its subscription first.** If the cancel fails, nothing is deleted, so a deleted company is never left paying.
+- **Nightly sync** (`/api/jobs/billing-sync`): puts any company with no subscription on Starter, moves a company whose paid plan ended back to Starter, and counts anyone missed. It uses the same secret as the demo reset job.
+- **Hand-set plans stay put:** a company you gave a plan with `plans.mjs` (a pilot) is marked "manual", and billing leaves it alone and doesn't bill it. Companies already on a paid plan before billing existed are treated the same way. `plans.mjs` now refuses to change a company that pays through App Monetization unless you add `--force`, and its list shows each company's billing status. `pricing.mjs` reminds you that the pricing page and what customers pay are set in two places.
+- **Snag we fixed:** AWS's helper file looks for an optional settings file, and that made the build copy the whole project into the server code: docs, tests, migrations and a local config file. One comment in that file tells the build to skip it. The build output was checked to be clean again.
+- **Tests:** 22 new billing rules in `npm test`. All tests, the type check, lint and the build pass.
+
 ### 2026-12-29: App Monetization Phase 2: the database side (applied on the local test database)
 - **What:** one new database change with two tables and one function:
   - **Billing status, per company:** which App Monetization plan it's on, when its billing month ends, and whether the owner gave it a plan by hand (a pilot).

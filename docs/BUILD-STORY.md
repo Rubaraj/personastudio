@@ -361,6 +361,8 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - We kept our own prices and bill per user: once a month the app reports each company's employee count, and the admin is billed for that many users.
 - Lesson: a pricing tool's suggestion is a second opinion, not the answer. Check it actually models how you charge before you take its number.
 
+**Wiring in payments without getting in the way (Dec 29).** The rule for the billing code was simple: it must never slow down signing up or joining a team, and a payment page coming back must never be trusted on its own word. So the app quietly puts every new company on the free plan after the page has loaded, asks AWS which plan a company *really* has before switching it, and runs a nightly catch-up for anything missed. One surprise: a single line in AWS's helper made the build bundle the entire project (docs, tests, even a local config file) into the server code. It took one comment to fix, but only because the build output was checked rather than assumed.
+
 ## Tips for other builders (collected as we go)
 
 1. **Check what your AWS account can actually use, before you design.**
