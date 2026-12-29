@@ -1,0 +1,81 @@
+name: Live check
+
+# A short, read-only visit to a deployed site, as light as one visitor:
+# about 14 page loads, one browser, one page at a time, behind the tripwire in
+# e2e/support/fixtures.ts (only page loads and the demo sign-in go through, so nothing is
+# saved, no AI is called and the demo's daily budget is untouched).
+# No secrets and no AWS credentials: it only opens public URLs, like a visitor.
+#
+#  - preview:    after each push to dev (once the new deployment is live), and nightly
+#  - production: nightly, and by hand ("Run workflow") after a release
+# Nightly runs at 13:30 UTC, after the 11:00 UTC demo repair.
+
+on:
+  push:
+    branches: [dev]
+  schedule:
+    - cron: "30 13 * * *"
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Which site to check
+        type: choice
+        options: [preview, production]
+        default: preview
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: live (${{ matrix.site }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25 # up to 15 waiting for preview's new deployment, then at most 8 testing
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # never two sites at once
+      matrix:
+        site: ${{ fromJSON(github.event_name == 'schedule' && '["preview","production"]' || github.event_name == 'push' && '["preview"]' || format('["{0}"]', inputs.site)) }}
+    concurrency:
+      group: live-check-${{ matrix.site }}
+      cancel-in-progress: false # a new run waits; runs never overlap or pile up
+    env:
+      LIVE_URL: ${{ matrix.site == 'production' && 'https://personastudio.amplify.app' || 'https://preview-7jbj--personastudio.amplify.app' }}
+    steps:
+      - name: Wait for the new preview deployment (after a push to dev)
+        if: github.event_name == 'push'
+        timeout-minutes: 16
+        run: |
+          # Amplify starts building preview when dev changes. /api/health says which deployment
+          # is serving; wait until it changes, checking every 30 seconds, for up to 15 minutes.
+          deployment() { curl -fsS --max-time 10 "$LIVE_URL/api/health" | jq -r '.deployment // empty' 2>/dev/null || true; }
+          before="$(deployment)"
+          echo "Serving before: ${before:-none}"
+          for i in $(seq 1 30); do
+            sleep 30
+            now="$(deployment)"
+            if [ -n "$now" ] && [ "$now" != "$before" ]; then echo "New deployment live: $now"; exit 0; fi
+          done
+          echo "Preview didn't switch to a new deployment within 15 minutes, so the new version wasn't tested."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install the test browser (Chromium)
+        run: npx playwright install --with-deps chromium
+      - name: Live check of ${{ matrix.site }}
+        timeout-minutes: 5
+        run: npm run test:live
+      - name: Keep the screenshots and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-check-${{ matrix.site }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
