@@ -349,6 +349,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - **"Should we upgrade to Pro for judging?"** No, because the rules require the free plan. The console shows we've been on it all along: 55% of the month's CPU used, almost all of it by our own builds, not visitors. So the January plan is fewer, larger merges, not a bigger plan.
 - **"9 of 9 compliance verdicts"** was also from an older, looser test. The stricter version, which checks each rule and not just the final result, gave 8 of 9, twice. It never gave a wrong verdict: when the AI wobbled, the app either tried again or sent the call to a person. The number went down, and the claim got more honest.
 
+**Writing the business case like a buyer would read it (Dec 29).**
+- The category is Commercial Potential, so the README now answers a buyer's questions: who has the problem, what they'd pay for, who else sells it, and what we can't do yet.
+- The competitor table cites each vendor's own pricing page, re-read the same day. One of them, Exec, publishes two different prices in two places, and the table says so rather than picking the convenient one.
+- The hardest line to write was "No company has paid for PersonaStudio." It's true, and a judge would find out anyway.
+
 ## Tips for other builders (collected as we go)
 
 1. **Check what your AWS account can actually use, before you design.**

@@ -64,11 +64,69 @@ No account needed. Everyone shares the demo company, so please use made-up detai
 
 **In a hurry?** Click **Try as Employee** and practice the ready-made refund call with Emily Carter, which has compliance rules too.
 
-## Who it's for
+## Commercial potential
 
-Insurance and banking support teams are where we start, because a wrong sentence there can cost real money. The same tool works for any conversation worth rehearsing, such as sales calls or IT support, and the ready-made demo personas show some of those.
+### Who has this problem
+
+Insurance and banking support teams are where we start, because a wrong sentence there can cost real money. A promise that a claim will be paid, or a question asking for a PIN, can turn into a complaint, a refund or a regulator's letter. These teams already have scripts and rules. What they lack is a safe place to practise the hard calls before a real customer is on the line, and proof that each person did.
+
+The same tool works for any conversation worth rehearsing, such as sales calls or IT support, and the ready-made demo personas show some of those.
 
 The rules are practice feedback, not a legal compliance check. AI-suggested rules should be checked by your own compliance team, and the app says so where they appear.
+
+### What's bought
+
+- **Who buys:** a support team lead or training manager.
+- **What they pay for:** a monthly price per employee (see [Pricing](#pricing)).
+- **What they get:**
+  - personas drafted from one sentence, with the caller's hidden mood, facts and curveball;
+  - must-say and must-not-say rules, checked on every scorecard;
+  - a scorecard that quotes the employee's own words for every score;
+  - a team report with CSV downloads;
+  - an override with a written reason when the AI gets a verdict wrong.
+- **Self-serve:** a team can sign up and start the same day, with no sales call and no minimum contract.
+
+### Competitors
+
+AI roleplay training is a real, funded category. Gartner published its first market overview of sales AI role-play tools in August 2026, as reported by the vendors it names. Most money and products go to sales teams and large companies, and most leaders don't publish team prices.
+
+| Product | Who it's for | Team price (public) | Rules checked on each call |
+|---|---|---|---|
+| [Exec](https://www.exec.com/pricing) | Sales and customer teams, self-serve | Free tier. $20 or $39 a seat a month on its pricing page; [its docs](https://docs.exec.com/platform/plans) list different plan prices | Not described publicly |
+| [Kendo](https://kendo.ai/pricing) | Sales, including insurance | $55 or $100 a seat a month; free trial | Not described publicly (custom scorecards) |
+| [Yoodli](https://yoodli.ai/pricing) | Sales enablement, manager coaching | Individual $8 or $20 a month; team plans "talk to sales" | Not described publicly |
+| [Hyperbound](https://www.hyperbound.ai/pricing) | B2B sales | Free tier with prebuilt roleplays; paid plans "book a demo" | Not described publicly (custom scorecards) |
+| [Second Nature](https://www.secondnature.ai/) | Sales and service, large companies | Demo only, no public price | Not on its public home page (scores against "your methodology") |
+| [Quantified](https://www.quantified.ai/post/new-compliance-scoring-sets-a-gold-standard-for-regulated-industries) | Pharma and other regulated industries | No public price | **Yes:** required and banned wording fails the session |
+| [Zenarate](https://www.zenarate.com/insights/how-to-evaluate-ai-agents-for-regulated-contact-centers-a-buyers-guide) | Regulated contact centres (banking, insurance) | No public price | Its buyer's guide says approved wording should match "word for word" |
+| **PersonaStudio** | Insurance and banking support teams first | Free Starter; $9 or $19 an employee a month | **Yes:** each rule gets Pass, Fail or Needs review, with the quote that proves it |
+
+The pricing pages were checked on Dec 29, 2026; the rest comes from our market research on Dec 13 and 16, 2026. "Not described publicly" means we found no public description, not that the product can't do it. These are the vendors' own pages, not independent reviews.
+
+**Where we fit:** the closest product is Exec, which also drafts a persona and rubric from a description. Our difference is narrow and honest:
+- every score quotes the employee's words, so a manager can check *why*;
+- must-say and must-not-say rules get their own Pass or Fail;
+- the price is self-serve and per employee, aimed at the support teams the enterprise tools price out.
+
+None of this is a moat: a funded rival could copy it. The bet is focus on regulated support teams, at a price they can pay without a procurement process.
+
+### Pricing (not validated)
+
+The plans and prices in [Pricing](#pricing) are our own estimate. We set them from measured running costs and the public prices above, not from customer interviews. No company has paid for PersonaStudio, and the price that support teams would really pay is still untested.
+
+### Limits, honestly
+
+- **No customers yet.** It's a hackathon build in early access, and no payment is taken.
+- **Practice feedback, not legal compliance.** AI-suggested rules must be checked by the company's own compliance team.
+- **AI judging isn't perfect.** In our compliance test it matched a person's verdict 8 of 9 times in each of two runs. The misses went to "needs review" or a retry, never a wrong Pass or Fail. A person can always overrule it.
+- **Missing features** that larger buyers ask for:
+  - single sign-on;
+  - links to learning systems (LMS);
+  - languages other than English;
+  - security certifications such as SOC 2;
+  - scenarios built from uploaded documents or call recordings.
+- **One AWS setup:** one region for the app (Ohio) and one for voice (Virginia), on Amplify's free plan. If a monthly allowance runs out, the app stops until the next month ([docs/COSTS.md](docs/COSTS.md)).
+- **Small tests.** The quality numbers below come from scripts we wrote ourselves, run on a handful of conversations. They aren't independent studies.
 
 ## Status
 
