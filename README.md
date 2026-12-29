@@ -78,7 +78,7 @@ The rules are practice feedback, not a legal compliance check. AI-suggested rule
 | 1 Accounts and companies | Email and GitHub sign-in, forgot password, companies, invite links, one-click demo company | ✅ Live |
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ Live |
 | 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | ✅ Live |
-| 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | ✅ Live |
+| 4 Live voice | Speak with the persona: Amazon Nova 2.5 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | ✅ Live |
 | 5 Polish | A protected demo repaired every night, measured running costs, pricing page, a team report for admins with CSV downloads, compliance rules checked on every scorecard | In progress |
 
 ## How it works
@@ -98,7 +98,7 @@ The rules are practice feedback, not a legal compliance check. AI-suggested rule
 | Sign-in | Amplify built-in sign-in: email and password, and GitHub (one OAuth app per environment) |
 | Company privacy | Row-level security in Postgres: each company only ever sees its own rows |
 | AI personas, drafting and scoring | Amazon Nova on Amazon Bedrock through the Converse API (Nova Lite for roleplay, Nova 2 Lite for drafting and scoring; Claude as a fallback). The model comes from Amplify's Bedrock integration, so changing it needs no code change |
-| Live voice | Amazon Nova 2 Sonic (speech to speech), through a serverless voice relay on Amazon Bedrock AgentCore Runtime |
+| Live voice | Amazon Nova 2.5 Sonic (speech to speech), through a serverless voice relay on Amazon Bedrock AgentCore Runtime |
 | Access to AWS services | One least-privilege IAM role per environment; no API keys in the code |
 | Secrets | Amplify secrets (`aws amplifygen3 var set --secret`), never in the repo |
 | Monitoring | Amplify access logs and firewall logs in CloudWatch |
