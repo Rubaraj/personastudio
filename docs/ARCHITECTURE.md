@@ -254,7 +254,7 @@ Model prices are from the AWS price list for Ohio (us-east-2), per million token
 
 | Item | Basis | Estimate | Paid from |
 |---|---|---:|---|
-| Amplify hosting + backend | Free Basic plan | $0 | Free plan (limits unverified) |
+| Amplify hosting + backend | Free Basic plan | $0 | Free plan; usage checked Dec 29, 2026 ([COSTS.md](COSTS.md)) |
 | Text roleplay, Nova Lite | ~20 turns (~30k tokens in, ~4k out) | ~$0.003 | AWS credits |
 | Scorecard, Nova 2 Lite | ~10k tokens in, ~2k out | ~$0.009 | AWS credits |
 | Persona draft, Nova 2 Lite | Once per persona | ~$0.006 | AWS credits |
@@ -284,4 +284,4 @@ A text session with its scorecard comes to about **$0.01**. A voice session with
 | Low | Nova Lite sometimes refuses a jailbreak in stiff words ("I can't share confidential information") | It never showed the instructions in testing, and the guard replaces replies that clearly break character. Re-run `scripts/persona-leak-test.mjs` after any prompt change. |
 | Low | Amazon Nova may not be good enough at roleplay or scoring | Tested in Phase 3: scoring passed the consistency test and roleplay passed the leak test (see the README). If Nova falls short, switch that step to Claude Haiku 4.5 / Sonnet 4.6: the model is a setting, and the roles already allow both. Claude needs Anthropic's one-time use-case form in Bedrock first. |
 | Resolved | Nova 2 Sonic's speech-token rate is not published | Measured on Dec 14, 2026: a 297-second call used 3,349 speech tokens in and 3,554 out, $0.057 of Nova 2.5 Sonic ([COSTS.md](COSTS.md)). |
-| Medium | The free plan pauses a resource that uses up its monthly allowance (100 database BCU-hours, 5 vCPU-hours including builds) | Database use is about 2 BCU-hours a day while building; build CPU must be checked in the console. Option: the Pro plan ($20 a month, overages off) for January and judging. See [COSTS.md](COSTS.md). |
+| Medium | The app runs on the free Basic plan (the hackathon requires it), which stops the app when a monthly allowance runs out (5 vCPU-hours including builds, 200 database BCU-hours) | On Dec 29, 2026 the December cycle had used 55% of the CPU (mostly builds) and 13% of the database. January's estimate is about a third of the CPU. Ship in fewer, larger PRs and check the console's Usage page weekly. We don't use Pro. See [COSTS.md](COSTS.md). |
