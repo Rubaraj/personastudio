@@ -47,7 +47,7 @@ export function maxCallLegs(capSeconds: number) {
   return Math.ceil(capSeconds / 600) + 2; // a relay hands over at most every 10 minutes
 }
 /**
- * How long the employee must pause before the persona replies (Nova 2 Sonic's turn detection:
+ * How long the employee must pause before the persona replies (Nova Sonic's turn detection:
  * HIGH 1.5 s, MEDIUM 1.75 s, LOW 2 s). An easy persona waits patiently; a hard one jumps in.
  */
 export const TURN_TAKING = { easy: "LOW", medium: "MEDIUM", hard: "HIGH" } as const;
