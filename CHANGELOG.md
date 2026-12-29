@@ -8,6 +8,18 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: A Commercial Potential section in the README, and four new skill proof rows
+- **What:** the README's short "Who it's for" became a **Commercial potential** section, in the shape our category asks for:
+  - **who has the problem** (insurance and banking support teams first);
+  - **what's bought** (a per-employee plan, self-serve, with no sales call);
+  - **a competitor table with sources:** Exec, Kendo, Yoodli, Hyperbound, Second Nature, Quantified and Zenarate, with public team prices and whether each describes rule checks;
+  - **pricing marked "not validated"**;
+  - **an honest list of limits:** no customers yet, not legal compliance, the 8-of-9 compliance result, missing SSO, LMS, languages and SOC 2, and the free plan's allowances.
+- **Checked:** the competitors' pricing pages were re-read on Dec 29. Exec's pricing page and docs give different prices, and the table says so. The rest comes from our Dec 13 and 16 market research, and the table says that too.
+- **Skill proof file:** four new rows in `docs/agent-toolkit-proof.md`: plans and usage, browser tests on GitHub, the live check after deploys, and staying on the free plan.
+- **Why:** "Commercial Potential" judges look for a buyer, a price, the competition and honest limits. We had the parts but not the write-up.
+- **Where:** `README.md`, `docs/agent-toolkit-proof.md`.
+
 ### 2026-12-29: The voice leak test gets the stricter check, and four doc fixes
 - **The voice leak test:** it used to judge persona replies only with the relay's own leak guard, so it couldn't catch a leak the guard missed. It now also uses the text test's stricter check (10 copied words, or a plain "I'm an AI" or "I was told to"). That check moved into a shared file, `scripts/leak-exposure.mjs`, used by both tests.
   - An offline check confirmed it fails when it should: a copied line, "I am an AI" and "I was told to" are caught, and an ordinary line isn't.
