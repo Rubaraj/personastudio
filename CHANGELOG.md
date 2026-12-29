@@ -8,6 +8,34 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: The compliance test, re-run with its stricter checks
+- **What:** `scripts/compliance-consistency.mjs` has checked each rule's own verdict since Dec 18, not only the overall Pass or Fail, but that version had never been run. It ran twice today on the local stack (a few cents of Nova 2 Lite).
+- **Result:** **8 of 9 matched in each run, and no run gave a wrong Pass or Fail.**
+  - The "follows both rules" and "follows them in other words" conversations were right 3 of 3 times in both runs.
+  - The "breaks the rules" conversation was right 2 of 3 times in each run. Run 1's miss was an AI answer missing one rubric score; the app tries again when that happens, but the script counts the raw answer. Run 2's miss was an unclear rule answer, so the app marked both rules "needs review" for a person, its safe fallback.
+- **Why it matters:** the README and the article said "9 of 9". That was true for the Dec 17 version, which only checked the overall result. They now give today's numbers.
+- **Where:** `README.md` (AI quality checks).
+
+### 2026-12-29: Free plan confirmed, AI tests re-run, and the voice model named right
+- **The Amplify plan:** checked in the Amplify console (Amplify plan, then Usage). **PersonaStudio is on the free Basic plan and always has been**, with overages off, so Amplify can't bill. The hackathon requires the free plan, so Pro is not an option. The docs had listed Pro as a possible January upgrade, and that's now removed.
+  - December so far: **55% of the CPU allowance** (9,949 of 18,000 vCPU-seconds), 13% of the database, 11% of storage, and 4% or less of everything else.
+  - About 88% of that CPU was builds (221 deployments, about 40 vCPU-seconds each). The running app used about 1,155.
+  - January estimate: about 6,000 of 18,000, even with 100 judges and 100 deployments. To stay safe: fewer, larger PRs in January, and a weekly look at the Usage page.
+  - The allowances grew since Dec 14: 200 database BCU-hours (was 100) and 2 GB of storage (was 1).
+- **The AI tests, re-run on the local stack:**
+  - **Text attacks** with the stricter check (added Dec 18, never run until now): **0 of 32** leaked, in two runs, with 0 false alarms on 20 ordinary messages.
+  - **Voice attacks:** 0 of 24 leaked, and 0 of 9 ordinary lines blocked.
+  - **Dropped calls:** 3 of 3 checks pass.
+  - **A 7-minute call** with fast stream renewals: 7 of 7 checks pass (5 renewals, 2 handovers, all 38 lines saved in order).
+  - Cost: under $0.01 for text and about $0.25 for voice.
+- **The voice model's name:** the code has used Amazon Nova 2.5 Sonic since Phase 4, but the README and architecture still said "Nova 2 Sonic". They now say 2.5. Dated history rows keep the old name.
+- **Where:** `README.md` (AI quality checks, model name), `docs/COSTS.md` (the free plan section), `docs/ARCHITECTURE.md`, `docs/architecture.html`, and a comment in `src/lib/voice.ts`.
+
+### 2026-12-29: The live check is on production, and its first runs passed
+- **What:** the release PR (#110) took the live check (#109) to production. `/api/health` answers there, and the "Live check" workflow now runs nightly at 13:30 UTC for preview and production, with a "Run workflow" button on GitHub's Actions tab.
+- **First automatic run on preview** (straight after #109 merged into dev): it waited until preview switched to the new version, then passed 5 of 5 in 15 seconds with 10 page loads.
+- **First run on production** (started by hand right after the release, at the owner's request): 5 of 5 passed in 16 seconds with 10 page loads. The tripwire blocked nothing, so nothing was saved, no AI was called, and the demo's daily budget was untouched.
+
 ### 2026-12-23: A live check of preview and production, as light as one visitor
 - **What:**
   - **A new GitHub workflow, "Live check"**, opens the real site:

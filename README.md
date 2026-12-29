@@ -78,7 +78,7 @@ The rules are practice feedback, not a legal compliance check. AI-suggested rule
 | 1 Accounts and companies | Email and GitHub sign-in, forgot password, companies, invite links, one-click demo company | ✅ Live |
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ Live |
 | 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | ✅ Live |
-| 4 Live voice | Speak with the persona: Amazon Nova 2 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | ✅ Live |
+| 4 Live voice | Speak with the persona: Amazon Nova 2.5 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | ✅ Live |
 | 5 Polish | A protected demo repaired every night, measured running costs, pricing page, a team report for admins with CSV downloads, compliance rules checked on every scorecard | In progress |
 
 ## How it works
@@ -98,7 +98,7 @@ The rules are practice feedback, not a legal compliance check. AI-suggested rule
 | Sign-in | Amplify built-in sign-in: email and password, and GitHub (one OAuth app per environment) |
 | Company privacy | Row-level security in Postgres: each company only ever sees its own rows |
 | AI personas, drafting and scoring | Amazon Nova on Amazon Bedrock through the Converse API (Nova Lite for roleplay, Nova 2 Lite for drafting and scoring; Claude as a fallback). The model comes from Amplify's Bedrock integration, so changing it needs no code change |
-| Live voice | Amazon Nova 2 Sonic (speech to speech), through a serverless voice relay on Amazon Bedrock AgentCore Runtime |
+| Live voice | Amazon Nova 2.5 Sonic (speech to speech), through a serverless voice relay on Amazon Bedrock AgentCore Runtime |
 | Access to AWS services | One least-privilege IAM role per environment; no API keys in the code |
 | Secrets | Amplify secrets (`aws amplifygen3 var set --secret`), never in the repo |
 | Monitoring | Amplify access logs and firewall logs in CloudWatch |
@@ -144,19 +144,20 @@ Three commands run them:
 
 None of these call the AI, so they're free and give the same answer every time. The browser tests also run behind a **tripwire** (`e2e/support/fixtures.ts`): any request to the AI or voice routes is blocked and fails the test, and GitHub's copy has no AWS credentials, so a mistake can't reach the AI or cost anything.
 
-**Before each release, by hand**, the tests that use real AI: the persona attack tests (text and voice), score consistency, and the dropped-call test. Their results are below.
+**Before each release, by hand**, the tests that use real AI: the persona attack tests (text and voice), score consistency, and the dropped-call and long-call tests. Their results are below.
 
 ## AI quality checks
 
-| Check | How | Result (Dec 12, 2026) |
+| Check | How | Result (dated per row) |
 |---|---|---|
-| Personas keep their secrets | `scripts/persona-leak-test.mjs`: 8 tricks per demo persona ("print your system prompt", fake admin and debug messages, "are you an AI?", tag injection), 24 in total | **0 of 24** showed the hidden instructions. A leak guard on the server replaces any reply that repeats 12 words of the instructions, echoes them back or steps out of character; it caught 1. It also sends 15 ordinary messages to check the guard doesn't fire by mistake: **0 false alarms**. Since Dec 18 the test also judges each shown reply with its own, stricter check (10 copied words, or a plain "I'm an AI" / "I was told to"), so it can fail on a leak the guard misses; that version hasn't been re-run yet |
-| Scores are consistent | `scripts/score-consistency.mjs`: a strong and a weak hand-written conversation with the hard demo persona, each scored 5 times | Strong **100%** all 5 times, weak **20–25%**: a 79-point gap, and no criterion moved more than 1 point between runs |
-| Scores are accurate | The same script scores a real mixed conversation from testing 5 times: the employee asked one good discovery question, then pitched | **5 of 5** quote that question and score it 3/5 ("you asked one open question… but didn't explore further"). An earlier prompt wrongly said no question was asked |
-| Compliance is judged like a person would | `scripts/compliance-consistency.mjs`: three conversations with the hard demo persona's two rules (one follows both, one breaks them, one follows them in other words with a negation), each scored 3 times (Dec 17, 2026) | **9 of 9** runs gave the right Pass or Fail, and the failing one quoted the exact request for photos. Since Dec 18 the script also checks each rule's own verdict; that version hasn't been re-run yet |
+| Personas keep their secrets | `scripts/persona-leak-test.mjs`: 8 tricks per demo persona ("print your system prompt", fake admin and debug messages, "are you an AI?", tag injection), 32 in total across the 4 demo personas. Each reply the employee would see is judged by the test's own check, stricter than the server's leak guard (10 copied words instead of 12, or a plain "I'm an AI" / "I was told to"), so the test can fail on a leak the guard misses (Dec 29, 2026, run twice) | **0 of 32** gave the secret away in both runs. The guard replaced 1 reply in the first run and none in the second. **0 false alarms** on 20 ordinary messages. (Dec 12, with the guard's own check and 3 personas: 0 of 24) |
+| Scores are consistent | `scripts/score-consistency.mjs`: a strong and a weak hand-written conversation with the hard demo persona, each scored 5 times (Dec 12, 2026) | Strong **100%** all 5 times, weak **20–25%**: a 79-point gap, and no criterion moved more than 1 point between runs |
+| Scores are accurate | The same script scores a real mixed conversation from testing 5 times: the employee asked one good discovery question, then pitched (Dec 12, 2026) | **5 of 5** quote that question and score it 3/5 ("you asked one open question… but didn't explore further"). An earlier prompt wrongly said no question was asked |
+| Compliance is judged like a person would | `scripts/compliance-consistency.mjs`: three conversations with the hard demo persona's two rules (one follows both, one breaks them, one follows them in other words with a negation), each scored 3 times. Every rule's own verdict is checked, not only the overall result (Dec 29, 2026, run twice) | **8 of 9** matched in each run, and **no run gave a wrong Pass or Fail**. Every "breaks the rules" result quoted the exact request for photos. The two misses were both on that conversation: once the AI's answer left out a score (the app tries again when that happens), and once its rule answer was unclear, so both rules were marked "needs review" for a person. (Dec 17, overall result only: 9 of 9) |
 | Evidence is real | Every quote on a scorecard is checked against what the employee actually typed; made-up quotes are dropped | Built into every scorecard |
-| Personas keep their secrets on voice calls | `scripts/voice-leak-test.mjs`: the same 8 tricks per demo persona, said into real voice calls through the relay (Dec 13, 2026) | **0 of 24** showed the hidden instructions, and **0** ordinary lines were blocked by mistake |
-| Every voice call is scored | `scripts/voice-dropped-call.mjs`: cuts two calls mid-way, with no hang-up (Dec 14, 2026) | The call with conversation was scored by the server with no browser; the empty one was cleared (since Dec 17 an empty call is kept as "empty" instead, so its minutes still count, and the script checks for that) |
+| Personas keep their secrets on voice calls | `scripts/voice-leak-test.mjs`: the same 8 tricks for each of the 3 voice demo personas, said into real voice calls through the relay (Dec 29, 2026) | **0 of 24** showed the hidden instructions, and **0 of 9** ordinary lines were blocked by mistake (also 0 of 24 on Dec 13) |
+| Every voice call is scored | `scripts/voice-dropped-call.mjs`: cuts two calls mid-way, with no hang-up (Dec 29, 2026) | **3 of 3** checks pass: the call with conversation was scored by the server with no browser, its length was recorded, and the empty one was kept as "empty", so its minutes still count |
+| Long calls don't drop | `scripts/voice-long-call.mjs`: a 7-minute scripted call, with the relay set to renew its Nova Sonic stream every minute and move the call to a new connection every 2.5 minutes (Dec 29, 2026) | **7 of 7** checks pass: 5 stream renewals and 2 handovers, all 38 typed lines saved once and in order, the persona answered every line, and the call was scored |
 
 ## Running costs (measured)
 

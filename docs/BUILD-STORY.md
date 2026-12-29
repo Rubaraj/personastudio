@@ -41,7 +41,7 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - **The first constraint shaped the design:** Amplify can't hold a WebSocket, but live voice needs one.
   - *Aha:* don't route the audio through our server at all. The server hands the browser a short-lived signed link, and the browser streams the microphone **directly to Amazon Transcribe**. No voice server and no idle cost.
 - **Then reality hit: the new AWS account.** Three surprises, one after another:
-  1. **On the Free plan, Transcribe and Polly were blocked outright.** Upgrading to the Paid plan fixed it. There's no monthly fee, the sign-up credit carried over (and went *up* to about $120), and only usage beyond the credit is billed.
+  1. **On the AWS account's Free plan, Transcribe and Polly were blocked outright.** Upgrading the *account* to the Paid plan fixed it. (That's the AWS account's plan. Amplify itself stayed on its free Basic plan, as the rules require.) There's no monthly fee, the sign-up credit carried over (and went *up* to about $120), and only usage beyond the credit is billed.
   2. **The account turned out to be an AWS "Project"** (AWS's newer beginner-friendly setup), **locked to one region, Ohio.** Polly's natural-sounding voices only exist in N. Virginia, so they're blocked.
      - Unlocking it means "activating advanced features", which can't be undone and removes the spend limit.
      - *Decision:* ship with Ohio's standard voices for now, and keep the voice region, engine and name as **settings**, so switching to natural voices later is a config change, not a rebuild.
@@ -341,6 +341,13 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - Then a live check: the same tests, read-only, against the real preview after each deploy and against production every night. It's about 10 page loads in 30 seconds, about what one visitor costs, and it can't save anything or call the AI. A small `/api/health` address tells it when Amplify has finished switching preview to the new version, so it tests what was just shipped and not the version before.
 
 ---
+
+**Checking our own claims before the judges do (Dec 29).**
+- A review of the draft article found three claims that were true once but had gone stale.
+- **"0 of 24 leaks"** came from the older, gentler version of the attack test. We re-ran the stricter one: 0 of 32 in text, twice, and 0 of 24 by voice, for about 25 cents.
+- **The voice model's name:** the docs said Nova 2 Sonic, but the code had used Nova 2.5 Sonic for weeks. It's a small thing, but a judge who reads the code would notice.
+- **"Should we upgrade to Pro for judging?"** No, because the rules require the free plan. The console shows we've been on it all along: 55% of the month's CPU used, almost all of it by our own builds, not visitors. So the January plan is fewer, larger merges, not a bigger plan.
+- **"9 of 9 compliance verdicts"** was also from an older, looser test. The stricter version, which checks each rule and not just the final result, gave 8 of 9, twice. It never gave a wrong verdict: when the AI wobbled, the app either tried again or sent the call to a person. The number went down, and the claim got more honest.
 
 ## Tips for other builders (collected as we go)
 

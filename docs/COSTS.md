@@ -63,6 +63,8 @@ Say an employee does 4 text practices and 4 five-minute voice practices a month:
 
 About $0.25 to $0.40 per active employee a month, almost all of it voice. A text-only plan costs about a cent per employee.
 
+PersonaStudio itself runs on Amplify's free Basic plan (see below). The $20 Pro line in the 1,000-person row is a forecast for a business that size after launch, not the plan used today.
+
 ## Prices built on these costs
 
 | Plan | Price | Voice minutes per employee a month | Cost to serve at full use | Margin |
@@ -73,22 +75,34 @@ About $0.25 to $0.40 per active employee a month, almost all of it voice. A text
 
 The plans are shown on `/pricing` and stored in the `pricing_plans` table, so they change without a deploy (`scripts/pricing.mjs`).
 
-## The real limit on the free plan: allowances, not money
+## The free plan: what we use of it
 
-Amplify's Basic plan never bills. But when a monthly allowance is used up, **that part of the app pauses until the next month**: the database stops serving, or the site stops serving. During judging, that would take the demo down.
+**PersonaStudio runs on Amplify's free Basic plan, and always has.** The hackathon requires it, so we don't use Pro. Overage charges are off, so Amplify can't bill anything.
 
-| Allowance (Basic, a month) | Used Dec 11–14 | Notes |
-|---|---|---|
-| Database: 100 BCU-hours per backend | 8.95 | About 2.2 a day while building. The database sleeps after 5 minutes without traffic, so quiet days cost little |
-| Database storage: 1 GB | 20 MB | Fine |
-| Server and build CPU: 5 vCPU-hours | Server code 0.09. Builds: 106 deployments, 71 minutes in total | **The build share isn't shown by the CLI.** Check it in the Amplify console's usage view |
-| Memory: 400 GB-hours; 1 million requests; 100 GB transfer | Small | Fine |
+The plan never bills, but when a monthly allowance is used up, **the app stops until the next cycle**. During judging, that would take the demo down. So the job is to stay inside the allowances.
+
+Read from the Amplify console (Amplify plan → Usage) on Dec 29, 2026, for the whole December cycle so far:
+
+| Allowance (Basic, a month) | Used | Share | Notes |
+|---|---|---:|---|
+| Active CPU: 5 vCPU-hours (18,000 vCPU-seconds), server code and builds | 9,949 vCPU-seconds | 55% | **The one to watch.** About 8,800 of it was builds (221 deployments, about 40 each); the running app used about 1,155 (`ComputeCpuTime`: 406 production, 749 preview) |
+| Database: 200 BCU-hours | 25.5 | 13% | The database sleeps after 5 minutes without traffic, so quiet days cost little |
+| Database storage: 2 GB | 0.2 GB | 11% | |
+| Memory: 400 GB-hours (1,440,000 GB-seconds) | 55,415 GB-seconds | 4% | |
+| Data transfer: 100 GB | 0.2 GB | 0% | |
+| Requests: 1 million | 10,005 | 1% | |
+
+**January, the judging month, fits with room to spare:**
+- The running app uses about 33 vCPU-seconds a day now (Dec 22–28), so about 1,000 a month, nightly checks included.
+- The live check's walk through both demo roles (10 pages) was about 210 requests and 7 seconds of CPU. A judge's visit is similar, so even 100 judges add only about 700.
+- Each merge to `dev` or `main` builds once, at about 40 vCPU-seconds. 100 deployments would be about 4,000.
+- That's about 6,000 of 18,000. The risk is a burst of merges, so in January ship in fewer, larger PRs and check the console's Usage page weekly.
 
 Two things help:
 - **The nightly demo repair keeps the database awake.** Amplify pauses a backend with no use for 7 days, and the repair counts as use every night.
 - **Old PR database copies are now deleted automatically.** Idle copies used up the database allowance too.
 
-**Option for January (your decision): the Pro plan, $20 a month.** It raises the allowances to 300 BCU-hours, 100 vCPU-hours and 1 TB of transfer. Overage charges stay off unless turned on, so the cost is capped at $20 a month. It would cover the last build weeks and the judging period without any risk of a pause.
+Allowances changed during the build: on Dec 14 the Basic plan showed 100 BCU-hours and 1 GB of storage. It now shows 200 and 2 GB.
 
 ## Check spending yourself
 
