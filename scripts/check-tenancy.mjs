@@ -763,6 +763,44 @@ try {
   await service.from("companies").update({ is_demo: false }).eq("id", companyP);
   expect("The shared demo can't ask for a plan", Boolean(demoAsk.error));
 
+  // --- Billing (App Monetization): the server's tables and function only.
+  // Company P is on Starter with an open request for Business (above).
+  const seesBilling = async (who) => {
+    const accounts = await who.client.from("billing_accounts").select("company_id");
+    const seats = await who.client.from("billing_seat_reports").select("company_id");
+    return Boolean(accounts.data?.length) || Boolean(seats.data?.length);
+  };
+  await service.from("billing_accounts").insert({ company_id: companyP, am_plan: "Starter" });
+  await service.from("billing_seat_reports").insert({ company_id: companyP, user_id: p.id, period_key: "check" });
+  expect("Nobody, not even the company's admin, reads billing records",
+    !(await seesBilling(p)) && !(await seesBilling(joined)) && !(await seesBilling(b)));
+  const ownBillingWrite = await p.client.from("billing_accounts").update({ manual: true }).eq("company_id", companyP);
+  const ownSeatWrite = await p.client.from("billing_seat_reports").delete().eq("company_id", companyP);
+  const seatsLeft = (await service.from("billing_seat_reports").select("user_id").eq("company_id", companyP)).data ?? [];
+  const stillAuto = (await service.from("billing_accounts").select("manual").eq("company_id", companyP).single()).data;
+  expect("Nobody writes billing records directly",
+    Boolean(ownBillingWrite.error) && Boolean(ownSeatWrite.error) && seatsLeft.length === 1 && stillAuto?.manual === false);
+  const adminSetsPlan = await p.client.rpc("set_company_plan_from_billing", { p_company: companyP, p_plan: "business" });
+  expect("An admin can't set their own plan through billing", Boolean(adminSetsPlan.error) && (await planOf()) === "starter");
+  const billedTeam = await service.rpc("set_company_plan_from_billing", { p_company: companyP, p_plan: "team" });
+  const requestsAfterBilling = (await service.from("upgrade_requests").select("id").eq("company_id", companyP).is("handled_at", null)).data ?? [];
+  expect("Billing moves the company to the plan it paid for and answers the open request",
+    billedTeam.data === "changed" && (await planOf()) === "team" && requestsAfterBilling.length === 0, billedTeam.error?.message);
+  const billedAgain = await service.rpc("set_company_plan_from_billing", { p_company: companyP, p_plan: "team" });
+  expect("The same plan again changes nothing", billedAgain.data === "unchanged", billedAgain.error?.message);
+  const billedUnknown = await service.rpc("set_company_plan_from_billing", { p_company: companyP, p_plan: "platinum" });
+  expect("Billing can't set an unknown plan", Boolean(billedUnknown.error) && (await planOf()) === "team");
+  await service.from("billing_accounts").update({ manual: true }).eq("company_id", companyP);
+  const billedManual = await service.rpc("set_company_plan_from_billing", { p_company: companyP, p_plan: "starter" });
+  expect("A plan the owner set by hand is left alone", billedManual.data === "manual" && (await planOf()) === "team", billedManual.error?.message);
+  await service.from("companies").update({ is_demo: true }).eq("id", companyP);
+  const billedDemo = await service.rpc("set_company_plan_from_billing", { p_company: companyP, p_plan: "starter" });
+  await service.from("companies").update({ is_demo: false }).eq("id", companyP);
+  expect("Billing never changes the shared demo", Boolean(billedDemo.error));
+  await service.from("billing_seat_reports").delete().eq("company_id", companyP);
+  await service.from("billing_accounts").delete().eq("company_id", companyP);
+  await service.from("companies").update({ plan_id: "starter" }).eq("id", companyP);
+
   // --- Deleting your account. Runs last: it removes people and companies.
   // Now: company A has admin A and employee D; company B has admin B; C has no company.
   const anonDelete = await anon.rpc("delete_my_account_data", { p_company_too: false });

@@ -8,6 +8,14 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: App Monetization Phase 2: the database side (written, not applied yet)
+- **What:** one new database change with two tables and one function:
+  - **Billing status, per company:** which App Monetization plan it's on, when its billing month ends, and whether the owner gave it a plan by hand (a pilot).
+  - **Who's been counted:** one line per person per billing month, so nobody is billed twice for the same month.
+  - **A function that sets a company's plan from what it paid for:** only our server can run it. It never touches the shared demo, refuses unknown plans, leaves hand-set plans alone, and closes any open "upgrade request" when the plan changes.
+- **Why it's locked down:** people in the app can't read or change any of this, not even admins. Only our server can. The company-walls test now checks that too (8 new checks).
+- **Not changed:** the plan limits themselves (people, personas, voice minutes) work exactly as before. Billing only decides which plan a company is on.
+
 ### 2026-12-29: App Monetization Phase 1 — plans created as drafts (sandbox only)
 - **What:** created the PersonaStudio app in AWS App Monetization, one "Users" count and three **draft** plans, then read them back from AWS to check:
   - **Starter:** $0.00 a month, up to 5 users, blocked past that.
