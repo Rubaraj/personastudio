@@ -8,6 +8,14 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: The compliance test, re-run with its stricter checks
+- **What:** `scripts/compliance-consistency.mjs` has checked each rule's own verdict since Dec 18, not only the overall Pass or Fail, but that version had never been run. It ran twice today on the local stack (a few cents of Nova 2 Lite).
+- **Result:** **8 of 9 matched in each run, and no run gave a wrong Pass or Fail.**
+  - The "follows both rules" and "follows them in other words" conversations were right 3 of 3 times in both runs.
+  - The "breaks the rules" conversation was right 2 of 3 times in each run. Run 1's miss was an AI answer missing one rubric score; the app tries again when that happens, but the script counts the raw answer. Run 2's miss was an unclear rule answer, so the app marked both rules "needs review" for a person, its safe fallback.
+- **Why it matters:** the README and the article said "9 of 9". That was true for the Dec 17 version, which only checked the overall result. They now give today's numbers.
+- **Where:** `README.md` (AI quality checks).
+
 ### 2026-12-29: Free plan confirmed, AI tests re-run, and the voice model named right
 - **The Amplify plan:** checked in the Amplify console (Amplify plan, then Usage). **PersonaStudio is on the free Basic plan and always has been**, with overages off, so Amplify can't bill. The hackathon requires the free plan, so Pro is not an option. The docs had listed Pro as a possible January upgrade, and that's now removed.
   - December so far: **55% of the CPU allowance** (9,949 of 18,000 vCPU-seconds), 13% of the database, 11% of storage, and 4% or less of everything else.
