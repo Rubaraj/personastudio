@@ -33,7 +33,7 @@ export async function demoCast(service) {
 export async function demoPersonas(service, companyId, only) {
   let query = service
     .from("personas")
-    .select("id, persona_name, demo_key")
+    .select("id, persona_name, demo_key, briefing")
     .eq("company_id", companyId)
     .not("demo_key", "is", null)
     .is("archived_at", null)

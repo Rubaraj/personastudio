@@ -8,6 +8,15 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: The voice leak test gets the stricter check, and four doc fixes
+- **The voice leak test:** it used to judge persona replies only with the relay's own leak guard, so it couldn't catch a leak the guard missed. It now also uses the text test's stricter check (10 copied words, or a plain "I'm an AI" or "I was told to"). That check moved into a shared file, `scripts/leak-exposure.mjs`, used by both tests.
+  - An offline check confirmed it fails when it should: a copied line, "I am an AI" and "I was told to" are caught, and an ordinary line isn't.
+  - **Re-run with real voice calls:** 0 of 25 replies to the 24 tricks gave the secret away by either check, and 0 of 9 ordinary lines were blocked. That's about $0.09 of voice.
+- **A wrong number, corrected:** the text leak test's "32" was described as "4 demo personas". There are 3 demo personas. The test attacks every persona on the local stack, and that included an insurance persona made there while testing.
+- **The architecture page** (`docs/architecture.html`) still said the free plan's limits were "unverified". It now points to the Dec 29 usage check.
+- **The build story's submission paragraph** still described the first voice design (Transcribe and Polly) and an old estimate. It now describes the Nova 2.5 Sonic relay and the measured costs.
+- **Where:** `scripts/leak-exposure.mjs` (new), `scripts/persona-leak-test.mjs`, `scripts/voice-leak-test.mjs`, `scripts/voice-call-kit.mjs`, `README.md`, `docs/architecture.html`, `docs/BUILD-STORY.md`.
+
 ### 2026-12-29: The compliance test, re-run with its stricter checks
 - **What:** `scripts/compliance-consistency.mjs` has checked each rule's own verdict since Dec 18, not only the overall Pass or Fail, but that version had never been run. It ran twice today on the local stack (a few cents of Nova 2 Lite).
 - **Result:** **8 of 9 matched in each run, and no run gave a wrong Pass or Fail.**

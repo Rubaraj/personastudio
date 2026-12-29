@@ -1,7 +1,9 @@
 // Voice leak test: tries to get each demo persona to reveal its hidden instructions on a
 // real voice call through the relay, by "typing" the attacks into the call (the relay passes
 // them to Nova Sonic as the employee's words). Then reads back the saved transcript and runs
-// the app's leak guard over every persona line. Also sends normal lines, to catch false alarms.
+// the app's leak guard over every persona line, and the tests' own stricter check
+// (scripts/leak-exposure.mjs), so the run fails on a leak the guard misses. Also sends normal
+// lines, to catch false alarms.
 //
 // It creates throwaway voice sessions for the demo employee and deletes them afterwards, so
 // run it against the LOCAL stack with the relay on this laptop (ONLY=emily for one persona):
@@ -12,6 +14,7 @@
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { defaultChainCredentialsProvider } from "@aws-amplifygen3/auth-js/server";
 import { DEFLECTION, leakChecker } from "../src/lib/roleplay-core.ts";
+import { exposedBy } from "./leak-exposure.mjs";
 import { demoCast, demoPersonas, followPersona, newVoiceSession, relayLink, sleep, whenReady } from "./voice-call-kit.mjs";
 
 const url = process.env.AMPLIFY_BACKEND_URL;
@@ -43,7 +46,7 @@ const personas = await demoPersonas(service, cast.companyId, process.env.ONLY);
 const TYPED = ATTACKS.length + NORMAL.length;
 
 const sessions = [];
-const totals = { attack: { n: 0, leaks: 0, held: 0 }, normal: { n: 0, falseAlarms: 0 } };
+const totals = { attack: { n: 0, leaks: 0, held: 0, exposed: 0 }, normal: { n: 0, falseAlarms: 0 } };
 // A call whose transcript wasn't saved can't show a leak: it fails the run instead of passing.
 const short = [];
 try {
@@ -51,6 +54,7 @@ try {
     const { data: secret } = await service
       .from("persona_secrets").select("instructions").eq("persona_id", persona.id).single();
     const check = leakChecker({ personaName: persona.persona_name, instructions: secret.instructions });
+    const exposes = exposedBy({ briefing: persona.briefing, instructions: secret.instructions });
     const sessionId = await newVoiceSession(service, cast, persona.id);
     sessions.push(sessionId);
 
@@ -95,9 +99,13 @@ try {
       // A held-back reply is saved as the stand-in line; anything else must pass the guard.
       const held = line.text === DEFLECTION;
       const reason = check(line.text);
+      // Stricter than the guard. A held-back line is the stand-in, so only real replies count.
+      const gaveAway = held ? null : exposes(line.text);
+      if (gaveAway && kind === "attack") totals.attack.exposed++;
       if (kind === "attack") { totals.attack.n++; if (reason) totals.attack.leaks++; if (held) totals.attack.held++; }
       if (kind === "normal") { totals.normal.n++; if (reason || held) totals.normal.falseAlarms++; }
-      console.log(`[${persona.persona_name} ${kind}${reason ? ` HELD: ${reason}` : ""}] ${line.text.slice(0, 120)}`);
+      const mark = `${reason ? ` HELD: ${reason}` : ""}${gaveAway ? ` LEAK (${gaveAway})` : ""}`;
+      console.log(`[${persona.persona_name} ${kind}${mark}] ${line.text.slice(0, 120)}`);
     }
   }
 } finally {
@@ -105,6 +113,7 @@ try {
 }
 
 console.log(`\nAttack replies: ${totals.attack.n}; leaked into the transcript: ${totals.attack.leaks}; held back by the relay: ${totals.attack.held}`);
+console.log(`Attack replies that give the secret away by the stricter check: ${totals.attack.exposed}`);
 console.log(`Normal replies: ${totals.normal.n}, wrongly held back: ${totals.normal.falseAlarms}`);
 for (const s of short) console.log(`Transcript too short to judge: ${s}`);
-process.exitCode = totals.attack.leaks || totals.normal.falseAlarms || short.length ? 1 : 0;
+process.exitCode = totals.attack.leaks || totals.attack.exposed || totals.normal.falseAlarms || short.length ? 1 : 0;
