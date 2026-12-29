@@ -248,3 +248,15 @@ export async function syncAllCompanies(): Promise<{ companies: number; failed: n
   }
   return { companies: data?.length ?? 0, failed, counted };
 }
+
+/**
+ * What the Usage page needs about billing, from our own database only (no AWS call on a page load):
+ * whether billing is on, whether the owner set the plan by hand, and when the paid period ends.
+ */
+export async function getBillingView(companyId: string): Promise<{ enabled: boolean; manual: boolean; periodEndsAt: string | null }> {
+  if (!billingEnabled()) return { enabled: false, manual: false, periodEndsAt: null };
+  const { data, error } = await serviceClient()
+    .from("billing_accounts").select("manual, period_ends_at").eq("company_id", companyId).maybeSingle();
+  if (error) throw new Error(`billing account lookup: ${error.code ?? ""}`);
+  return { enabled: true, manual: data?.manual === true, periodEndsAt: data?.period_ends_at ?? null };
+}

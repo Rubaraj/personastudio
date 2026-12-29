@@ -2,31 +2,46 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
+import { BillingActions, type BillingChoice } from "@/components/billing-actions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { UpgradeRequestForm, type PlanChoice } from "@/components/upgrade-request";
+import { getBillingView } from "@/lib/billing";
 import { getCompanyUsage, getMembership, getPlanStatus, requireUser } from "@/lib/data";
+import { noticeFor } from "@/lib/notices";
 import { isFull, limitText, minutesText, resetText, usedMinutes } from "@/lib/plans";
 import { formatPrice, getPricingPlans } from "@/lib/pricing";
 
 export const metadata = { title: "Usage & plan · PersonaStudio" };
 
-export default function UsagePage() {
+export default function UsagePage({ searchParams }: PageProps<"/app/usage">) {
   return (
     <AppShell>
-      <UsageView />
+      <UsageView searchParams={searchParams} />
     </AppShell>
   );
 }
 
 const ofText = (used: number, cap: number) => `${used.toLocaleString("en-US")} of ${cap.toLocaleString("en-US")}`;
 
-async function UsageView() {
+async function UsageView({ searchParams }: { searchParams: PageProps<"/app/usage">["searchParams"] }) {
   const user = await requireUser();
-  const membership = await getMembership(user);
+  const [membership, params] = await Promise.all([getMembership(user), searchParams]);
   if (!membership) redirect("/app");
   if (membership.role !== "admin") redirect("/app/account");
+  const notice = noticeFor(params.notice);
 
-  const [plan, usage, plans] = await Promise.all([getPlanStatus(user), getCompanyUsage(user), getPricingPlans()]);
+  const [plan, usage, plans, billing] = await Promise.all([
+    getPlanStatus(user),
+    getCompanyUsage(user),
+    getPricingPlans(),
+    membership.isDemo ? null : getBillingView(membership.companyId),
+  ]);
+  // Paid plans through AWS App Monetization when this environment takes payments; otherwise (and for
+  // a plan the owner set by hand) the request form, as before.
+  const selfServe = Boolean(billing?.enabled && !billing.manual);
+  const billingChoices: BillingChoice[] = (plans ?? [])
+    .filter((p) => p.id !== plan?.planId && (p.id === "team" || p.id === "business") && p.priceCents)
+    .map((p) => ({ id: p.id, name: p.name, price: `${formatPrice(p)} ${p.priceUnit}` }));
   const allowance = plan?.voiceMinutes ?? null;
   const resets = resetText(new Date());
   const choices: PlanChoice[] = (plans ?? [])
@@ -38,6 +53,11 @@ async function UsageView() {
 
   return (
     <div className="grid gap-6">
+      {notice ? (
+        <p role="status" className="rounded-lg border bg-muted px-4 py-3 text-sm">
+          {notice}
+        </p>
+      ) : null}
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Usage &amp; plan</h1>
         <p className="mt-1 text-muted-foreground">{membership.companyName}</p>
@@ -72,14 +92,22 @@ async function UsageView() {
                 <dd className="text-xl font-semibold">{allowance === null ? "No monthly limit" : `${allowance} a month`}</dd>
               </div>
             </dl>
-            {usage?.request ? (
+            {selfServe ? (
+              <BillingActions
+                currentPlanId={plan.planId}
+                choices={billingChoices}
+                people={plan.people}
+                periodEndsAt={billing?.periodEndsAt ?? null}
+              />
+            ) : null}
+            {!selfServe && usage?.request ? (
               <p className="rounded-md border bg-muted/40 p-3 text-sm">
                 You asked for <strong>{usage.request.planName}</strong> on{" "}
                 {new Date(usage.request.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" })}. Your plan
                 changes here as soon as it&apos;s switched. No payment is taken during early access.
               </p>
             ) : null}
-            <UpgradeRequestForm choices={choices} requested={usage?.request?.planId ?? null} />
+            {selfServe ? null : <UpgradeRequestForm choices={choices} requested={usage?.request?.planId ?? null} />}
             <p className="text-xs text-muted-foreground">
               <Link href="/pricing" className="underline underline-offset-4">Compare plans</Link>
               {allowance === null ? "" : ` · Voice minutes start again on ${resets}.`}

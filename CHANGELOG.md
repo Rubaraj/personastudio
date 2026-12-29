@@ -8,6 +8,14 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: App Monetization Phase 4: billing buttons on the Usage page
+- **What admins see when billing is on:**
+  - **On Starter:** "Starter is free for up to 5 people, with no card needed", then **Upgrade to Team** and **Upgrade to Business** buttons, and a line saying the card goes on a secure payment page.
+  - **On a paid plan:** how many people are billed this month (admins included), when the billing month ends, a button to switch plan, and **Manage billing** (card, invoices and cancelling, on AWS's page).
+  - **After checkout:** a message at the top, such as "Payment received. Your company's new plan is active." or "Checkout didn't finish, so nothing was charged."
+- **When billing is off** (the local stack, the automatic checks, and both live sites until Phase 6), the page is exactly as before: the "Request upgrade" form. The same goes for a company whose plan you set by hand.
+- **Checked:** screenshots at phone (390 px) and desktop (1280 px) widths with billing off, on Starter, and on Team, using a throwaway company on the local database that was deleted afterwards. Loading the page makes no calls to AWS. All 29 PR browser tests, unit tests, the type check and lint pass.
+
 ### 2026-12-29: App Monetization Phase 3: the server code (billing still switched off)
 - **What:** the code that connects the app to AWS App Monetization. Nothing changes for anyone yet: it all stays off until the app id setting is added to an environment (Phase 6). The local stack and the automatic checks run with billing off, exactly as before.
 - **New companies go on the free plan:** right after a company is created, our server puts it on Starter in App Monetization, with no card. It never slows down or blocks sign-up; if it fails, the nightly sync tries again.
