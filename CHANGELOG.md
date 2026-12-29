@@ -8,6 +8,31 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: Taking real payments with AWS App Monetization (planning, nothing created yet)
+- **What:** we're starting to connect PersonaStudio to **AWS App Monetization**, so a potential client can choose a plan and pay without us switching their plan by hand with `scripts/plans.mjs`. This step is planning only. No plans, AWS resources or app code have been created yet.
+- **Why:** to share the app with potential clients and charge them. Today the "Ask to upgrade" button only sends us a request, and no payment is taken.
+- **Decisions so far:**
+  - **Who pays:** the company admin. The company is the customer, not each employee.
+  - **Prices stay our own:** Starter is free for up to 5 users, Team is $9 per user a month, and Business is $19 per user a month. We didn't use competitors' prices.
+  - **Billed per user:** once a month the app reports how many employees each company has, and App Monetization bills the admin for that many users at the plan's price.
+    - The service allows only one plan of the form "$0 a month plus a price per user", so Team uses that form.
+    - Business is "$19 a month, covering the first user, plus $19 for each extra user".
+    - Either way the bill comes to the same per-user amount.
+  - **Voice minutes:** each employee's voice minutes stay limited by our own database, as today. A company that needs more minutes moves up to Business.
+- **Cost check:** today's AWS price list matches what we measured in `docs/COSTS.md`:
+  - a text practice with its scorecard costs $0.00249;
+  - a minute of voice costs $0.01234;
+  - an AI persona draft costs $0.00169;
+  - fixed costs are $1.20 a month.
+  - So one employee at full voice use costs us $0.7600 a month on Team and $2.4870 on Business.
+- **AWS's pricing tool:** we asked AWS App Monetization's pricing tool to check our prices. It can't price per user, so it suggested a bundle of its own instead ($38.99 for up to 15 users). We didn't use it; the prices stay ours.
+- **Next, each step asked first:**
+  1. Create the three plans as drafts. A draft can't be bought or charged.
+  2. Test checkout in the sandbox, where nobody is charged.
+  3. Wire billing into the app.
+  4. Decide about seller registration, which is needed before real money can be paid out.
+- **Where:** `.gitignore` now ignores `.monetize/`. That's the local folder holding the pricing tool's inputs and answers, and it stays out of the repo.
+
 ### 2026-12-29: Competitor table corrected, and main now requires passing checks
 - **Competitor table fixes** (after a review of the new README section):
   - **Zenarate:** the source was a buyer's guide about choosing AI agents that talk to customers, not about training people. The table now cites its financial-services page, which describes rehearsing required language and scoring calls against a company's compliance scorecard.

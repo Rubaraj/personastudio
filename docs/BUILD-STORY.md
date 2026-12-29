@@ -354,6 +354,13 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 - The competitor table cites each vendor's own pricing page, re-read the same day. One of them, Exec, publishes two different prices in two places, and the table says so rather than picking the convenient one.
 - The hardest line to write was "No company has paid for PersonaStudio." It's true, and a judge would find out anyway.
 
+**Getting ready to take money (Dec 29).**
+- To share the app with potential clients, we're connecting it to AWS App Monetization, so a client can choose a plan and pay on their own.
+- The first question was who the customer is. For us it's the company admin, not each employee.
+- AWS's pricing tool thinks in single customers, so it couldn't price "$9 per employee". It suggested a bundle of its own instead.
+- We kept our own prices and bill per user: once a month the app reports each company's employee count, and the admin is billed for that many users.
+- Lesson: a pricing tool's suggestion is a second opinion, not the answer. Check it actually models how you charge before you take its number.
+
 ## Tips for other builders (collected as we go)
 
 1. **Check what your AWS account can actually use, before you design.**
