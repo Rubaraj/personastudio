@@ -8,6 +8,12 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: Two stale lines in the architecture doc
+- **What:** `docs/ARCHITECTURE.md` still said the leak guard was "tested with 24 jailbreak attempts". It also said "every call also stops at 7 minutes" until the relay renews its stream ("next step"). Both were out of date: stream renewal and handover shipped in mid-December, and the leak tests were re-run today with a stricter check.
+- **Now:** the leak guard row gives today's results (0 of 32 by text, 0 of 25 voice replies). The voice section says the relay renews the stream about every 6 minutes and hands long calls over, so a call runs until the persona's limit.
+- **How it was missed:** a reviewer flagged it twice. Both phrases sit at the very end of long table lines, and our searches had cut each line at 200 characters, so they never appeared. We now search the full lines.
+- **Where:** `docs/ARCHITECTURE.md`.
+
 ### 2026-12-29: Competitor table corrected, and main now requires passing checks
 - **Competitor table fixes** (after a review of the new README section):
   - **Zenarate:** the source was a buyer's guide about choosing AI agents that talk to customers, not about training people. The table now cites its financial-services page, which describes rehearsing required language and scoring calls against a company's compliance scorecard.
