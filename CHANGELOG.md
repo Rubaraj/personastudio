@@ -18,7 +18,8 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
     - The service allows only one plan of the form "$0 a month plus a price per user", so Team uses that form.
     - Business is "$19 a month, covering the first user, plus $19 for each extra user".
     - Either way the bill comes to the same per-user amount.
-  - **Voice minutes:** each employee's voice minutes stay limited by our own database, as today. A company that needs more minutes moves up to Business.
+  - **Voice minutes:** each employee's voice minutes stay limited by our own database, as today.
+  - **No card for the free plan:** a company signs up as today (email or GitHub, no card), and our server quietly puts it on Starter in App Monetization. A card is asked for only when the admin upgrades to Team or Business, on AWS's hosted checkout page. This way AWS's revenue dashboard shows every company, free ones included. A company that needs more minutes moves up to Business.
 - **Cost check:** today's AWS price list matches what we measured in `docs/COSTS.md`:
   - a text practice with its scorecard costs $0.00249;
   - a minute of voice costs $0.01234;
