@@ -382,11 +382,11 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 
 > **PersonaStudio: practice the hard conversations before they happen.**
 > PersonaStudio turns any training topic into an AI persona that employees can practice with, by voice or text. An admin describes the situation, for example an upset customer demanding a refund. Amazon Nova on Amazon Bedrock drafts the persona, the scenario and a scoring rubric, which the admin can edit. Employees practice privately, as often as they like. Every session ends with a scorecard that quotes what they actually said, so the feedback is concrete and consistent.
-> The whole app runs serverless on AWS Amplify Gen 3: Next.js pages and API routes, Amplify's managed Postgres with built-in sign-in, and row-level security so each company only sees its own data. For live voice, the browser streams the microphone straight to Amazon Transcribe through a short-lived signed link, and Amazon Polly speaks the persona's replies. That gets around Amplify's lack of WebSockets with no voice server to run. Each environment runs with its own least-privilege IAM role and no API keys.
-> Built for support, sales and HR teams: about $0.01 per text session and $0.07 per voice session in AI and voice costs.
+> The whole app runs serverless on AWS Amplify Gen 3, on the free Basic plan: Next.js pages and API routes, Amplify's managed Postgres with built-in sign-in, and row-level security so each company only sees its own data. For live voice, the browser streams the microphone through a short-lived signed link to a small voice relay on Amazon Bedrock AgentCore Runtime, which talks to Amazon Nova 2.5 Sonic, one model that listens, thinks and speaks. The persona's hidden instructions stay on the server and never reach the browser. Each environment runs with its own least-privilege IAM role and no API keys.
+> Built first for insurance and banking support teams. Measured AI and voice costs: about $0.0025 per text session and $0.06 per 5-minute voice session, each with its scorecard.
 > *Category: Commercial Potential. #commercial-potential*
 
-*(Update the numbers and features as they ship. Add links to the app, repo and video at submission.)*
+*(Updated Dec 29, 2026 for the current voice design and measured costs. Add links to the app, repo and video at submission.)*
 
 ## Builder Center article outline (500+ words, required)
 
