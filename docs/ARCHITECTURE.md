@@ -204,9 +204,9 @@ Amplify has no built-in scheduler, so an EventBridge rule calls the app through 
 | Piece (us-east-2) | Name | Notes |
 |---|---|---|
 | Connection | `personastudio-jobs` | API key auth: sends the `x-jobs-secret` header. Its key is stored in Secrets Manager (about $0.40 a month), shared by both environments |
-| API destinations | `personastudio-demo-repair-preview`, `personastudio-demo-repair-production` | POST to each environment's `/api/jobs/demo-repair`, at most 1 call a second |
-| Rules | `personastudio-demo-repair-preview` (production's is added at release) | `cron(0 11 * * ? *)`, 3 AM Pacific; at most 2 retries within an hour |
-| IAM role | `personastudio-eventbridge-jobs` | Trusted by EventBridge in this account only; may only call those two destinations |
+| API destinations | `personastudio-demo-repair-preview`, `personastudio-demo-repair-production`; `personastudio-billing-sync-preview` (production's is added at release) | POST to each environment's `/api/jobs/demo-repair` or `/api/jobs/billing-sync`, at most 1 call a second |
+| Rules | `personastudio-demo-repair-preview` (production's is added at release) | `cron(0 11 * * ? *)`, 3 AM Pacific; two targets, the demo repair and the billing sync, each with at most 2 retries within an hour |
+| IAM role | `personastudio-eventbridge-jobs` | Trusted by EventBridge in this account only; may only call those destinations |
 | App secret | `JOBS_SECRET` (Amplify secret, preview and production) | The same key the connection sends |
  The key lives in the EventBridge connection (stored in Secrets Manager) and as an Amplify secret. The repair is safe to repeat, because EventBridge retries a failed call.
 
@@ -257,7 +257,7 @@ The checkout and billing links are plain GET links to our own routes, which redi
 |---|---|---|
 | App Monetization app | PersonaStudio, us-east-2 (the only region the service runs in) | Metric `employee_seat` (a count, monthly). Plans Starter, Team and Business, matched to ours by name. They are drafts, which is what the sandbox reads |
 | Test seller | Sandbox payment registration | Placeholder details, active. Going live needs a real seller registration, which isn't done |
-| IAM | Inline policy `AppMonetizationRuntime` on each environment's role, added when billing is switched on there | `GetEntitlementDecision`, `PutEvent`, `PutAwsServiceEvent`, `ListPlans`, `CreateSubscriptionCheckoutSession`, `CreateOneTimeCheckoutSession`, `CreateBillingPortalSession`, `CancelSubscription`, `GetSubscription`. `Resource` is `*`, because the service doesn't yet check permissions per app |
+| IAM | Inline policy `AppMonetizationRuntime` on each environment's role, added when billing is switched on there (preview: Dec 29, 2026) | `GetEntitlementDecision`, `PutEvent`, `PutAwsServiceEvent`, `ListPlans`, `CreateSubscriptionCheckoutSession`, `CreateOneTimeCheckoutSession`, `CreateBillingPortalSession`, `CancelSubscription`, `GetSubscription`. `Resource` is `*`, because the service doesn't yet check permissions per app |
 | Settings | `MONETIZATION_APP_ID` (the sandbox app's ARN), `APP_ORIGIN` (the site's address, for return links) | Server-only Amplify variables, per environment. The ARN contains the AWS account number, so it never reaches the browser or the repo. Without them billing is off and the Usage page shows the "Request upgrade" form |
 | Code | `src/lib/monetize.ts` (AWS's helper, copied as is), `src/lib/billing.ts`, `src/lib/billing-core.ts` (pure, tested by `scripts/billing-rules.mjs`), `src/app/app/billing/*`, `src/app/api/jobs/billing-sync` | |
 

@@ -8,6 +8,16 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: App Monetization Phase 6: billing switched on for preview (test mode)
+- **What:** preview now takes test-mode payments. Production is unchanged.
+- **AWS changes (owner's yes, Dec 29):**
+  - Preview's role got the `AppMonetizationRuntime` permission: the nine App Monetization actions the app uses, and nothing else.
+  - The 3 AM Pacific schedule on preview now also calls `/api/jobs/billing-sync`, through a new address, `personastudio-billing-sync-preview`. The schedule's role may call that address too.
+  - Preview has two new settings: `MONETIZATION_APP_ID` (the test-mode app; it holds the account number, so it isn't in the repo) and `APP_ORIGIN` (preview's address, so AWS sends people back to preview after checkout).
+- **Why this pull request:** settings take effect on the next deployment. A deploy from a laptop would build against a separate, empty test database, so this small docs change goes through dev instead, and preview rebuilds from git on its own database.
+- **Next:** the preview test with a throwaway company and Stripe's test card, then the same for production at release.
+- **Where:** `docs/ARCHITECTURE.md` (scheduled jobs and billing tables).
+
 ### 2026-12-29: App Monetization Phase 5: the docs explain billing
 - **What:** the README, architecture, costs and toolkit-proof pages now describe how paying for a plan works. No code changed.
 - **README:** "What's bought" says the price is per person, admins included, with checkout built in. A new **Paying for a plan (test mode)** section explains Starter with no card, upgrading, how people are counted, the billing page, cancelling and deleting, and how a reviewer can try it with Stripe's test card `4242 4242 4242 4242` on a new company (the shared demo has no billing). "Limits, honestly" now says plainly that there are no real payments: it's test mode, and going live needs a registered seller. Prices say "per person" everywhere, and the security checks count is now 208.
