@@ -8,6 +8,14 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: App Monetization Phase 5: the docs explain billing
+- **What:** the README, architecture, costs and toolkit-proof pages now describe how paying for a plan works. No code changed.
+- **README:** "What's bought" says the price is per person, admins included, with checkout built in. A new **Paying for a plan (test mode)** section explains Starter with no card, upgrading, how people are counted, the billing page, cancelling and deleting, and how a reviewer can try it with Stripe's test card `4242 4242 4242 4242` on a new company (the shared demo has no billing). "Limits, honestly" now says plainly that there are no real payments: it's test mode, and going live needs a registered seller. Prices say "per person" everywhere, and the security checks count is now 208.
+- **Architecture:** App Monetization is on the system map, with a new **Billing** decision, a step-by-step diagram of checkout and the return, the AWS pieces (app, test seller, the permission each environment's role gets, the two settings), and the two new tables in the data model.
+- **Costs:** App Monetization is $0 in test mode. Once real payments start, AWS's fee is 2.9% + $0.30 a card payment in the US (more for cards from abroad or local currencies, $15 a dispute), and the usage events we send stay well inside the free 500,000 a month. Worked examples: a 10-person Team ($90) pays $2.91 in fees.
+- **Toolkit proof:** a row for the billing tables, built the Amplify skill's way, and a line saying the AWS Agent Toolkit's `aws-app-monetization` skill set up the plans and the test seller.
+- **Why now:** the docs reach `main` with the same release as the billing code, so judges read what the app really does.
+
 ### 2026-12-29: App Monetization Phase 4: billing buttons on the Usage page
 - **What admins see when billing is on:**
   - **On Starter:** "Starter is free for up to 5 people, with no card needed", then **Upgrade to Team** and **Upgrade to Business** buttons, and a line saying the card goes on a secure payment page.

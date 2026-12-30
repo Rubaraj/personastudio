@@ -363,6 +363,8 @@ It feeds two pieces of writing, both drafted at the bottom and updated as we go:
 
 **Wiring in payments without getting in the way (Dec 29).** The rule for the billing code was simple: it must never slow down signing up or joining a team, and a payment page coming back must never be trusted on its own word. So the app quietly puts every new company on the free plan after the page has loaded, asks AWS which plan a company *really* has before switching it, and runs a nightly catch-up for anything missed. One surprise: a single line in AWS's helper made the build bundle the entire project (docs, tests, even a local config file) into the server code. It took one comment to fix, but only because the build output was checked rather than assumed.
 
+**Writing down what "test mode" means (Dec 29).** Before switching billing on, the docs were updated to say exactly what a visitor will find: a real checkout and billing page, but in AWS's sandbox, so only test cards work and nobody is charged. It would have been easy to write "payments built in" and stop there. Saying "no real payments yet, and here's what going live would take" is less impressive in one line and more believable in all the others.
+
 ## Tips for other builders (collected as we go)
 
 1. **Check what your AWS account can actually use, before you design.**

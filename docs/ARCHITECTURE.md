@@ -17,6 +17,7 @@ flowchart LR
   end
   subgraph Ohio["Other AWS services, Ohio (us-east-2)"]
     BR["Amazon Bedrock<br/>Amazon Nova Lite: text roleplay<br/>Amazon Nova 2 Lite: drafting, scoring"]
+    AM["AWS App Monetization (test mode)<br/>plans · checkout · billing page<br/>invoices"]
   end
   subgraph Virginia["AWS, Virginia (us-east-1)"]
     RL["Voice relay<br/>Bedrock AgentCore Runtime<br/>pay per use, no idle cost"]
@@ -29,6 +30,8 @@ flowchart LR
   B -- sign in --> BE
   N -- queries as the signed-in user --> BE
   N -- prompts --> BR
+  N -- plan, people count, one-time checkout links --> AM
+  B -. payment and billing pages hosted by AWS .-> AM
   N -- signed 60-second relay link --> B
   B <== microphone audio out, persona voice + captions back ==> RL
   RL <== audio + hidden instructions ==> SO
@@ -66,9 +69,10 @@ The thick arrows show the live-voice path. Amplify can't hold a live connection,
 | Browser tests | Playwright with axe accessibility scans, on every pull request, against the throwaway local stack GitHub already starts for the security checks | Proves the "clean, responsive UI" at 320, 390 and 1280 px and in dark mode, with no AWS use: the stack has no AWS credentials, and a tripwire fails any test that calls the AI or voice routes. |
 | Scorecard | 1–5 per rubric item from the AI; the overall % (average ÷ 5) computed by our code; quotes kept only if the employee really said them, within one reply; a missing score is an error (retried), never a 1 | The AI judges; our code does the arithmetic and checks the evidence, so a scorecard can't contain an invented quote. |
 | Session length | The persona speaks first; the employee ends the session, or it stops at 20 persona replies. Unlimited retakes within daily limits | Predictable cost and scoring time. An unfinished session reopens instead of starting a new one. |
-| AI and voice access | Our own AWS role for each Amplify environment (`full` role mode), plus one role for each voice relay | No API keys. The app's role may call Nova in Ohio and sign links to its own relay only. The relay's role may stream to Nova 2.5 Sonic in Virginia, read its one secret and write its logs, nothing else. |
+| AI and voice access | Our own AWS role for each Amplify environment (`full` role mode), plus one role for each voice relay | No API keys. The app's role may call Nova in Ohio, sign links to its own relay, and use App Monetization's runtime actions for billing. The relay's role may stream to Nova 2.5 Sonic in Virginia, read its one secret and write its logs, nothing else. |
 | Scheduled jobs | GitHub Actions cron | Free. Resets the demo nightly and keeps the backend from pausing after 7 idle days. |
 | Recordings | None for now | No audio is stored, only text transcripts. |
+| Billing | AWS App Monetization, in its sandbox (test mode) for now. The customer is the company, billed per person a month, admins included. Starter $0 with 5 people included and no more; Team $9 and Business $19, each covering the first person, then the same again per extra person | AWS hosts the payment page, card details, invoices and the billing page, so our app never sees a card. Our database still enforces each plan's limits; billing only decides which plan a company is on. It's off wherever the app id setting is missing, so the local stack, the automatic checks and the shared demo run without it. |
 
 ## Data flows
 
@@ -214,13 +218,56 @@ The demo also has a **sample team**: six employees with no sign-in account (they
 
 Admins open `/app/reports`; employees are redirected to `/app`. The page and the two CSV routes (`/api/reports/people.csv`, `/api/reports/attempts.csv`, 403 for anyone but an admin) load the company's members, personas, assignments and scored sessions with their scorecards **as the signed-in admin**, so row-level security limits them to that company (newest 5,000 scored sessions). All the sums happen in `src/lib/report-core.ts`, a pure module tested in CI: the filters (period, scenarios, people, text or voice, assigned only, compliance result, and an optional pass mark that overrides each scenario's own), compliance pass rates and most-missed rules (after admin corrections), assignment statuses (from every attempt; scores follow the period), the tables, the skills grid and CSV building, which defuses cells that start with `=`, `+`, `-` or `@`.
 
+### 8. Billing (AWS App Monetization)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser (admin)
+  participant N as Next.js server
+  participant AM as AWS App Monetization
+  participant BE as Amplify backend
+  B->>N: GET /app/billing/upgrade?plan=team
+  N->>N: signed in, admin of a real company, plan not set by hand
+  N->>AM: subscription checkout (company id, Team, return link)
+  AM-->>N: one-time payment page link (about 10 minutes)
+  N-->>B: 303 to AWS's payment page
+  B->>AM: card details, on AWS's page (Stripe)
+  AM-->>B: back to /app/billing/return?plan=team
+  B->>N: GET /app/billing/return
+  N->>AM: getSubscription(company id), up to 4 tries
+  AM-->>N: Team, and when its billing month ends
+  N->>BE: set_company_plan_from_billing(company, team) (server only)
+  N->>AM: count each person once for this billing month
+  N-->>B: 303 to /app/usage with "Payment received"
+```
+
+The checkout and billing links are plain GET links to our own routes, which redirect to AWS's page, so the site's `form-action 'self'` security rule stays as it is.
+
+- **The customer is the company.** App Monetization's user id is our company id. Only the company's admins see the billing buttons and can open these routes; employees and the shared demo never can.
+- **Sign-up:** right after `create_company`, the server puts the new company on Starter with no card. It runs after the response, so it never slows down or blocks sign-up; the nightly sync catches any miss.
+- **Counting people:** each member is one `employee_seat` event per billing month. The event's token is made from the company, the person and the month, so a retry counts once. `billing_seat_reports` remembers who has been counted. Someone who joins counts from that month; someone who left isn't counted the next month.
+- **The plan follows AWS, never the return link.** `set_company_plan_from_billing()` (server only) sets `companies.plan_id` to what `getSubscription` says, refuses the demo, and marks open upgrade requests handled. Our database keeps enforcing the limits as before.
+- **Manage billing:** `/app/billing/manage` opens AWS's billing page: card, invoices, switching plan and cancelling. A cancel takes effect at the end of the billing month; the nightly sync then moves the company back to Starter.
+- **Deleting a company** cancels its subscription first. If the cancel fails, nothing is deleted.
+- **Set by hand:** a company given a plan with `scripts/plans.mjs` (a pilot) is `manual`, and billing leaves it alone and doesn't bill it. Companies already on a paid plan before billing existed start as manual.
+- **Nightly sync:** `POST /api/jobs/billing-sync`, with the same `x-jobs-secret` as the demo repair, as a second EventBridge target. It puts any company with no subscription on Starter, syncs each plan and counts anyone missed. It answers 500 on any failure, so EventBridge retries.
+- **Loading a page makes no AWS calls.** The Usage page reads `billing_accounts` only.
+
+| Piece | Name | Notes |
+|---|---|---|
+| App Monetization app | PersonaStudio, us-east-2 (the only region the service runs in) | Metric `employee_seat` (a count, monthly). Plans Starter, Team and Business, matched to ours by name. They are drafts, which is what the sandbox reads |
+| Test seller | Sandbox payment registration | Placeholder details, active. Going live needs a real seller registration, which isn't done |
+| IAM | Inline policy `AppMonetizationRuntime` on each environment's role, added when billing is switched on there | `GetEntitlementDecision`, `PutEvent`, `PutAwsServiceEvent`, `ListPlans`, `CreateSubscriptionCheckoutSession`, `CreateOneTimeCheckoutSession`, `CreateBillingPortalSession`, `CancelSubscription`, `GetSubscription`. `Resource` is `*`, because the service doesn't yet check permissions per app |
+| Settings | `MONETIZATION_APP_ID` (the sandbox app's ARN), `APP_ORIGIN` (the site's address, for return links) | Server-only Amplify variables, per environment. The ARN contains the AWS account number, so it never reaches the browser or the repo. Without them billing is off and the Usage page shows the "Request upgrade" form |
+| Code | `src/lib/monetize.ts` (AWS's helper, copied as is), `src/lib/billing.ts`, `src/lib/billing-core.ts` (pure, tested by `scripts/billing-rules.mjs`), `src/app/app/billing/*`, `src/app/api/jobs/billing-sync` | |
+
 ## Data model
 
 All tables live in Postgres's `public` schema. Accounts and password hashes live in the platform's separate `auth` schema, which our code can't read. Each migration that creates a table also adds its grants and row-level security rules.
 
 | Table | Holds | Who can read | Who writes |
 |---|---|---|---|
-| companies | Name, plan (Starter by default), created by, created at | Members of that company | Admin, at sign-up; the plan only by the server (`scripts/plans.mjs`) |
+| companies | Name, plan (Starter by default), created by, created at | Members of that company | Admin, at sign-up; the plan only by the server (billing, or `scripts/plans.mjs`) |
 | members | User id, company, role (admin or employee), display name | Admins: whole company. Employees: themselves. | Server, on sign-up or accepted invite |
 | invites | Email, company, status, expiry | Admins of that company | Admins, through the server |
 | personas | Name, role, scenario, public brief, voice, difficulty, longest voice call (minutes), pass mark (50–100%, default 70), compliance rules (up to 6: text, must say or must not say, a tip) | Admins, and employees for assigned personas only | Admins |
@@ -233,7 +280,9 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 | compliance_reviews | An admin's correction of one compliance verdict: the session, which rule, the right verdict, the reason, who and when | The employee whose session it is, and company admins | Company admins only, signing as themselves |
 | usage | User, day, sessions started, voice minutes used | Nobody through the API | Server only |
 | pricing_plans | The pricing page's plans: name, price, features, button, order, shown or hidden | Everyone, active plans only | Server only, through `scripts/pricing.mjs` |
-| upgrade_requests | An admin's request for another plan: company, plan, who asked, when, when handled | The company's admins | Admins through `request_upgrade()`; the owner's `scripts/plans.mjs` marks it handled |
+| upgrade_requests | An admin's request for another plan: company, plan, who asked, when, when handled | The company's admins | Admins through `request_upgrade()`; marked handled by `scripts/plans.mjs` or when billing changes the plan |
+| billing_accounts | Per company: its App Monetization plan, when its billing month ends, set by hand or not (`manual`), last sync | Nobody through the API | Server only |
+| billing_seat_reports | Who has been counted for which billing month: company, user, month | Nobody through the API | Server only |
 
 ## Security
 
@@ -242,6 +291,7 @@ All tables live in Postgres's `public` schema. Accounts and password hashes live
 - **Server-only writes for anything that matters.** Only trusted server code writes scorecards, transcripts and usage counts.
 - **Hidden persona instructions stay hidden.** They sit in an admin-only table. For text, the server adds them to the prompt. For voice, only the relay receives them, server to server; they never pass through the browser.
 - **The voice relay gets a signed link, not keys.** Our server signs a WebSocket link to its own relay. It works once, expires in 60 seconds, and carries a one-time ticket inside its signed part. No AWS secret is in it.
+- **Card details never touch our app.** The payment and billing pages are AWS's own. Our server gets one-time links to them (valid about 10 minutes) and asks AWS for the plan afterwards. The billing tables have row-level security on and no user access at all.
 - **The relay and our server trust each other through a shared secret** kept in Amplify's secret store and in AWS Secrets Manager. The relay's own AWS role can only stream to Nova 2.5 Sonic, read that secret and write logs.
 - **Limits cap abuse and spending:** daily session limits per user, daily voice minutes per employee and per company, a per-persona call limit (enforced by the relay), tighter limits for demo users, and a cap on voice sessions running at once. A company's daily totals are read and added to one request at a time (a lock per company in `take_ai_quota()` and `start_voice_call()`), so two requests at the same moment can't both take the last use or the last voice minutes.
 - **Spending without the project's hard limit:** after the region lock is lifted, the $80/month hard stop goes away. It is replaced by AWS budget alarms at $25/$50/$75 and an AWS Budgets action that blocks the app's and relay's AI access automatically at the top threshold.

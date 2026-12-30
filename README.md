@@ -77,7 +77,7 @@ The rules are practice feedback, not a legal compliance check. AI-suggested rule
 ### What's bought
 
 - **Who buys:** a support team lead or training manager.
-- **What they pay for:** a monthly price per employee (see [Pricing](#pricing)).
+- **What they pay for:** a monthly price per person, admins included (see [Pricing](#pricing)). The company's admin pays by card, and the bill follows the team's size each month.
 - **What they get:**
   - personas drafted from one sentence, with the caller's hidden mood, facts and curveball;
   - must-say and must-not-say rules, checked on every scorecard;
@@ -85,6 +85,7 @@ The rules are practice feedback, not a legal compliance check. AI-suggested rule
   - a team report with CSV downloads;
   - an override with a written reason when the AI gets a verdict wrong.
 - **Self-serve:** a team can sign up and start the same day, with no sales call and no minimum contract.
+- **Checkout built in:** AWS App Monetization runs the plans, the payment page, the billing page and the invoices. It runs in test mode for now, so nobody is charged ([try it](#paying-for-a-plan-test-mode)).
 
 ### Competitors
 
@@ -99,14 +100,14 @@ AI roleplay training is a real, funded category. Gartner published its first mar
 | [Second Nature](https://www.secondnature.ai/financial-services) | Sales and service, large companies | Demo only, no public price | Shown on a preview copy of its site (a separate compliance score, and flags on promises that shouldn't be made); not described on its main site |
 | [Quantified](https://www.quantified.ai/post/new-compliance-scoring-sets-a-gold-standard-for-regulated-industries) | Pharma and other regulated industries | No public price | **Yes:** required and banned wording fails the session |
 | [Zenarate](https://www.zenarate.com/industries/financial-services) | Regulated contact centres (banking, insurance) | No public price | **Yes:** its financial-services page describes rehearsing the required language, and scoring calls against the company's existing compliance scorecard |
-| **PersonaStudio** | Insurance and banking support teams first | Free Starter; $9 or $19 an employee a month | **Yes:** each rule gets Pass, Fail or Needs review, with the quote that proves it |
+| **PersonaStudio** | Insurance and banking support teams first | Free Starter; $9 or $19 a person a month | **Yes:** each rule gets Pass, Fail or Needs review, with the quote that proves it |
 
 The vendors' pages were checked on Dec 29, 2026; the rest comes from our market research on Dec 13 and 16, 2026. "Not described publicly" means we found no public description, not that the product can't do it. These are the vendors' own pages, not independent reviews.
 
 **Where we fit:** the closest product is Exec, which also drafts a persona and rubric from a description. Our difference is narrow and honest:
 - scores are backed by the employee's own words, so a manager can check *why*, and a score with no real quote is capped at 2 out of 5;
 - must-say and must-not-say rules get their own Pass or Fail;
-- the price is self-serve and per employee, aimed at the support teams the enterprise tools price out.
+- the price is self-serve and per person, with checkout built in, aimed at the support teams the enterprise tools price out.
 
 None of this is a moat: a funded rival could copy it. The bet is focus on regulated support teams, at a price they can pay without a procurement process.
 
@@ -116,7 +117,7 @@ The plans and prices in [Pricing](#pricing) are our own estimate. We set them fr
 
 ### Limits, honestly
 
-- **No customers yet.** It's a hackathon build in early access, and no payment is taken.
+- **No customers yet, and no real payments.** It's a hackathon build in early access. Billing runs in AWS App Monetization's test mode (its sandbox), so nobody is charged. Taking real money needs a registered seller and live payment setup, which isn't done.
 - **Practice feedback, not legal compliance.** AI-suggested rules must be checked by the company's own compliance team.
 - **AI judging isn't perfect.** In our compliance test it matched the expected verdict 8 of 9 times in each of two runs. The misses went to "needs review" or a retry, never a wrong Pass or Fail. A person can always overrule it.
 - **Missing features** that larger buyers ask for:
@@ -137,13 +138,13 @@ The plans and prices in [Pricing](#pricing) are our own estimate. We set them fr
 | 2 Personas | AI-drafted personas with hidden instructions and scorecards; assignments; three demo personas | ✅ Live |
 | 3 Text practice and scorecards | Chat with the persona (it speaks first); end the conversation for a scorecard: 1–5 per item, an overall %, quotes as evidence, tips; results for admins | ✅ Live |
 | 4 Live voice | Speak with the persona: Amazon Nova 2.5 Sonic, through a voice relay on Bedrock AgentCore, scored the same way | ✅ Live |
-| 5 Polish | A protected demo repaired every night, measured running costs, pricing page, a team report for admins with CSV downloads, compliance rules checked on every scorecard | In progress |
+| 5 Polish | A protected demo repaired every night, measured running costs, pricing page, a team report for admins with CSV downloads, compliance rules checked on every scorecard, paid plans with a test-mode checkout (AWS App Monetization) | In progress |
 
 ## How it works
 
 | Who | What they do |
 |---|---|
-| Admin | Signs up a company, drafts personas with AI or by hand, adds compliance rules (must say / must not say), invites employees with a link, assigns personas, sets a pass mark per persona, tracks progress in a team report (filters, skills grid, compliance, CSV), corrects a compliance verdict with a reason |
+| Admin | Signs up a company, drafts personas with AI or by hand, adds compliance rules (must say / must not say), invites employees with a link, assigns personas, sets a pass mark per persona, tracks progress in a team report (filters, skills grid, compliance, CSV), corrects a compliance verdict with a reason, upgrades to a paid plan and pays by card (test mode) |
 | Employee | Joins through an invite link, reads the briefing and the rules for the call, practices an assigned persona by voice or text, gets a scorecard after each session, with a compliance Pass or Fail when the persona has rules |
 | Judge or visitor | One click on "Try as Admin" or "Try as Employee" opens a shared sample company, no account needed |
 
@@ -162,13 +163,14 @@ The plans and prices in [Pricing](#pricing) are our own estimate. We set them fr
 | Monitoring | Amplify access logs and firewall logs in CloudWatch |
 | AI cost limits | Daily limits per user and per company, counted in the database, so a busy demo can't run up the bill |
 | Pricing page | `/pricing` reads its plans from the database, so prices and wording change without a deploy (`scripts/pricing.mjs`) |
-| Plans enforced | Every company is on a plan; the database enforces its people, persona and monthly voice-minute limits. The owner switches plans with `scripts/plans.mjs` |
-| Usage and upgrades | Everyone sees their own minutes on the Account page; admins get a Usage page (each person's minutes this month, the company's use today) and can request a bigger plan, which the owner's script shows and switches |
+| Plans enforced | Every company is on a plan; the database enforces its people, persona and monthly voice-minute limits. Billing sets the plan when a company pays; the owner can still set one by hand with `scripts/plans.mjs` (for a pilot) |
+| Usage and upgrades | Everyone sees their own minutes on the Account page; admins get a Usage page (each person's minutes this month, the company's use today), where they upgrade through checkout or open the billing page |
+| Billing | AWS App Monetization (test mode): plans, checkout, the billing page and invoices. Our server tells it each company's people; the browser only visits AWS's own payment and billing pages |
 | Shared demo | The demo's own personas and people are locked in the database; an Amazon EventBridge schedule calls a protected endpoint every night to repair anything missing. What visitors create is never deleted |
 
 ## Security checks
 
-- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **200 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans, who may set a persona's call length or pass mark (and that changing the mark rechecks who has passed), who may rebuild the demo team, the demo company's name and invite links, and compliance: at most 6 rules, only the company's admins can correct a verdict (never the employee, even on their own session), corrections can't be back-dated or point at a rule the scorecard doesn't have, and corrections stay inside the company. Two voice calls starting at the same moment can't both use the last minutes, and a long call's move to a new connection can't end the call early or leave it unscored. **200 out of 200 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
+- `scripts/check-tenancy.mjs` creates two throwaway companies and two employees, then runs **208 checks** through the same database API the app uses. They cover every way to read or change another company's data, and an employee trying to read a persona's hidden instructions, directly or through a join. For practice, they check that an employee can't add lines to a transcript, rewrite it, write or raise their own score, or see a coworker's sessions, and that the daily limits for drafts, replies, scorecards and voice minutes stop at the limit. They also cover voice call tickets, the protected demo, pricing plans, who may set a persona's call length or pass mark (and that changing the mark rechecks who has passed), who may rebuild the demo team, the demo company's name and invite links, the two billing tables (no user can read or write them), and compliance: at most 6 rules, only the company's admins can correct a verdict (never the employee, even on their own session), corrections can't be back-dated or point at a rule the scorecard doesn't have, and corrections stay inside the company. Two voice calls starting at the same moment can't both use the last minutes, and a long call's move to a new connection can't end the call early or leave it unscored. **208 out of 208 pass.** They run on every pull request (see Tests below), locally and against preview, and delete their test users afterwards.
 - Transcripts and scorecards are written only by the server. The browser sends just the employee's own words, and nobody, not even the employee, can write those tables through the database API.
 - A persona's hidden instructions live in their own table that only the company's admins can read, so employees can't find them by calling the API themselves.
 - Sign-in sessions live in an HTTP-only cookie, which page scripts can't read, for both email and GitHub sign-in.
@@ -226,11 +228,11 @@ None of these call the AI, so they're free and give the same answer every time. 
 | AI draft of a persona | about $0.0017 |
 | Fixed, every month | about $1.20 (three stored secrets); Amplify hosting and the database are on the free Basic plan |
 
-Measured from the token counts AWS returned for real operations, at the prices AWS actually charged. That works out to about $0.25 to $0.40 per active employee a month, almost all of it voice. Details, the free plan's allowances, and how to check spending: [docs/COSTS.md](docs/COSTS.md).
+Measured from the token counts AWS returned for real operations, at the prices AWS actually charged. That works out to about $0.25 to $0.40 per active employee a month, almost all of it voice. Once real payments start, AWS App Monetization's card fee (2.9% + $0.30 a payment in the US) comes on top; in test mode it costs nothing. Details, the free plan's allowances, and how to check spending: [docs/COSTS.md](docs/COSTS.md).
 
 ## Pricing
 
-Three plans, built on the measured costs: **Starter** (free, up to 5 people, 3 personas, a 10-minute voice trial per person each month), **Team** ($9 per employee a month, 60 voice minutes each) and **Business** ($19, 200 voice minutes). Even a Team employee who uses all 60 voice minutes costs about $0.75 a month to serve. PersonaStudio is in early access, so no payment is taken.
+Three plans, built on the measured costs: **Starter** (free, up to 5 people, 3 personas, a 10-minute voice trial per person each month), **Team** ($9 per person a month, 60 voice minutes each) and **Business** ($19, 200 voice minutes). Everyone in the company counts, admins too. Even a Team member who uses all 60 voice minutes costs about $0.75 a month to serve.
 
 The plans live in the database, not the code. To change one:
 
@@ -242,13 +244,27 @@ node scripts/pricing.mjs --env production --confirm set team price=12
 
 On the deployed site the change shows on the next visit (tested on preview). Locally, the dev server keeps the plans for up to 5 minutes.
 
-Every company is on one of these plans (Starter by default), and the database enforces its limits. Admins can't change their own plan; the owner lists every company's usage and switches plans with:
+Every company is on one of these plans (Starter by default), and the database enforces its limits. Admins change plan only through checkout (below). For a pilot, or a company given a plan for free, the owner lists every company's usage and sets a plan by hand with:
 
 ```bash
 node scripts/plans.mjs --env preview list
 node scripts/plans.mjs --env preview set <company-id> team
 node scripts/plans.mjs --env production --confirm set <company-id> team
 ```
+
+A company set by hand is marked manual, so billing leaves it alone and never charges it. `set` refuses a company that pays through checkout unless you add `--force`.
+
+### Paying for a plan (test mode)
+
+Billing runs on **AWS App Monetization**, in its sandbox: the whole customer journey works, but checkout takes only test cards and nobody is charged.
+
+- **Starter needs no card.** A new company is put on Starter as soon as it's created.
+- **Upgrading:** an admin opens **Usage** and clicks **Upgrade to Team** or **Upgrade to Business**. The card goes in on AWS's secure payment page (run by Stripe), then they come straight back. Before switching the plan, our server asks AWS which plan the company is really on; the return link alone proves nothing.
+- **Per person:** each person in the company, admins too, counts once a billing month. The plan price covers the first person and each extra person adds the same again, so 10 people on Team come to $90 a month.
+- **Manage billing** opens AWS's billing page: card, invoices, switching plan and cancelling. A cancelled plan runs to the end of its month, then the company goes back to Starter. It keeps its people and personas, but can't add more than Starter allows.
+- **Deleting a company** cancels its subscription first, so a deleted company is never left paying.
+
+**To try it:** sign up a new company (the shared demo has no billing), open **Usage**, click **Upgrade to Team**, and pay with Stripe's test card `4242 4242 4242 4242`, any future expiry date and any 3-digit code.
 
 ## Run it locally
 
