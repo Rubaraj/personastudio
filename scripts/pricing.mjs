@@ -12,6 +12,9 @@
 // --env local uses the local stack (http://localhost:3001). Fields: name, tagline, price (dollars,
 // or null for "Custom"), price_cents, currency, price_unit, features (JSON list), limits (JSON
 // object), cta_label, cta_href, highlighted, sort_order, active.
+//
+// Prices here are what the pricing page shows. What customers are charged lives on the plans in AWS
+// App Monetization, so a price change needs both (this script reminds you).
 import { execFileSync } from "node:child_process";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { defaultChainCredentialsProvider } from "@aws-amplifygen3/auth-js/server";
@@ -100,16 +103,24 @@ async function change() {
 if (!id) throw new Error("Name the plan, for example: set team price=12");
 
 let result;
+let changed = [];
 if (command === "add") {
-  result = await db.from("pricing_plans").insert({ id, ...parsePairs() }).select("id");
+  const fields = parsePairs();
+  changed = Object.keys(fields);
+  result = await db.from("pricing_plans").insert({ id, ...fields }).select("id");
 } else {
   const changes = command === "set" ? parsePairs() : { active: command === "show" };
-  if (Object.keys(changes).length === 0) throw new Error("Nothing to change: add field=value pairs.");
+  changed = Object.keys(changes);
+  if (changed.length === 0) throw new Error("Nothing to change: add field=value pairs.");
   result = await db.from("pricing_plans").update({ ...changes, updated_at: new Date().toISOString() }).eq("id", id).select("id");
 }
 if (result.error) throw new Error(result.error.message);
 if (result.data.length === 0) throw new Error(`No plan called "${id}". Run "list" to see them.`);
 console.log(`Saved "${id}".`);
+if (changed.some((f) => ["price_cents", "name", "limits"].includes(f))) {
+  // The pricing page and what customers pay are separate: App Monetization keeps its own plans.
+  console.log("Note: this changes the pricing page only. What customers are charged is set on the plans in AWS App Monetization (console > App Monetization > PersonaStudio > Plans). Keep the plan names Starter, Team and Business matching, because billing finds plans by name.");
+}
 
 if (env === "local") {
   console.log("Local: the dev server shows the change within 5 minutes.");

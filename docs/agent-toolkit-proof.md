@@ -69,6 +69,7 @@ aws agent-toolkit add-skill --skill-name aws-amplify
 | Browser tests on GitHub (Phase 5) | 29 Playwright tests and accessibility scans run in the same GitHub Actions job as the security checks, against the throwaway local stack that `local run` starts there. The job has no AWS credentials, and a tripwire blocks the AI and voice routes, so a test can't spend money | `backend-local-setup.md`, `backend-local-run.md`, `deployment-ci-cd.md` |
 | Live check after deploys (Phase 5) | A public `/api/health` route returns `AMPLIFY_DEPLOYMENT_ID`, so the check waits until preview serves the new deployment before testing it. Its load was measured with Amplify's own metrics (namespace `AWS/AmplifyGen3`: `WebRequests`, `ComputeInvocations`, `ComputeCpuTime`): about 210 requests and 7 seconds of CPU per run | `metrics.md`, `core-env.md`, `deployment-deploy.md` |
 | Staying on the free plan (Dec 29) | The rules require Amplify's free plan, so the Basic plan's allowances were read in the console (55% of CPU used in December), then split with `deployment list` (221 deployments, about 40 vCPU-seconds each) and `ComputeCpuTime` (the running app used about 1,155 vCPU-seconds). The result is a January budget of fewer, larger releases, not a plan upgrade ([COSTS.md](COSTS.md)) | `metrics.md`, `deployment-deploy.md`, `troubleshooting.md` (limits) |
+| Billing tables (Dec 29) | Two new tables for billing get row-level security with no user grants or policies in the same migration, and the function that changes a company's plan is granted to the server's role only. The migration was applied locally first, and the tenancy checks grew to 208 | `backend-migrations-create.md`, `backend-auth-grants-rls.md` |
 | Release flow | Every change goes through a pull request into `dev` (preview builds it), then a release pull request from `dev` to `main`. Production only deploys after a checked preview and the owner's merge | `core-git.md`, `pull-request-deployments.md`, `deployment-deploy.md` |
 
 ## AWS work outside the Amplify skill
@@ -80,5 +81,6 @@ The skill covers the Amplify app, its backend and its integrations. These parts 
 - **Relay secret:** a copy of the relay secret in AWS Secrets Manager, for the relay to read.
 - **Nightly demo repair:** an Amazon EventBridge rule and API destination that call the app's job route.
 - **Spending guard:** AWS Budgets alarms and a budget action that blocks AI access at the top threshold.
+- **Billing:** AWS App Monetization, set up with the AWS Agent Toolkit's `aws-app-monetization` skill. Its scripts created the draft plans and the sandbox test seller, and its helper is copied into the app as `src/lib/monetize.ts`, with one build comment added.
 
 Commits that used the skill say so in their message. (Not every early commit did; the table above, with its file and pull request references in `CHANGELOG.md`, is the full record.)

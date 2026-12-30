@@ -28,6 +28,13 @@ export const NOTICES = {
   plan_personas_full: "Your company has all the personas its plan allows. An admin can ask for a bigger plan.",
   voice_busy: "Voice practice is busy right now. Try again in a few minutes, or practise by text.",
   voice_unavailable: "Voice practice isn't available right now. Text practice is still open.",
+  billing_upgraded: "Payment received. Your company's new plan is active.",
+  billing_processing: "Your payment is still being confirmed. Your new plan shows here within a few minutes.",
+  billing_incomplete: "Checkout didn't finish, so nothing was charged. Your plan hasn't changed.",
+  billing_synced: "Billing details updated.",
+  billing_unavailable: "Billing isn't available right now. Please try again in a minute.",
+  billing_admins_only: "Only an admin can change the company's plan.",
+  billing_manual: "Your plan was set up by the PersonaStudio team. Get in touch with us to change it.",
 } as const;
 
 export type NoticeCode = keyof typeof NOTICES;

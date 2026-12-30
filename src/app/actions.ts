@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import {
   clearSessionCookie,
   clientAs,
@@ -17,6 +18,7 @@ import {
   userFromSessionCookie,
   type CurrentUser,
 } from "@/lib/backend";
+import { afterCompanyCreated, afterMemberJoined, billingEnabled, cancelForDeletion } from "@/lib/billing";
 import { getMembership } from "@/lib/data";
 import { DEMO_USERS } from "@/lib/demo";
 import { NOTICES, failedChange, type NoticeCode } from "@/lib/notices";
@@ -57,14 +59,20 @@ function joinProblem(error: { message?: string } | null): NoticeCode {
   return "join_failed";
 }
 
+// After the response, billing (when it's on) puts a new company on the free plan and counts who
+// joined. It never holds up sign-up or joining; the nightly billing sync catches anything missed.
 async function createCompanyAs(user: CurrentUser, companyName: string) {
-  const { error } = await clientAs(user).rpc("create_company", { company_name: companyName });
-  return error ? joinProblem(error) : null;
+  const { data, error } = await clientAs(user).rpc("create_company", { company_name: companyName });
+  if (error) return joinProblem(error);
+  if (data) after(() => afterCompanyCreated(data));
+  return null;
 }
 
 async function acceptInviteAs(user: CurrentUser, token: string) {
   const { error } = await clientAs(user).rpc("accept_invite", { invite_token: token });
-  return error ? joinProblem(error) : null;
+  if (error) return joinProblem(error);
+  after(() => afterMemberJoined(user.id));
+  return null;
 }
 
 /** Sign up. With an invite token the new user joins that company; otherwise they create one. */
@@ -296,6 +304,17 @@ export async function deleteAccount(_prev: FormState, formData: FormData): Promi
   const typed = text(formData, "confirm", 120);
   if (companyToo ? typed !== membership.companyName.trim() : typed !== "DELETE") {
     return { error: companyToo ? "Type the company's name exactly as shown to confirm." : "Type DELETE to confirm." };
+  }
+
+  // A company being deleted stops paying first: its subscription is cancelled (it ends with the
+  // current billing period). If that fails, nothing is deleted.
+  if (companyToo && membership.role === "admin" && billingEnabled()) {
+    try {
+      await cancelForDeletion(membership.companyId);
+    } catch (e) {
+      console.error(`deleteAccount: subscription not cancelled (${(e as { name?: string })?.name ?? "Error"})`);
+      return { error: "We couldn't cancel your company's subscription, so nothing was deleted. Please try again in a minute." };
+    }
   }
 
   const { error } = await clientAs(user).rpc("delete_my_account_data", { p_company_too: companyToo });

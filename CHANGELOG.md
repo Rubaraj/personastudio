@@ -8,6 +8,84 @@ Phases follow the build plan: 0 Foundations, 1 Accounts, 2 Personas, 3 Text prac
 
 ## Phase 5: Polish
 
+### 2026-12-29: App Monetization Phase 5: the docs explain billing
+- **What:** the README, architecture, costs and toolkit-proof pages now describe how paying for a plan works. No code changed.
+- **README:** "What's bought" says the price is per person, admins included, with checkout built in. A new **Paying for a plan (test mode)** section explains Starter with no card, upgrading, how people are counted, the billing page, cancelling and deleting, and how a reviewer can try it with Stripe's test card `4242 4242 4242 4242` on a new company (the shared demo has no billing). "Limits, honestly" now says plainly that there are no real payments: it's test mode, and going live needs a registered seller. Prices say "per person" everywhere, and the security checks count is now 208.
+- **Architecture:** App Monetization is on the system map, with a new **Billing** decision, a step-by-step diagram of checkout and the return, the AWS pieces (app, test seller, the permission each environment's role gets, the two settings), and the two new tables in the data model.
+- **Costs:** App Monetization is $0 in test mode. Once real payments start, AWS's fee is 2.9% + $0.30 a card payment in the US (more for cards from abroad or local currencies, $15 a dispute), and the usage events we send stay well inside the free 500,000 a month. Worked examples: a 10-person Team ($90) pays $2.91 in fees.
+- **Toolkit proof:** a row for the billing tables, built the Amplify skill's way, and a line saying the AWS Agent Toolkit's `aws-app-monetization` skill set up the plans and the test seller.
+- **Why now:** the docs reach `main` with the same release as the billing code, so judges read what the app really does.
+
+### 2026-12-29: App Monetization Phase 4: billing buttons on the Usage page
+- **What admins see when billing is on:**
+  - **On Starter:** "Starter is free for up to 5 people, with no card needed", then **Upgrade to Team** and **Upgrade to Business** buttons, and a line saying the card goes on a secure payment page.
+  - **On a paid plan:** how many people are billed this month (admins included), when the billing month ends, a button to switch plan, and **Manage billing** (card, invoices and cancelling, on AWS's page).
+  - **After checkout:** a message at the top, such as "Payment received. Your company's new plan is active." or "Checkout didn't finish, so nothing was charged."
+- **"Per person", not "per employee" (owner's choice):** admins are billed too, so "per employee" read as if they were free. The buttons and the public pricing page now say "per person / month", with "Per person, per month, admins included" under the pricing page's headline. The voice-minute lines now say "per person" too. A small database change swaps only those words, so nothing else on the plans changes. It reaches preview and production when merged.
+- **When billing is off** (the local stack, the automatic checks, and both live sites until Phase 6), the page is exactly as before: the "Request upgrade" form. The same goes for a company whose plan you set by hand.
+- **Checked:** screenshots at phone (390 px) and desktop (1280 px) widths with billing off, on Starter, and on Team, using a throwaway company on the local database that was deleted afterwards. Loading the page makes no calls to AWS. All 29 PR browser tests, unit tests, the type check and lint pass.
+
+### 2026-12-29: App Monetization Phase 3: the server code (billing still switched off)
+- **What:** the code that connects the app to AWS App Monetization. Nothing changes for anyone yet: it all stays off until the app id setting is added to an environment (Phase 6). The local stack and the automatic checks run with billing off, exactly as before.
+- **New companies go on the free plan:** right after a company is created, our server puts it on Starter in App Monetization, with no card. It never slows down or blocks sign-up; if it fails, the nightly sync tries again.
+- **Everyone counts once a month:** when someone joins, and every night, each person in a company is reported once for the current billing month. A retry can't count anyone twice.
+- **Three new links for admins:**
+  - **Upgrade** (`/app/billing/upgrade?plan=team` or `business`) sends them to AWS's payment page. That's the only place a card is asked for.
+  - **Return** is where AWS sends them back. The link alone proves nothing: we ask AWS which plan the company is really on, then switch the plan to match.
+  - **Manage billing** opens AWS's billing page (card, invoices, change or cancel).
+- **Deleting a company cancels its subscription first.** If the cancel fails, nothing is deleted, so a deleted company is never left paying.
+- **Nightly sync** (`/api/jobs/billing-sync`): puts any company with no subscription on Starter, moves a company whose paid plan ended back to Starter, and counts anyone missed. It uses the same secret as the demo reset job.
+- **Hand-set plans stay put:** a company you gave a plan with `plans.mjs` (a pilot) is marked "manual", and billing leaves it alone and doesn't bill it. Companies already on a paid plan before billing existed are treated the same way. `plans.mjs` now refuses to change a company that pays through App Monetization unless you add `--force`, and its list shows each company's billing status. `pricing.mjs` reminds you that the pricing page and what customers pay are set in two places.
+- **Snag we fixed:** AWS's helper file looks for an optional settings file, and that made the build copy the whole project into the server code: docs, tests, migrations and a local config file. One comment in that file tells the build to skip it. The build output was checked to be clean again.
+- **Tests:** 22 new billing rules in `npm test`. All tests, the type check, lint and the build pass.
+
+### 2026-12-29: App Monetization Phase 2: the database side (applied on the local test database)
+- **What:** one new database change with two tables and one function:
+  - **Billing status, per company:** which App Monetization plan it's on, when its billing month ends, and whether the owner gave it a plan by hand (a pilot).
+  - **Who's been counted:** one line per person per billing month, so nobody is billed twice for the same month.
+  - **A function that sets a company's plan from what it paid for:** only our server can run it. It never touches the shared demo, refuses unknown plans, leaves hand-set plans alone, and closes any open "upgrade request" when the plan changes.
+- **Why it's locked down:** people in the app can't read or change any of this, not even admins. Only our server can. The company-walls test now checks that too: 8 new checks, and all 208 pass on the local test database. Preview and production aren't changed until the PR is merged.
+- **Not changed:** the plan limits themselves (people, personas, voice minutes) work exactly as before. Billing only decides which plan a company is on.
+
+### 2026-12-29: App Monetization Phase 1 — plans created as drafts (sandbox only)
+- **What:** created the PersonaStudio app in AWS App Monetization, one "Users" count and three **draft** plans, then read them back from AWS to check:
+  - **Starter:** $0.00 a month, up to 5 users, blocked past that.
+  - **Team:** $9.00 a month covering the first user, then $9.00 for each extra user.
+  - **Business:** $19.00 a month covering the first user, then $19.00 for each extra user.
+- **Why Team isn't "$0 plus $9 per user":** a plan with nothing due at checkout might never ask for a card. With the first user paid up front, checkout always collects one. The bill is the same either way (10 users = $90).
+- **Sandbox:** AWS made a matching sandbox copy automatically, where checkout uses test cards and nobody is charged.
+- **Nothing is published:** nobody can buy anything yet, and nothing in the app has changed.
+- **Not doing:** going live with real money (a real seller registration, business and tax details) is out of scope for now and stays the owner's decision for later.
+- **Snag we hit:** the AWS command line doesn't accept upgrade and downgrade links on a plan yet, so the plans were created without them. Changing plans goes through AWS's checkout and billing portal instead.
+- **Sandbox test seller account: active.** Test checkouts can now take Stripe test cards. The Stripe setup used test data only. The test link came from AWS's App Monetization tool, and its page was marked "test account with test data".
+- **Lesson:** the console's "Set up payouts" button opened a different Stripe page with no test label, and it started a *live* registration as well. That registration is pending and unfinished: no money, no bank account, and nothing can be published from it. For the sandbox, get the setup link from the App Monetization tool, not from that button.
+
+### 2026-12-29: Taking real payments with AWS App Monetization (planning, nothing created yet)
+- **What:** we're starting to connect PersonaStudio to **AWS App Monetization**, so a potential client can choose a plan and pay without us switching their plan by hand with `scripts/plans.mjs`. This step is planning only. No plans, AWS resources or app code have been created yet.
+- **Why:** to share the app with potential clients and charge them. Today the "Ask to upgrade" button only sends us a request, and no payment is taken.
+- **Decisions so far:**
+  - **Who pays:** the company admin. The company is the customer, not each employee.
+  - **Prices stay our own:** Starter is free for up to 5 users, Team is $9 per user a month, and Business is $19 per user a month. We didn't use competitors' prices.
+  - **Billed per user:** once a month the app reports how many employees each company has, and App Monetization bills the admin for that many users at the plan's price.
+    - The service allows only one plan of the form "$0 a month plus a price per user", so Team uses that form.
+    - Business is "$19 a month, covering the first user, plus $19 for each extra user".
+    - Either way the bill comes to the same per-user amount.
+  - **Voice minutes:** each employee's voice minutes stay limited by our own database, as today.
+  - **No card for the free plan:** a company signs up as today (email or GitHub, no card), and our server quietly puts it on Starter in App Monetization. A card is asked for only when the admin upgrades to Team or Business, on AWS's hosted checkout page. This way AWS's revenue dashboard shows every company, free ones included. A company that needs more minutes moves up to Business.
+- **Cost check:** today's AWS price list matches what we measured in `docs/COSTS.md`:
+  - a text practice with its scorecard costs $0.00249;
+  - a minute of voice costs $0.01234;
+  - an AI persona draft costs $0.00169;
+  - fixed costs are $1.20 a month.
+  - So one employee at full voice use costs us $0.7600 a month on Team and $2.4870 on Business.
+- **AWS's pricing tool:** we asked AWS App Monetization's pricing tool to check our prices. It can't price per user, so it suggested a bundle of its own instead ($38.99 for up to 15 users). We didn't use it; the prices stay ours.
+- **Next, each step asked first:**
+  1. Create the three plans as drafts. A draft can't be bought or charged.
+  2. Test checkout in the sandbox, where nobody is charged.
+  3. Wire billing into the app.
+  4. Decide about seller registration, which is needed before real money can be paid out.
+- **Where:** `.gitignore` now ignores `.monetize/`. That's the local folder holding the pricing tool's inputs and answers, and it stays out of the repo.
+
 ### 2026-12-29: Two stale lines in the architecture doc
 - **What:** `docs/ARCHITECTURE.md` still said the leak guard was "tested with 24 jailbreak attempts". It also said "every call also stops at 7 minutes" until the relay renews its stream ("next step"). Both were out of date: stream renewal and handover shipped in mid-December, and the leak tests were re-run today with a stricter check.
 - **Now:** the leak guard row gives today's results (0 of 32 by text, 0 of 25 voice replies). The voice section says the relay renews the stream about every 6 minutes and hands long calls over, so a call runs until the persona's limit.

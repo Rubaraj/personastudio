@@ -35,6 +35,7 @@ Prices are per 1,000 tokens.
 | Secrets Manager: 2 relay keys + 1 nightly-job key | $1.20 | $0.40 per stored secret |
 | EventBridge: nightly demo repair, about 60 calls (with retries) | < $0.001 | $0.20 per million calls |
 | Voice relay when nobody is calling | $0 | AgentCore Runtime only bills active sessions |
+| AWS App Monetization | $0 | Test mode (sandbox); fees start only with real payments (below) |
 | CloudWatch logs, S3 (relay code) | < $0.01 | A few megabytes |
 | GitHub Actions | $0 | Public repository |
 | **Total** | **≈ $1.20** | |
@@ -67,13 +68,33 @@ PersonaStudio itself runs on Amplify's free Basic plan (see below). The $20 Pro 
 
 ## Prices built on these costs
 
-| Plan | Price | Voice minutes per employee a month | Cost to serve at full use | Margin |
+| Plan | Price | Voice minutes per person a month | Cost to serve at full use | Margin |
 |---|---:|---:|---:|---:|
 | Starter | Free, up to 5 people and 3 personas | 10 (a trial, since Dec 23) | about $0.13 per person (10 minutes at $0.0118, plus text) | n/a |
-| Team | $9 per employee a month | 60 | about $0.75 | about 92% |
-| Business | $19 per employee a month | 200 | about $2.40 | about 87% |
+| Team | $9 per person a month | 60 | about $0.75 | about 92% |
+| Business | $19 per person a month | 200 | about $2.40 | about 87% |
 
-The plans are shown on `/pricing` and stored in the `pricing_plans` table, so they change without a deploy (`scripts/pricing.mjs`).
+The plans are shown on `/pricing` and stored in the `pricing_plans` table, so they change without a deploy (`scripts/pricing.mjs`). What customers actually pay is set separately, in AWS App Monetization's plans, so a price change needs both.
+
+## Taking payments (AWS App Monetization)
+
+Billing runs through AWS App Monetization. In test mode (its sandbox, used today) it costs nothing. Once real payments start, AWS takes a fee per payment (AWS's published prices, Dec 29, 2026):
+
+| Fee | Amount |
+|---|---:|
+| Card payment | 2.9% + $0.30 |
+| Card from outside the US | +1.5% |
+| Paying in a local currency | +1% |
+| Dispute (chargeback) | $15 each |
+| Usage events | First 500,000 a month free, then $0.02 per 1,000 |
+
+PersonaStudio sends one usage event per person per month, so even 10,000 people use 2% of the free events.
+
+| Example (US card, one monthly payment) | Bill | Fee | Share of the bill |
+|---|---:|---:|---:|
+| Team, 5 people | $45 | $1.61 | 3.6% |
+| Team, 10 people | $90 | $2.91 | 3.2% |
+| Business, 10 people | $190 | $5.81 | 3.1% |
 
 ## The free plan: what we use of it
 

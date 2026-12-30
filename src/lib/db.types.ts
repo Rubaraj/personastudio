@@ -104,6 +104,70 @@ export type Database = {
           },
         ]
       }
+      billing_accounts: {
+        Row: {
+          am_plan: string | null
+          company_id: string
+          created_at: string
+          manual: boolean
+          period_ends_at: string | null
+          synced_at: string | null
+        }
+        Insert: {
+          am_plan?: string | null
+          company_id: string
+          created_at?: string
+          manual?: boolean
+          period_ends_at?: string | null
+          synced_at?: string | null
+        }
+        Update: {
+          am_plan?: string | null
+          company_id?: string
+          created_at?: string
+          manual?: boolean
+          period_ends_at?: string | null
+          synced_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_accounts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      billing_seat_reports: {
+        Row: {
+          company_id: string
+          period_key: string
+          reported_at: string
+          user_id: string
+        }
+        Insert: {
+          company_id: string
+          period_key: string
+          reported_at?: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string
+          period_key?: string
+          reported_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_seat_reports_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       companies: {
         Row: {
           created_at: string
@@ -821,6 +885,10 @@ export type Database = {
             }
             Returns: string
           }
+      set_company_plan_from_billing: {
+        Args: { p_company: string; p_plan: string }
+        Returns: string
+      }
       set_member_role: {
         Args: { p_role: string; p_user: string }
         Returns: undefined

@@ -11,7 +11,7 @@ import { cn } from "cn";
 
 export const metadata = {
   title: "Pricing · PersonaStudio",
-  description: "Simple per-employee plans for AI roleplay practice by text and live voice.",
+  description: "Simple per-person plans for AI roleplay practice by text and live voice.",
 };
 
 const QUESTIONS = [
@@ -74,7 +74,7 @@ export default function PricingPage() {
               Practice that pays for itself after one better conversation.
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty">
-              Per employee, per month. Start free with text practice and a short voice trial; add more live voice
+              Per person, per month, admins included. Start free with text practice and a short voice trial; add more live voice
               when your team is ready to rehearse out loud.
             </p>
           </div>
